@@ -1,5 +1,5 @@
 /**
- * Content of the Phase 1 status page. Every "ready" entry must be true of the
+ * Content of the build-status page. Every "ready" entry must be true of the
  * code in the repository; update this file when a phase changes the picture.
  */
 
@@ -14,6 +14,12 @@ export interface PendingEntry extends StatusEntry {
 }
 
 export const readyEntries: readonly StatusEntry[] = [
+  {
+    id: "interface",
+    title: "Website and app interface (demo content)",
+    description:
+      "Landing page, sign-in pages, dashboard, discover, rooms, friends, library, profile and settings, in the Arctic Night and Arctic Pearl themes. Everything on them is sample content; nothing is connected to real accounts, audio or voice.",
+  },
   {
     id: "app-shell",
     title: "Application shell",
@@ -52,7 +58,6 @@ export const readyEntries: readonly StatusEntry[] = [
 ];
 
 export const pendingEntries: readonly PendingEntry[] = [
-  { id: "interface", phase: 2, title: "Website and app interface", description: "Landing page, dashboard and listening-room design." },
   { id: "database", phase: 3, title: "Database and access rules", description: "Supabase tables and Row Level Security." },
   { id: "accounts", phase: 4, title: "Accounts and profiles", description: "Sign up, sign in and profile pages." },
   { id: "friends", phase: 5, title: "Friends", description: "Friend requests and friend lists." },

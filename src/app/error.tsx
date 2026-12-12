@@ -1,9 +1,11 @@
 "use client";
 
 import { TriangleAlert } from "lucide-react";
+import Link from "next/link";
 import { useEffect } from "react";
 
-import { Container } from "@/components/layout/container";
+import { Logo } from "@/components/brand/logo";
+import { Button, buttonClasses } from "@/components/ui/button";
 
 /**
  * Shown when something unexpected breaks while a page renders. In this
@@ -29,28 +31,27 @@ export default function RouteError({
       : undefined;
 
   return (
-    <main>
-      <Container className="flex min-h-dvh flex-col items-start justify-center py-16">
-        <TriangleAlert className="size-8 text-warning" aria-hidden="true" />
-        <h1 className="mt-6 text-3xl font-semibold tracking-tight">
-          Something went wrong
-        </h1>
-        <p className="mt-3 max-w-md text-ink-muted">
-          An unexpected error stopped this page from loading. You can try again.
-        </p>
-        {digest ? (
-          <p className="mt-3 font-mono text-xs text-ink-faint">
-            Reference: {digest}
-          </p>
-        ) : null}
-        <button
-          type="button"
-          onClick={() => retry()}
-          className="mt-8 rounded-control bg-accent px-5 py-2.5 text-sm font-semibold text-accent-ink transition-colors hover:bg-accent-strong"
-        >
+    <main id="main" className="clip-x flex min-h-dvh flex-col items-center justify-center px-6 py-16 text-center">
+      <Logo />
+      <span
+        className="glass mt-12 flex size-16 items-center justify-center rounded-full text-warning"
+        aria-hidden="true"
+      >
+        <TriangleAlert className="size-7" />
+      </span>
+      <h1 className="font-display mt-6 text-5xl leading-tight text-ink sm:text-6xl">Something went wrong</h1>
+      <p className="mt-4 max-w-md text-base leading-7 text-ink-muted">
+        An unexpected error stopped this page from loading. You can try again.
+      </p>
+      {digest ? <p className="mt-3 font-mono text-xs text-ink-faint">Reference: {digest}</p> : null}
+      <div className="mt-8 flex flex-wrap justify-center gap-3">
+        <Button size="lg" onClick={() => retry()}>
           Try again
-        </button>
-      </Container>
+        </Button>
+        <Link href="/" className={buttonClasses({ variant: "secondary", size: "lg" })}>
+          Back to the start
+        </Link>
+      </div>
     </main>
   );
 }

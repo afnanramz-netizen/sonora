@@ -1,0 +1,36 @@
+import {
+  Compass,
+  Home,
+  Library,
+  Radio,
+  Settings,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
+
+export interface NavItem {
+  readonly label: string;
+  readonly href: string;
+  readonly icon: LucideIcon;
+}
+
+/** The four main areas, shown in the website header. */
+export const mainNav: readonly NavItem[] = [
+  { label: "Discover", href: "/discover", icon: Compass },
+  { label: "Rooms", href: "/rooms", icon: Radio },
+  { label: "Friends", href: "/friends", icon: Users },
+  { label: "Library", href: "/library", icon: Library },
+];
+
+/** The app sidebar. */
+export const appNav: readonly NavItem[] = [
+  { label: "Home", href: "/dashboard", icon: Home },
+  ...mainNav,
+  { label: "Settings", href: "/settings", icon: Settings },
+];
+
+/** True when `pathname` is this item's page or one of its sub-pages. */
+export function isActivePath(pathname: string, href: string): boolean {
+  if (href === "/") return pathname === "/";
+  return pathname === href || pathname.startsWith(`${href}/`);
+}

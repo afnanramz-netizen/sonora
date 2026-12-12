@@ -1,68 +1,397 @@
 @import "tailwindcss";
 
 /*
- * Design tokens. Foundation values only: Phase 2 designs the real interface
- * and may change any of these. Dark only for now.
- * In Tailwind v4 each variable below becomes a utility, for example
- * --color-surface -> bg-surface, --radius-card -> rounded-card.
+ * SONORA design tokens: "Arctic Glass x Liquid Chrome".
+ *
+ * Two themes share one set of semantic names:
+ *   - Arctic Night (dark)  is the default and lives on :root.
+ *   - Arctic Pearl (light) overrides the same names under [data-theme="light"].
+ * Components only ever use the semantic names (bg-surface, text-ink-muted...),
+ * so a theme switch is just a different set of variable values.
+ *
+ * The raw palette values from the Phase 2 brief are the --sn-* variables.
+ * Where a brief value would fail WCAG AA text contrast in the light theme, the
+ * text role uses a slightly darker value (noted next to it).
  */
-@theme {
-  --color-canvas: #08080c;
-  --color-surface: #101017;
-  --color-surface-raised: #181822;
-  --color-border: #262633;
-  --color-border-strong: #34344a;
+:root {
+  color-scheme: dark;
 
-  --color-ink: #f3f3f8;
-  --color-ink-muted: #a1a1b5;
-  --color-ink-faint: #6b6b80;
+  /* Arctic Night: brief palette */
+  --sn-bg: #080e13;
+  --sn-bg-2: #13202a;
+  --sn-surface: #172733;
+  --sn-surface-2: #1b303d;
+  --sn-accent: #6daec8;
+  --sn-accent-hi: #c4f2ff;
+  --sn-ink: #eaf5fa;
+  --sn-ink-2: #9eb5c2;
+  --sn-ink-3: #718a98;
+  --sn-line: #294451;
+  --sn-success: #6ed6a7;
+  --sn-warning: #e7bd77;
+  --sn-danger: #e47d88;
 
-  --color-accent: #9d8cff;
-  --color-accent-strong: #7c68f5;
-  --color-accent-ink: #0b0818;
+  /* Semantic roles */
+  --canvas: var(--sn-bg);
+  --canvas-2: var(--sn-bg-2);
+  --surface: var(--sn-surface);
+  --surface-raised: var(--sn-surface-2);
+  --line: var(--sn-line);
+  --line-strong: #3b6074;
+  --ink: var(--sn-ink);
+  --ink-muted: var(--sn-ink-2);
+  /* Brief muted text (#718A98) is 3.8:1 on raised panels; this stays above 4.7:1 on every panel. */
+  --ink-faint: #8ca4b1;
+  --accent: var(--sn-accent);
+  --accent-strong: #8cc6dc;
+  --accent-hi: var(--sn-accent-hi);
+  --accent-text: var(--sn-accent-hi);
+  --accent-ink: #05202d;
+  --success: var(--sn-success);
+  --warning: var(--sn-warning);
+  --danger: var(--sn-danger);
+  --danger-ink: #2b0a10;
+  --focus-ring: var(--sn-accent-hi);
 
-  --color-success: #4ade80;
-  --color-warning: #fbbf24;
-  --color-danger: #f87171;
+  /* Glass */
+  --glass-bg: linear-gradient(
+    150deg,
+    rgb(32 56 72 / 0.58) 0%,
+    rgb(19 32 42 / 0.5) 100%
+  );
+  --glass-bg-strong: linear-gradient(
+    150deg,
+    rgb(36 64 82 / 0.78) 0%,
+    rgb(19 32 42 / 0.72) 100%
+  );
+  --glass-border: rgb(196 242 255 / 0.12);
+  --glass-highlight: rgb(255 255 255 / 0.1);
+  --glass-shadow: 0 28px 60px -28px rgb(0 0 0 / 0.75),
+    0 2px 0 0 rgb(255 255 255 / 0.05) inset;
+  --glass-blur: 22px;
+  --sheen: rgb(196 242 255 / 0.18);
 
-  --radius-control: 0.625rem;
-  --radius-card: 1rem;
+  /* Atmosphere behind every page */
+  --atmosphere:
+    radial-gradient(62rem 38rem at 88% -12%, rgb(64 130 182 / 0.3), transparent 62%),
+    radial-gradient(48rem 36rem at -12% 42%, rgb(30 84 138 / 0.24), transparent 64%),
+    radial-gradient(42rem 28rem at 62% 112%, rgb(90 160 210 / 0.14), transparent 62%),
+    linear-gradient(180deg, #080e13 0%, #0a141c 55%, #080e13 100%);
 
-  --shadow-card: 0 1px 0 0 rgb(255 255 255 / 0.04) inset,
-    0 12px 32px -12px rgb(0 0 0 / 0.6);
+  /* Chrome */
+  --chrome: linear-gradient(
+    135deg,
+    #f2fbff 0%,
+    #9fb8c6 22%,
+    #2a4352 48%,
+    #cfe7f2 70%,
+    #7ea3b8 100%
+  );
+  --headline: linear-gradient(180deg, #f4fbff 20%, #b9d6e3 100%);
+  --btn-bg: linear-gradient(180deg, #a9dcef 0%, #6daec8 100%);
+  --btn-bg-hover: linear-gradient(180deg, #c4f2ff 0%, #7fbcd4 100%);
+  --btn-ink: #05202d;
+  --btn-shadow: 0 10px 30px -10px rgb(109 174 200 / 0.65),
+    0 1px 0 0 rgb(255 255 255 / 0.5) inset;
+  --scrim: rgb(3 8 12 / 0.7);
 }
 
-/* The font variables are set by next/font in the root layout. The fallbacks
-   keep text readable on pages that render without it (global-error). */
+[data-theme="light"] {
+  color-scheme: light;
+
+  /* Arctic Pearl: brief palette */
+  --sn-bg: #f3f7fa;
+  --sn-bg-2: #e7eff5;
+  --sn-surface: #ffffff;
+  --sn-surface-2: #f9fcfe;
+  --sn-accent: #477f9b;
+  --sn-accent-hi: #9ad8ed;
+  --sn-ink: #173246;
+  --sn-ink-2: #647d8c;
+  --sn-ink-3: #8499a5;
+  --sn-line: #d5e3eb;
+  --sn-success: #258d69;
+  --sn-warning: #a8782e;
+  --sn-danger: #c45362;
+
+  --canvas: var(--sn-bg);
+  --canvas-2: var(--sn-bg-2);
+  --surface: var(--sn-surface);
+  --surface-raised: var(--sn-surface-2);
+  --line: var(--sn-line);
+  --line-strong: #b4cbd8;
+  /* Brief secondary text (#647D8C) is 3.99:1 on pearl; this is 5.4:1. */
+  --ink-muted: #4b6676;
+  /* Brief muted text (#8499A5) is 2.7:1; this is 4.7:1 on the darkest pearl panel. */
+  --ink-faint: #546d7d;
+  --accent: #477f9b;
+  /* Brief accent is 4.4:1 with white text; this is 5.6:1. */
+  --accent-strong: #3a6f88;
+  --accent-hi: var(--sn-accent-hi);
+  --accent-text: #3a6f88;
+  --accent-ink: #ffffff;
+  --success: #1f7a5a;
+  --warning: #876020;
+  --danger: #b0404f;
+  --danger-ink: #ffffff;
+  --focus-ring: #2f6580;
+
+  --glass-bg: linear-gradient(
+    150deg,
+    rgb(255 255 255 / 0.82) 0%,
+    rgb(240 248 252 / 0.58) 100%
+  );
+  --glass-bg-strong: linear-gradient(
+    150deg,
+    rgb(255 255 255 / 0.94) 0%,
+    rgb(246 251 254 / 0.84) 100%
+  );
+  --glass-border: rgb(255 255 255 / 0.9);
+  --glass-highlight: rgb(255 255 255 / 0.9);
+  --glass-shadow: 0 26px 56px -30px rgb(44 92 124 / 0.42),
+    0 0 0 1px rgb(120 160 185 / 0.14),
+    0 2px 0 0 rgb(255 255 255 / 0.95) inset;
+  --sheen: rgb(255 255 255 / 0.85);
+
+  --atmosphere:
+    radial-gradient(62rem 38rem at 88% -12%, rgb(154 216 237 / 0.6), transparent 62%),
+    radial-gradient(48rem 36rem at -12% 40%, rgb(190 214 232 / 0.65), transparent 64%),
+    radial-gradient(42rem 28rem at 60% 114%, rgb(170 214 232 / 0.4), transparent 62%),
+    linear-gradient(180deg, #f6f9fb 0%, #e9f0f6 100%);
+
+  --chrome: linear-gradient(
+    135deg,
+    #ffffff 0%,
+    #b8ccd8 25%,
+    #5b7a8c 50%,
+    #e4f0f7 72%,
+    #9bb6c6 100%
+  );
+  --headline: linear-gradient(180deg, #173246 25%, #3f7390 100%);
+  /* White text stays above 4.5:1 along the whole gradient (4.6:1 at the lightest edge). */
+  --btn-bg: linear-gradient(180deg, #417c97 0%, #346680 100%);
+  --btn-bg-hover: linear-gradient(180deg, #3a7490 0%, #2c5d75 100%);
+  --btn-ink: #ffffff;
+  --btn-shadow: 0 12px 28px -12px rgb(58 111 136 / 0.7),
+    0 1px 0 0 rgb(255 255 255 / 0.35) inset;
+  --scrim: rgb(23 50 70 / 0.35);
+}
+
+/*
+ * Tailwind utilities for the semantic roles. "inline" keeps them pointing at
+ * the variables above instead of copying the values, so they follow the theme.
+ */
 @theme inline {
-  --font-sans: var(--font-geist-sans, ui-sans-serif), ui-sans-serif, system-ui,
-    sans-serif;
-  --font-mono: var(--font-geist-mono, ui-monospace), ui-monospace, SFMono-Regular,
-    Menlo, monospace;
+  --color-canvas: var(--canvas);
+  --color-canvas-2: var(--canvas-2);
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-border: var(--line);
+  --color-border-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-faint: var(--ink-faint);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-hi: var(--accent-hi);
+  --color-accent-text: var(--accent-text);
+  --color-accent-ink: var(--accent-ink);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+  --color-danger-ink: var(--danger-ink);
+
+  --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-instrument-serif), ui-serif, Georgia, serif;
+
+  --radius-control: 0.75rem;
+  --radius-card: 1.25rem;
+  --radius-panel: 1.75rem;
+
+  --animate-float: float 7s ease-in-out infinite;
+  --animate-pulse-ring: pulse-ring 1.8s ease-out infinite;
+  --animate-rise: rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+
+  @keyframes float {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-10px);
+    }
+  }
+  @keyframes pulse-ring {
+    0% {
+      box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent-hi) 55%, transparent);
+    }
+    100% {
+      box-shadow: 0 0 0 10px color-mix(in srgb, var(--accent-hi) 0%, transparent);
+    }
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
 }
 
 /* Tailwind's preflight is the CSS reset; these are the app-wide defaults on top. */
 html {
-  color-scheme: dark;
-  background-color: var(--color-canvas);
+  background-color: var(--canvas);
   -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
 }
 
 body {
-  background-color: var(--color-canvas);
-  color: var(--color-ink);
+  position: relative;
+  min-height: 100dvh;
+  background-color: var(--canvas);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-feature-settings: "ss01", "cv11";
+  text-rendering: optimizeLegibility;
+}
+
+/* The atmosphere sits behind everything and never takes pointer events. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--atmosphere);
+  pointer-events: none;
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
+  border-radius: 6px;
 }
 
 ::selection {
-  background-color: color-mix(in srgb, var(--color-accent) 35%, transparent);
+  background-color: color-mix(in srgb, var(--accent) 38%, transparent);
+}
+
+/* Slim scrollbars that match the glass look. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--accent) 45%, transparent) transparent;
+}
+
+/*
+ * Theme switch: colours cross-fade for a moment. The class is added by the
+ * theme provider only while switching, so normal hover transitions stay fast.
+ */
+html.theme-switching *,
+html.theme-switching *::before,
+html.theme-switching *::after {
+  transition:
+    background-color 0.45s ease,
+    border-color 0.45s ease,
+    color 0.45s ease,
+    fill 0.45s ease,
+    stroke 0.45s ease,
+    box-shadow 0.45s ease !important;
+}
+
+/* ---- Reusable surfaces ------------------------------------------------- */
+
+/* Frosted glass panel. Used for the main cards and panels. */
+@utility glass {
+  position: relative;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.4);
+  backdrop-filter: blur(var(--glass-blur)) saturate(1.4);
+}
+
+@utility glass-strong {
+  position: relative;
+  background: var(--glass-bg-strong);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: blur(calc(var(--glass-blur) + 6px)) saturate(1.5);
+  backdrop-filter: blur(calc(var(--glass-blur) + 6px)) saturate(1.5);
+}
+
+/*
+ * Reflective sweep on hover: a soft diagonal highlight that glides across the
+ * element, like light moving over polished metal.
+ */
+@utility sheen {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: linear-gradient(
+      115deg,
+      transparent 35%,
+      var(--sheen) 50%,
+      transparent 65%
+    );
+    background-size: 260% 100%;
+    background-position: 130% 0;
+    opacity: 0;
+    pointer-events: none;
+    transition:
+      background-position 0.9s cubic-bezier(0.2, 0.7, 0.2, 1),
+      opacity 0.3s ease;
+  }
+
+  &:hover::after,
+  &:focus-within::after {
+    opacity: 1;
+    background-position: -30% 0;
+  }
+}
+
+/* Headline text in polished silver (dark) or deep ice (light). */
+@utility text-chrome {
+  background: var(--headline);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Metallic hairline used for dividers and borders of chrome parts. */
+@utility chrome-line {
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--accent-hi) 55%, transparent),
+    transparent
+  );
+}
+
+@utility font-display {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
+/* No horizontal page scroll from decorative overflow. */
+@utility clip-x {
+  overflow-x: clip;
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
   *,
   *::before,
   *::after {
@@ -71,4 +400,293 @@ body {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Browsers without backdrop-filter get an opaque-ish panel that stays readable. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass,
+  .glass-strong {
+    background: var(--surface-raised);
+  }
+}
+
+/* Range slider (progress and volume). --fill is set inline by <Slider>. */
+.sn-range {
+  --range-fill: var(--accent-hi);
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 1.5rem;
+  background: transparent;
+  cursor: pointer;
+}
+
+[data-theme="light"] .sn-range {
+  --range-fill: var(--accent-strong);
+}
+
+.sn-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    var(--range-fill) var(--fill, 0%),
+    color-mix(in srgb, var(--ink) 20%, transparent) var(--fill, 0%)
+  );
+}
+
+.sn-range::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    var(--range-fill) var(--fill, 0%),
+    color-mix(in srgb, var(--ink) 20%, transparent) var(--fill, 0%)
+  );
+}
+
+.sn-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 50%;
+  border: 0;
+  background: radial-gradient(circle at 35% 30%, #ffffff, #b9d2de 70%);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.2), 0 2px 8px rgb(0 0 0 / 0.4);
+  transition: transform 0.15s ease;
+}
+
+.sn-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 0;
+  background: radial-gradient(circle at 35% 30%, #ffffff, #b9d2de 70%);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.2), 0 2px 8px rgb(0 0 0 / 0.4);
+}
+
+.sn-range:hover::-webkit-slider-thumb,
+.sn-range:focus-visible::-webkit-slider-thumb {
+  transform: scale(1.25);
+}
+
+.sn-range:focus-visible {
+  outline-offset: 0;
+  border-radius: 999px;
+}
+
+/* Native dialog (used by the Modal component). */
+dialog.sn-dialog {
+  margin: auto;
+  max-height: calc(100dvh - 2rem);
+  max-width: calc(100vw - 2rem);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  overflow: visible;
+}
+
+dialog.sn-dialog::backdrop {
+  background: var(--scrim);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  animation: sn-backdrop-in 0.22s ease both;
+}
+
+dialog.sn-dialog[data-closing="true"]::backdrop {
+  animation: sn-backdrop-out 0.18s ease both;
+}
+
+dialog.sn-dialog > .sn-dialog-panel {
+  animation: sn-dialog-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+dialog.sn-dialog[data-closing="true"] > .sn-dialog-panel {
+  animation: sn-dialog-out 0.18s ease both;
+}
+
+@keyframes sn-backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes sn-backdrop-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes sn-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+  }
+}
+@keyframes sn-dialog-out {
+  to {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+
+/* Colours of the animated waveform (read by <AudioWaveform>). */
+:root {
+  --wave-a: #c4f2ff;
+  --wave-b: #3f8fb8;
+}
+
+[data-theme="light"] {
+  --wave-a: #3a6f88;
+  --wave-b: #9ad8ed;
+}
+
+/* Slide-in panels (mobile menu). */
+dialog.sn-drawer {
+  position: fixed;
+  inset: 0;
+  margin: 0;
+  max-width: none;
+  max-height: none;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  overflow: hidden;
+}
+
+dialog.sn-drawer::backdrop {
+  background: var(--scrim);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  animation: sn-backdrop-in 0.22s ease both;
+}
+
+dialog.sn-drawer[data-closing="true"]::backdrop {
+  animation: sn-backdrop-out 0.2s ease both;
+}
+
+dialog.sn-drawer > .sn-drawer-panel {
+  animation: sn-drawer-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+dialog.sn-drawer[data-closing="true"] > .sn-drawer-panel {
+  animation: sn-drawer-out 0.2s ease both;
+}
+
+@keyframes sn-drawer-in {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+@keyframes sn-drawer-out {
+  to {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+
+/* Colours of the SVG chrome ribbons (see <ChromeRibbon>). */
+:root {
+  --rb-1: #f2fbff;
+  --rb-2: #6fb8dd;
+  --rb-3: #0e2a40;
+  --rb-4: #bfe8f8;
+}
+
+[data-theme="light"] {
+  --rb-1: #ffffff;
+  --rb-2: #9ad8ed;
+  --rb-3: #6f93a8;
+  --rb-4: #e8f4fa;
+}
+
+/* Checkbox used by the forms: a glass box that fills with the accent when checked. */
+.sn-check {
+  appearance: none;
+  flex-shrink: 0;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 0.4rem;
+  border: 1.5px solid var(--line-strong);
+  background: var(--glass-bg);
+  display: inline-grid;
+  place-content: center;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+.sn-check::after {
+  content: "";
+  width: 0.6rem;
+  height: 0.3rem;
+  border-left: 2px solid var(--btn-ink);
+  border-bottom: 2px solid var(--btn-ink);
+  transform: rotate(-45deg) scale(0) translateY(-1px);
+  transition: transform 150ms ease;
+}
+.sn-check:checked {
+  background: var(--accent-strong);
+  border-color: var(--accent-strong);
+}
+.sn-check:checked::after {
+  transform: rotate(-45deg) scale(1) translateY(-1px);
+}
+.sn-check:hover {
+  border-color: var(--accent);
+}
+.sn-check:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.sn-check[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+/* Softly fades the edges of a 3D scene so a ribbon is never cut off by the canvas edge. */
+@utility feather {
+  -webkit-mask-image: radial-gradient(ellipse closest-side, #000 64%, transparent 100%);
+  mask-image: radial-gradient(ellipse closest-side, #000 64%, transparent 100%);
+}
+
+/* Tiny three-bar equaliser shown next to whoever is "speaking" in a demo room. */
+.sn-eq {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 14px;
+}
+.sn-eq i {
+  width: 3px;
+  height: 30%;
+  border-radius: 2px;
+  background: var(--accent-text);
+  animation: sn-eq 900ms ease-in-out infinite;
+}
+.sn-eq i:nth-child(2) {
+  animation-delay: -300ms;
+}
+.sn-eq i:nth-child(3) {
+  animation-delay: -600ms;
+}
+@keyframes sn-eq {
+  0%,
+  100% {
+    height: 25%;
+  }
+  50% {
+    height: 100%;
+  }
+}
+
+/* A gentler version of `feather` for the large landing scene: only the outer edge fades. */
+@utility feather-soft {
+  -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 80%, transparent 100%);
+  mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 80%, transparent 100%);
 }

@@ -21,12 +21,13 @@ Versions are the ones installed in Phase 1 (see `package.json`).
 | Framework | Next.js 16.5.1, App Router | Runs on Node.js. Turbopack build. |
 | UI library | React 19.3 | Server Components by default. |
 | Language | TypeScript 6, strict | Also `noUncheckedIndexedAccess` and related checks. |
-| Styling | Tailwind CSS 4.3 | Design tokens in `src/app/globals.css`. |
-| Animation | `motion` 15 | The current package name of Framer Motion (see section 14). |
+| Styling | Tailwind CSS 4.3 | Design tokens and the two themes in `src/app/globals.css`. |
+| Animation | `motion` 15 | The current package name of Framer Motion (see section 14). Respects reduced motion. |
+| 3D | `three` 0.187, `@react-three/fiber` 9, `@react-three/drei` 10 | Procedural scenes only (no model files). Lazy loaded, with a static poster fallback (section 3.6). |
 | Icons | `lucide-react` | |
 | Validation | `zod` 4 | |
 | Server-only guard | `server-only` | Official React/Next guard package. |
-| Tests | Vitest 5 | Unit tests today; browser tests are planned for Phase 12. |
+| Tests | Vitest 5 | Unit tests (161 at the end of Phase 2); browser tests are planned for Phase 12. |
 | Lint | ESLint 9 with `eslint-config-next` | |
 | Database, auth, realtime, storage | Supabase (hosted) | Not installed yet; arrives in Phase 3 and 4. |
 | Voice and screen share | LiveKit Cloud (or self-hosted) | Not installed yet; arrives in Phase 8. |
@@ -48,9 +49,11 @@ src/
     globals.css         Tailwind import and design tokens
     error.tsx, global-error.tsx, not-found.tsx, loading.tsx
   components/
-    ui/                 Small building blocks with no product knowledge (Badge)
-    layout/             Page structure (Container)
-    shared/             Pieces reused across features
+    ui/                 Small building blocks with no product knowledge (Button, Modal, Tabs, Switch...)
+    layout/             Page structure (site header and footer, app sidebar, top bar, tab bar)
+    music/ rooms/ social/ profile/ theme/   Reusable pieces used by several pages (cards, rows, chat, theme preview)
+    three/              The 3D scenes and their fallbacks
+    brand/ decor/ providers/ shared/        Logo, chrome ribbon, context providers, small shared pieces
   features/             One folder per product area (see 3.2)
   lib/                  Infrastructure with no screens
     supabase/ livekit/ music/ validation/ utils/
@@ -61,7 +64,7 @@ src/
 
 Route groups such as `(marketing)` organise code without changing URLs.
 
-Folders for features that do not exist yet (`features/*`, `lib/supabase`, `hooks`, and so on) are created on disk but are empty. Git does not track empty folders, so they appear in the repository when their first real file is added.
+Phase 2 filled in `features/` (landing, auth, dashboard, discover, rooms, friends, library, profiles, settings), `hooks/`, `lib/mock-data`, `lib/player`, `lib/search`, `lib/theme`, `lib/art` and `lib/format.ts`. Folders for features that do not exist yet (`lib/supabase`, `features/voice`, and so on) are still empty. Git does not track empty folders, so they appear in the repository when their first real file is added.
 
 ### 3.2 Dependency direction
 
@@ -73,7 +76,7 @@ app  →  features  →  components, lib, hooks  →  types, config
 
 - `app/` composes features. It holds routing, not business logic.
 - A feature may use `components`, `lib`, `hooks`, `types`, `config`.
-- A feature does **not** import another feature's internals. If two features need the same thing, it moves to `lib/` or `components/shared/`. (Enforcement by lint rule is planned for when there are several features.)
+- A feature does **not** import another feature's internals. If two features need the same thing, it moves to `lib/` or `components/`. In Phase 2 the profile editing form, used by both the profile and settings pages, moved to `components/profile/` for this reason. Only `src/app` imports from `src/features` (checked by search; a lint rule is still planned).
 - `lib/` never imports from `features/` or `app/`.
 
 ### 3.3 Inside a feature (convention for later phases)
@@ -91,14 +94,27 @@ Business logic goes in plain functions that do not import React, so it can be te
 
 ### 3.4 Rendering model
 
-- **Server Components by default.** Add `"use client"` only for interactivity (state, effects, browser APIs). Today the only client components are `FadeIn`, `error.tsx` and `global-error.tsx`.
+- **Server Components by default.** Add `"use client"` only for interactivity (state, effects, browser APIs). Since Phase 2 most page bodies are client components, because the demo interface is interactive; the route files (`page.tsx`) stay server components and pass nothing secret.
 - **Cache Components are enabled** (`cacheComponents: true`, `partialPrefetching: true`, which are the defaults of the current Next.js starter). Data is dynamic by default and caching is opted into with `"use cache"`. Pages that read cookies or other request data must put that part inside a `<Suspense>` boundary. This matters from Phase 4, when pages become user-specific. Route segment options such as `export const dynamic`, `revalidate` and `runtime` are not used with this mode.
 - **Error handling:** `error.tsx` (route errors, using this version's `retry` function), `global-error.tsx` (errors in the root layout), `not-found.tsx` and `loading.tsx`. **(built)**
 - **Viewport and metadata** are set in the root layout. The site is marked `noindex` until launch. **(built)**
 
 ### 3.5 Styling and design tokens **(built)**
 
-Tokens (colours, radii, shadow, fonts) are CSS variables in an `@theme` block, which Tailwind turns into classes (`bg-surface`, `text-ink-muted`, `rounded-card`). The foundation tokens are dark-only and provisional: Phase 2 designs the real visual identity and may change them.
+Tokens (colours, radii, shadow, fonts) are CSS variables, which Tailwind turns into classes (`bg-surface`, `text-ink-muted`, `rounded-card`). Phase 2 replaced the provisional dark-only tokens with two real themes:
+
+- `:root` is **Arctic Night** (dark); `[data-theme="light"]` is **Arctic Pearl**. Both define the same semantic names (`--canvas`, `--surface`, `--ink`, `--ink-muted`, `--line`, `--accent`, `--glass-*`, `--btn-*`), so components never mention a theme; switching theme only swaps variable values. The exact brief colours are kept as `--sn-*` variables, and the text roles that would fail WCAG AA use a slightly adjusted value, documented in `DEVELOPMENT_PROGRESS.md` (Phase 2, "Deviations").
+- The choice (dark, light or system) is stored in `localStorage` under `sonora-theme`. A tiny script in `<head>` (`themeInitScript`, unit tested) sets `data-theme` before first paint, so there is no flash. `ThemeProvider` keeps it in step afterwards.
+- Fonts: Instrument Serif (headlines, class `font-display`) and Manrope (body), both through `next/font`.
+- **`cn()` does not resolve conflicting Tailwind classes** (it only joins strings). Do not combine a component's built-in `inline-flex`/`flex` with `hidden`; use `max-sm:hidden` and similar variants to hide something on small screens.
+
+### 3.6 Demo content, state and 3D **(built in Phase 2)**
+
+- **Demo data** lives in `src/lib/mock-data/` as typed modules (users, friends, artists, tracks, playlists, rooms, participants, messages, notifications). It is fictional, uses no photographs and no web addresses, and is checked by `tests/unit/mock-data.test.ts`. Phase 3 and later replace these modules with database queries behind the same types (`src/types/content.ts`).
+- **Browser-only state** (nothing leaves the device): theme (`sonora-theme`), settings (`sonora-demo-settings`), edited profile (`sonora-demo-profile`) and the room made with Create Room (`sonora-demo-room`). A shared `useLocalStorage` hook reads these safely (server render and first client render agree, so there is no hydration mismatch).
+- **Demo player:** a pure reducer (`src/lib/player/player-state.ts`, unit tested) driven by a once-a-second timer inside `PlayerProvider`. It makes no sound.
+- **Generated artwork:** covers, avatars and waveforms are drawn from a seeded random number generator (`src/lib/art/cover.ts`), so each item looks the same every time and no image files are needed.
+- **3D scenes** (`src/components/three/`): procedural headphones, reflective platform and chrome ribbons, built from Three.js shapes and Drei helpers. They are loaded with `next/dynamic` (browser only, separate code chunk) after a static poster is already on screen. The poster stays if the device has no WebGL, asks to save data, or the scene throws (an error boundary catches it). With "reduce motion" the scene draws one frame and stops. Phones get a lighter scene (no reflective platform). Scenes pause when off screen.
 
 ## 4. Backend architecture
 
@@ -390,11 +406,16 @@ Each listener: compute position from state + clock offset → own player plays t
 | Site is `noindex` | Not launched. Remove at launch. |
 | Security headers without a Content-Security-Policy | A correct CSP needs the Supabase, LiveKit and provider origins, which are not known yet. Planned in Phase 12 at the latest. |
 | Empty folders left untracked | Avoids placeholder files that pretend to be features. |
+| Light-theme text colours darker than the brief | The brief's secondary and muted text colours fail WCAG AA on Arctic Pearl. Backgrounds, accents and highlights are exactly as briefed (Phase 2). |
+| 3D built from code, no model files | No licence or hosting questions, tiny download, and the poster fallback is easy to keep in step (Phase 2). |
+| Demo data in typed modules, not JSON or a fake API | Phase 3 can swap the modules for queries without touching components (Phase 2). |
+| Unknown rooms are a "soft" 404 (status 200) | With Cache Components the page streams inside a loading boundary. Checking outside it caused a development validation error, so it was kept. Revisit when rooms come from the database (Phase 6). |
 | ESLint 9 | The version npm resolved with `eslint-config-next` 16.5.1. |
 | Node 22.12 or newer | Required by Vitest 5. The installed Next.js needs 20.9 or newer. |
 
-## 15. Known limitations at the end of Phase 1
+## 15. Known limitations at the end of Phase 2
 
-- No database, accounts, rooms, voice, screen sharing or music exist.
+- No database, accounts, rooms, voice, screen sharing or music exist. The interface is complete but runs on demo content only (Phase 2).
+- Tested in one browser engine (Chromium, in-app); Safari, Firefox, real phones and a screen reader are still to be tested (Phase 12 at the latest).
 - LiveKit grant field names and Supabase key naming were checked through web-search summaries only (the documentation sites could not be fetched). Re-verify when those phases begin.
 - Behaviour of drift thresholds, token lifetime and rate limits is proposed, not measured.

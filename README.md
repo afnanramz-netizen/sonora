@@ -4,7 +4,7 @@
 
 SONORA is a real-time social platform where friends meet in shared listening rooms: synchronized licensed music, voice chat, screen sharing and messaging.
 
-> **Status: Phase 1 of 12 (foundation).** The project skeleton, configuration, design documents and some core logic exist. There are **no accounts, rooms, voice, screen sharing or music yet**, and no database or music provider is connected. See [docs/DEVELOPMENT_PROGRESS.md](docs/DEVELOPMENT_PROGRESS.md).
+> **Status: Phase 2 of 12 (complete website frontend, waiting for approval).** The whole interface exists, in a dark (Arctic Night) and a light (Arctic Pearl) theme, with a 3D hero and working demo interactions. Everything on screen is **demo content**: there are **no real accounts, rooms, voice, screen sharing or music yet**, and no database or music provider is connected. See [docs/DEVELOPMENT_PROGRESS.md](docs/DEVELOPMENT_PROGRESS.md).
 
 ## Requirements
 
@@ -18,9 +18,9 @@ npm install
 npm run dev
 ```
 
-Then open <http://localhost:3000>. You will see the foundation status page.
+Then open <http://localhost:3000>. You will see the landing page. Use "Get started" or the demo-profile avatar to explore the app pages (dashboard, discover, rooms, friends, library, profile, settings). `/status` lists what is real and what is not yet built.
 
-No credentials are needed for Phase 1. When later phases need them, copy `.env.example` to `.env.local` and fill in your own values. `.env.local` is ignored by Git. Never commit real keys.
+No credentials are needed yet. When later phases need them, copy `.env.example` to `.env.local` and fill in your own values. `.env.local` is ignored by Git. Never commit real keys.
 
 ## Commands
 
@@ -36,7 +36,7 @@ No credentials are needed for Phase 1. When later phases need them, copy `.env.e
 
 ## Tech stack
 
-Next.js (App Router) · React · TypeScript (strict) · Tailwind CSS · Motion (Framer Motion) · Lucide icons · Zod · Vitest.
+Next.js (App Router) · React · TypeScript (strict) · Tailwind CSS · Motion (Framer Motion) · Three.js with React Three Fiber and Drei (3D) · Lucide icons · Zod · Vitest.
 Planned: Supabase (database, auth, realtime, storage), LiveKit (voice and screen sharing), a licensed music provider, hosting on Vercel.
 
 ## Project structure
@@ -45,9 +45,9 @@ Planned: Supabase (database, auth, realtime, storage), LiveKit (voice and screen
 | --- | --- |
 | `docs/` | Design documents and the progress log |
 | `src/app/` | Routes (`(marketing)`, `(auth)`, `(app)` groups) and `api/` route handlers |
-| `src/components/` | Shared interface pieces: `ui`, `layout`, `shared` |
-| `src/features/` | One folder per product area (auth, profiles, friends, rooms, music, voice, screenshare, chat, notifications). Empty until built. |
-| `src/lib/` | Infrastructure: `music`, `livekit`, `validation`, `utils`, and `supabase` (empty until Phase 3) |
+| `src/components/` | Shared interface pieces: `ui`, `layout`, `music`, `rooms`, `social`, `three` (3D) and more |
+| `src/features/` | One folder per product area. Built with demo content in Phase 2: landing, auth, dashboard, discover, rooms, friends, library, profiles, settings. Still empty: voice, screenshare, chat, music, notifications. |
+| `src/lib/` | Infrastructure: `mock-data` (all demo content), `player`, `search`, `theme`, `art`, `music`, `livekit`, `validation`, `utils`, and `supabase` (empty until Phase 3) |
 | `src/config/` | Site settings and environment handling |
 | `src/hooks/`, `src/types/` | Shared hooks and types |
 | `supabase/` | Database migrations and seed data (empty until Phase 3) |

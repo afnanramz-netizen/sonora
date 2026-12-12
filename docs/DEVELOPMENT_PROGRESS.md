@@ -2,14 +2,14 @@
 
 This file tracks the 12 development phases. It is updated at the end of every phase. A box is ticked only when the thing was actually done or run; anything not done stays unticked or is listed under "Not done".
 
-**Last updated:** 2026-12-12, end of Phase 1.
+**Last updated:** 2026-12-12, Phase 2 approved.
 
 ## Summary
 
 | # | Phase | Status |
 | --- | --- | --- |
 | 1 | Foundation, initialization and architecture | **Approved** (2026-12-12) |
-| 2 | Design system, website and app shell | Not started |
+| 2 | Design system, website and app shell (delivered as the complete premium website frontend) | **Approved** (2026-12-12) |
 | 3 | Database, migrations and access rules | Not started |
 | 4 | Authentication and profiles | Not started |
 | 5 | Friends | Not started |
@@ -22,7 +22,7 @@ This file tracks the 12 development phases. It is updated at the end of every ph
 | 12 | Hardening and launch | Not started |
 
 Status values: **Not started**, **In progress**, **Complete, waiting for your approval**, **Approved**.
-A phase becomes **Approved** only when you say so. Phase 2 does not begin before that.
+A phase becomes **Approved** only when you say so. The next phase does not begin before that.
 
 ## How each phase is closed
 
@@ -36,7 +36,7 @@ A phase becomes **Approved** only when you say so. Phase 2 does not begin before
 
 ## Phase 1: Foundation, initialization and architecture
 
-**Status:** Approved by Afnan on 2026-12-12. Phase 2 has **not** been started; it waits for the Phase 2 brief.
+**Status:** Approved by Afnan on 2026-12-12. (Phase 2 followed; see below.)
 
 ### Tasks
 
@@ -118,15 +118,105 @@ A phase becomes **Approved** only when you say so. Phase 2 does not begin before
 
 ## Phase 2: Design system, website and app shell
 
-**Status:** Not started. Depends on: Phase 1 (approved). Waiting for your Phase 2 brief (visual direction, reference screenshots, page list).
+**Status:** Approved by Afnan on 2026-12-12. Depends on: Phase 1 (approved). Scope as briefed: the complete premium website frontend, "Arctic Glass x Liquid Chrome", in a dark theme (Arctic Night) and a light theme (Arctic Pearl). Nothing was committed, pushed or deployed.
 
-- [ ] Tasks: visual identity and tokens; marketing website; dashboard layout; listening-room layout; responsive behaviour; accessibility basics; demo data clearly labelled as demo
-- [ ] Testing: lint, type check, unit tests, build; checked at phone, tablet and desktop widths; keyboard and screen-reader basics
-- [ ] Completion: report delivered; this file updated; approved by you
+**What this phase is, and is not.** It is the whole interface: 11 pages, a design system, two themes, a 3D hero and demo interactions. Everything you see is *demonstration content* (made-up people, rooms, tracks and covers, all labelled as demo). There are no real accounts, database, audio, voice, screen sharing or streaming, and no secrets or outside services are used.
+
+### Tasks
+
+- [x] Read the Phase 1 documents and inspected the repository first; Phase 1 architecture kept (feature folders, dependency direction, validation, security headers, Cache Components). No Phase 1 file or document was deleted.
+- [x] Design tokens for both themes (exact brief colours; see "Deviations" below), Instrument Serif headlines and Manrope body text
+- [x] Theme system: toggle in every header, "system" option, saved on this device, applied before first paint (no flash)
+- [x] Reusable UI kit (button, icon button, glass card, badge, avatar and avatar group, switch, radio group, text field, search bar, filter chips, tabs, modal, drawer, slider, skeleton, empty state, toast) and shared components (music card, track row, playlist card, room card, friend row and card, chat panel, participant list, screen-share panel, music player, theme preview)
+- [x] 3D scenes with React Three Fiber and Drei: procedural chrome headphones on a reflective platform (landing), liquid chrome ribbons (sign-up), headphones (sign-in); lazy loaded; static poster fallback
+- [x] Landing page `/`: header, hero, feature strip, rooms/music/community sections, showcase, how it works, final call to action, footer
+- [x] Sign in `/login` and sign up `/signup` (validation, show/hide password, social buttons shown as "Coming soon")
+- [x] App shell for the signed-in pages: sidebar, top bar, notifications menu, persistent demo music player, mobile tab bar and menu
+- [x] `/dashboard`, `/discover`, `/rooms`, `/rooms/[roomId]`, `/friends`, `/library`, `/profile`, `/settings`
+- [x] Demo interactions (see list below)
+- [x] Restyled 404, error and loading screens, plus an in-app "not found" page; updated the `/status` page (Phase 1's page, moved from `/`)
+- [x] Unit tests for the new logic (theme, player, search and filters, formatting, artwork helpers, demo-data consistency, forms)
+- [x] This file updated
+
+### Routes
+
+`/`, `/login`, `/signup`, `/dashboard`, `/discover` (also `?q=`), `/rooms`, `/rooms/[roomId]` (11 prebuilt ids including `your-room`), `/friends`, `/library`, `/profile`, `/settings`, plus Phase 1's `/status` and `/api/health`.
+
+### Demo interactions (all work in the browser, none touch a server)
+
+Theme toggle and Settings theme previews; search on the dashboard, discover, rooms, friends and library; category and tab filters; Create Room modal (validated, saves a draft on this device and opens `/rooms/your-room`); join a room; demo player (play, pause, next, previous, seek, volume, shuffle, repeat, like) that makes no sound; room chat and emoji reactions with floating emojis and counters; microphone and "room audio" demo toggles; a drawn mock screen-share panel (nothing is captured); copy invite link; friends (accept or decline requests, add friend, invite, join, remove); library tabs and follow toggles; profile editing; settings switches and radio groups, saved on this device.
+
+### Testing (what was actually run)
+
+| Check | Result |
+| --- | --- |
+| `npm run typecheck` | Passes, no errors |
+| `npm run lint` | Passes, no warnings |
+| `npm test` | 13 files, **161 tests pass** (Phase 1 had 96; 65 added) |
+| `npm run build` | Passes; 27 static pages generated; every route listed above prerenders (`/rooms/[roomId]` is a partial prerender with 11 ids) |
+| `npm audit` | 0 vulnerabilities after adding the 3D packages |
+| Production server (`npm start`, port 3301) | Every route returns 200; unknown URLs outside the app return a real 404 with the styled page; unknown rooms show the in-app not-found page; security headers present; no `x-powered-by`; no horizontal overflow at 375 px on sign-in, sign-up, status and 404 |
+| Browser, dark and light, every route | Rendered and inspected; no horizontal scrolling at 375 px on any signed-in page, landing, sign-in or sign-up |
+| Theme | Toggle works in all headers; choice survives reload; "use my device's theme" switch works; Settings radios work |
+| Interactions | Rooms (pause/play, mic, reactions, chat, people tab, screen-share demo, invite copy, leave), Create Room validation and draft, friends (accept, add, remove, counts), sign-up and sign-in validation and focus on first error, notifications, settings and profile save and persistence, search and filters, library tabs |
+| Counts re-checked after fixes | Friends "Online (8)" shows 8 people; Rooms "Friends" tab shows exactly the 3 rooms with a friend inside; Library "Liked songs (4)" shows 4 |
+| Mobile (375 x 812) | Tab bar, compact player, menu drawer (opens, Escape closes, focus returns to the menu button), sign-in, sign-up, settings, rooms, dashboard checked |
+| 3D fallbacks | No WebGL (simulated): poster stays, page complete. Reduced motion (simulated): scene draws once then stops (0 draw calls per second, against about 880 normally). Phone width: scene loads, no overflow |
+| Keyboard | Skip link is the first Tab stop and moves to main content; controls show a 2 px focus ring in both themes; Escape closes dialogs and the drawer |
+| Contrast | Every visible text element on 8 signed-in routes in both themes measured in the browser against its real background, including each colour stop of gradients (about 1,200 elements). Findings fixed (see Deviations); remaining flags are text on cover artwork (always light on dark art, checked by eye) |
+| Console | No errors on the pages tested. One library warning: `THREE.Clock is deprecated` (comes from the 3D library, harmless) |
+
+### Deviations from the brief colours (for WCAG AA text contrast)
+
+The brief colours are used everywhere except where they cannot meet 4.5:1 for normal text. Backgrounds, surfaces, borders, accents and highlights are exactly as briefed.
+
+| Role | Brief | Used | Why |
+| --- | --- | --- | --- |
+| Light, secondary text | `#647D8C` (4.0:1) | `#4B6676` (5.6:1) | Fails AA on Arctic Pearl |
+| Light, muted text | `#8499A5` (2.7:1) | `#546D7D` (4.7:1 on the darkest panel) | Fails AA |
+| Light, accent for text and buttons | `#477F9B` | `#3A6F88` text; button gradient `#417C97` to `#346680` | White button text needs 4.5:1 |
+| Light, warning text | `#A8782E` | `#876020` | Warning text on pearl panels |
+| Light, danger text | `#C45362` | `#B0404F` | Danger text on pearl panels |
+| Dark, muted text | `#718A98` (3.8:1 on raised panels) | `#8CA4B1` | Raised panels and the player bar |
+
+### Not done or not verified
+
+- **No accent-colour picker** in Settings (not in the brief's required list; the Appearance tab offers the two themes and "system").
+- **No real accounts, audio, voice, screen share, streaming, notifications delivery or uploads.** Sign-in just validates the form and opens the dashboard.
+- Google and Apple sign-in buttons are shown disabled as "Coming soon" (no brand logos used).
+- Opening a playlist, album or artist, and "New playlist", say "coming soon" in a toast.
+- An unknown room address (for example `/rooms/nope`) shows a styled "Page not found" page inside the app, but the server answers with status 200 (a "soft 404") because that page streams inside a loading boundary. Addresses outside the app (for example `/does-not-exist`) give a real 404. The site is marked `noindex`, so search engines are not affected. Real rooms in Phase 6 will come from the database and can be handled properly there.
+- Tested only in the in-app browser (Chromium). Safari, Firefox and a real phone were not tested. No screen reader was run; labels, roles and focus behaviour were checked by inspection.
+- 3D performance was not measured on a real low-end phone.
+- Contrast was measured on rendered pages in the browser, not with a separate accessibility tool.
+- The landing page header shows a small demo-profile avatar next to "Sign in", following the reference design. It is labelled as a demo profile.
+
+### Known issues and notes
+
+- In development only, the Next.js round "N" badge overlaps the mobile tab bar. It does not exist in production.
+- The 3D library logs one deprecation warning (above) until it is updated.
+- Previously visited pages are kept alive in the background by Cache Components, so a page you left may still be in memory (hidden). This is normal for the framework.
+- `cn()` does not merge conflicting Tailwind classes. Rule used in this phase: to hide a built-in-display component on small screens use `max-sm:hidden` (not `hidden sm:inline-flex`).
+- New packages: `three`, `@react-three/fiber`, `@react-three/drei` (and `@types/three` for development).
+
+### Decisions needing you
+
+- Whether to add an accent-colour picker later (Phase 11 preferences would be a natural place).
+- Approve the light-theme text colour deviations above, or tell me which brief colours you want kept even if they fail AA.
+- Whether the landing header should keep the demo-profile avatar, or show only "Sign in" and "Get started" until real accounts exist.
+
+### Completion
+
+- [x] All Phase 2 tasks done or listed under "Not done"
+- [x] Tests run and recorded above
+- [x] Report delivered
+- [x] **Approved by you** (2026-12-12)
+
+---
 
 ## Phase 3: Database, migrations and access rules
 
-**Status:** Not started. Depends on: Phase 1 approved. Needs: a Supabase project from you.
+**Status:** Not started. Depends on: Phase 2 approved (done). Waiting for your Phase 3 brief. Needs: a Supabase project from you.
 
 - [ ] Tasks: install Supabase tooling; migrations for the entities in `DATABASE_SCHEMA.md`; Row Level Security on every table; helper functions; storage buckets; seed data (fake only)
 - [ ] Testing: database tests proving users cannot read or change each other's data; private rooms invisible to non-members; Supabase key names re-verified against live docs
