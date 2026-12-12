@@ -8,7 +8,7 @@ This file tracks the 12 development phases. It is updated at the end of every ph
 
 | # | Phase | Status |
 | --- | --- | --- |
-| 1 | Foundation, initialization and architecture | **Complete, waiting for your approval** |
+| 1 | Foundation, initialization and architecture | **Approved** (2026-12-12) |
 | 2 | Design system, website and app shell | Not started |
 | 3 | Database, migrations and access rules | Not started |
 | 4 | Authentication and profiles | Not started |
@@ -36,7 +36,7 @@ A phase becomes **Approved** only when you say so. Phase 2 does not begin before
 
 ## Phase 1: Foundation, initialization and architecture
 
-**Status:** Complete, waiting for your approval. Phase 2 has **not** been started.
+**Status:** Approved by Afnan on 2026-12-12. Phase 2 has **not** been started; it waits for the Phase 2 brief.
 
 ### Tasks
 
@@ -112,13 +112,13 @@ A phase becomes **Approved** only when you say so. Phase 2 does not begin before
 - [x] All Phase 1 tasks done or listed under "Not done"
 - [x] Tests run and recorded above
 - [x] Report delivered
-- [ ] **Approved by you**
+- [x] **Approved by you** (2026-12-12)
 
 ---
 
 ## Phase 2: Design system, website and app shell
 
-**Status:** Not started. Depends on: Phase 1 approved.
+**Status:** Not started. Depends on: Phase 1 (approved). Waiting for your Phase 2 brief (visual direction, reference screenshots, page list).
 
 - [ ] Tasks: visual identity and tokens; marketing website; dashboard layout; listening-room layout; responsive behaviour; accessibility basics; demo data clearly labelled as demo
 - [ ] Testing: lint, type check, unit tests, build; checked at phone, tablet and desktop widths; keyboard and screen-reader basics
