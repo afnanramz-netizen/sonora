@@ -1,0 +1,396 @@
+# SONORA: Database Schema
+
+> **PROPOSED DESIGN. NOTHING IS DEPLOYED.** No Supabase project is connected, `supabase/migrations/` is empty and no table exists. This document is the plan that Phase 3 will implement and test. Names, columns and limits may change when the phase is built. Treat every statement below as "expected", not "done".
+
+## 1. Conventions
+
+| Topic | Rule |
+| --- | --- |
+| Database | PostgreSQL on Supabase. Application tables live in the `public` schema. |
+| Keys | `uuid` primary keys with `default gen_random_uuid()`, except where a natural key is clearly better (marked below). |
+| Times | `timestamptz`, stored in UTC. `created_at` on every table; `updated_at` where rows change, kept current by a trigger. |
+| Names | `snake_case`. Tables are plural, enums are lower-case words. |
+| Enums | Implemented as Postgres enum types or text columns with a `check` constraint. Decided in Phase 3. |
+| Deletion | Foreign keys state what happens on delete (`cascade`, `set null`, `restrict`). Messages are soft-deleted (`deleted_at`) so rooms can show "message removed". |
+| RLS | Row Level Security is **enabled on every table**. With no policy, access is denied. There is no "allow all" policy anywhere. |
+| Who can write | Clients write only what a policy allows. Anything multi-step or sensitive (accepting a request, joining a room, redeeming an invite) goes through a SQL function so it is atomic and checked in one place. |
+| Personal data | Email addresses stay in `auth.users` and are **never copied** into `public` tables. |
+
+### Helper functions (expected)
+
+Policies call small functions so the rules are written once and avoid recursion between tables. Each is `security definer` with a fixed `search_path` and returns only a yes/no or a role.
+
+| Function | Returns |
+| --- | --- |
+| `is_room_member(room_id)` | true if the current user is an active member of the room |
+| `room_role(room_id)` | `host`, `co_host`, `member` or null for the current user |
+| `are_friends(user_id)` | true if the current user and `user_id` are friends |
+| `is_blocked_between(user_id)` | true if either user has blocked the other |
+
+Policies write the current user as `(select auth.uid())` so Postgres evaluates it once per query instead of once per row.
+
+## 2. Relationship overview
+
+```
+auth.users 1───1 profiles 1───1 user_preferences
+                  │
+                  ├──< friend_requests >── profiles          (sender, recipient)
+                  ├──< friendships >────── profiles          (user_a, user_b)
+                  ├──< notifications
+                  ├──< playlists ──< playlist_tracks
+                  │
+                  └──< rooms (host) ──< room_members >── profiles
+                           │
+                           ├──< room_invitations
+                           ├──< messages ──< message_attachments
+                           │        └──< message_reactions (additional)
+                           ├──1 playback_state
+                           └──< playlists (optional, room-scoped)
+```
+
+## 3. Entities
+
+### 3.1 `profiles`
+
+One row per account. The public face of a user inside SONORA.
+
+| Column | Type | Null | Notes |
+| --- | --- | --- | --- |
+| `id` | uuid | no | **PK**. **FK** → `auth.users(id)` on delete cascade. Same value as the auth user id. |
+| `username` | text | no | Lower-case handle. Check: `^[a-z0-9_]{3,24}$`. Matches `usernameSchema` in code. |
+| `display_name` | text | no | Check: 1 to 40 characters, no control characters. Matches `displayNameSchema`. |
+| `avatar_path` | text | yes | Path in the `avatars` bucket. Null means the default avatar. |
+| `bio` | text | yes | Check: at most 160 characters. |
+| `created_at` | timestamptz | no | default `now()` |
+| `updated_at` | timestamptz | no | trigger |
+
+**Relationships:** referenced by almost every other table.
+**Indexes:** unique on `username` (stored lower-case); optional trigram index on `username` and `display_name` if partial search is allowed.
+**Created by:** a database trigger when an auth user is created (clients never insert profiles).
+
+**Expected RLS**
+
+| Operation | Policy |
+| --- | --- |
+| select | Your own row; friends; people who share a room with you; the other side of a pending friend request. Finding a stranger by exact username goes through a rate-limited SQL function that returns only `id`, `username`, `display_name`, `avatar_path`. (Alternative if open discovery is wanted: any signed-in user can read. Decision in Phase 4.) |
+| insert | None from clients. |
+| update | Own row only (`id = auth.uid()`), with a `with check` that keeps `id` unchanged. |
+| delete | None from clients. Removed when the auth user is deleted (cascade). |
+
+### 3.2 `friend_requests`
+
+| Column | Type | Null | Notes |
+| --- | --- | --- | --- |
+| `id` | uuid | no | **PK** |
+| `sender_id` | uuid | no | **FK** → `profiles(id)` on delete cascade |
+| `recipient_id` | uuid | no | **FK** → `profiles(id)` on delete cascade |
+| `status` | enum | no | `pending`, `accepted`, `declined`, `cancelled`. Default `pending`. |
+| `created_at` | timestamptz | no | |
+| `responded_at` | timestamptz | yes | Set when status leaves `pending`. |
+
+**Constraints:** `sender_id <> recipient_id`. A partial unique index allows only **one pending request between two people in either direction**: unique on `(least(sender_id, recipient_id), greatest(sender_id, recipient_id)) where status = 'pending'`.
+**Indexes:** `(recipient_id, status)` for the inbox, `(sender_id, status)` for sent requests.
+
+**Expected RLS**
+
+| Operation | Policy |
+| --- | --- |
+| select | You are the sender or the recipient. |
+| insert | `sender_id = auth.uid()`, status `pending`, not blocked either way, recipient allows requests (see `user_preferences`). |
+| update | The recipient may set `accepted` or `declined`; the sender may set `cancelled`; nothing else may change. Accepting is done by `accept_friend_request(id)`, which also creates the friendship in the same transaction. |
+| delete | None. (Old rows are kept as history or cleaned by a scheduled job.) |
+
+### 3.3 `friendships`
+
+One row per pair, stored in a fixed order so a pair can never appear twice.
+
+| Column | Type | Null | Notes |
+| --- | --- | --- | --- |
+| `user_a` | uuid | no | **PK part**. **FK** → `profiles(id)` on delete cascade |
+| `user_b` | uuid | no | **PK part**. **FK** → `profiles(id)` on delete cascade |
+| `created_at` | timestamptz | no | |
+
+**PK:** `(user_a, user_b)`. **Constraint:** `user_a < user_b`.
+**Indexes:** `(user_b)` (the PK already covers lookups by `user_a`).
+
+**Expected RLS**
+
+| Operation | Policy |
+| --- | --- |
+| select | You are `user_a` or `user_b`. |
+| insert | None from clients; created by `accept_friend_request`. |
+| update | None. |
+| delete | Either person may delete (unfriend). |
+
+### 3.4 `rooms`
+
+| Column | Type | Null | Notes |
+| --- | --- | --- | --- |
+| `id` | uuid | no | **PK** |
+| `host_id` | uuid | no | **FK** → `profiles(id)` on delete cascade (a room cannot outlive its host in version 1) |
+| `name` | text | no | Check: 1 to 60 characters |
+| `description` | text | yes | Check: at most 280 characters |
+| `visibility` | enum | no | `public` or `private`. Default `private`. |
+| `max_members` | integer | no | Default 25. Check: between 2 and 100. Capacity limit also protects media cost. |
+| `members_can_share_screen` | boolean | no | Default false. Feeds `RoomMediaPolicy`. |
+| `members_can_control_playback` | boolean | no | Default false (only host and co-hosts control playback). |
+| `ended_at` | timestamptz | yes | Set when the host closes the room. |
+| `created_at`, `updated_at` | timestamptz | no | |
+
+**Indexes:** `(host_id)`; partial index on `(created_at desc) where visibility = 'public' and ended_at is null` for the public room list.
+
+**Expected RLS**
+
+| Operation | Policy |
+| --- | --- |
+| select | Public, not-ended rooms: any signed-in user. Private rooms: members only. A person with an invite link sees only a minimal preview through the invitation function, never the row. |
+| insert | `host_id = auth.uid()`. |
+| update | Host only. |
+| delete | Host only (normally the room is ended with `ended_at` instead). |
+
+### 3.5 `room_members`
+
+| Column | Type | Null | Notes |
+| --- | --- | --- | --- |
+| `room_id` | uuid | no | **PK part**. **FK** → `rooms(id)` on delete cascade |
+| `user_id` | uuid | no | **PK part**. **FK** → `profiles(id)` on delete cascade |
+| `role` | enum | no | `host`, `co_host`, `member`. Matches `RoomRole` in code. |
+| `status` | enum | no | `active` or `banned`. Leaving deletes the row; a ban keeps it so the person cannot rejoin. |
+| `voice_muted` | boolean | no | Default false. Set by the host; becomes `canSpeak: false`. |
+| `screen_share_blocked` | boolean | no | Default false. Becomes `canShareScreen: false`. |
+| `joined_at` | timestamptz | no | |
+
+**PK:** `(room_id, user_id)`.
+**Constraints:** exactly one host per room: unique index on `(room_id) where role = 'host'`.
+**Indexes:** `(user_id)` for "my rooms".
+
+**Expected RLS**
+
+| Operation | Policy |
+| --- | --- |
+| select | Members of the same room (`is_room_member(room_id)`). The public room list shows a member **count** from a function, not the rows. |
+| insert | None from clients; done by `join_room` / `redeem_invitation`, which check visibility, invitation, capacity and bans. |
+| update | Host: any member except themselves. Co-host: members only (not the host, not other co-hosts). Changes to `role` by the host only. |
+| delete | You may delete your own row (leave). Host and co-hosts may remove members they are allowed to manage. |
+
+### 3.6 `room_invitations`
+
+| Column | Type | Null | Notes |
+| --- | --- | --- | --- |
+| `id` | uuid | no | **PK** |
+| `room_id` | uuid | no | **FK** → `rooms(id)` on delete cascade |
+| `inviter_id` | uuid | no | **FK** → `profiles(id)` on delete cascade |
+| `invitee_id` | uuid | yes | **FK** → `profiles(id)`. Set for a direct invite to a friend; null for a shareable link. |
+| `token_hash` | text | no | **Unique.** SHA-256 of a 128-bit random token. **The token itself is never stored.** |
+| `max_uses` | integer | yes | Null = unlimited until expiry. |
+| `use_count` | integer | no | Default 0. |
+| `expires_at` | timestamptz | no | Default 7 days after creation. |
+| `revoked_at` | timestamptz | yes | |
+| `created_at` | timestamptz | no | |
+
+**Indexes:** unique `(token_hash)`; `(room_id)`; `(invitee_id) where invitee_id is not null`.
+
+**Expected RLS**
+
+| Operation | Policy |
+| --- | --- |
+| select | Host and co-hosts of the room; the inviter; the direct invitee. |
+| insert | Host or co-host of the room (`inviter_id = auth.uid()`). |
+| update | Revoke only (`revoked_at`): host, co-hosts or the inviter. |
+| delete | Host. |
+| redeem | Only through `redeem_invitation(token)`: hashes the token, checks expiry, revocation, `use_count < max_uses`, capacity and bans, increments `use_count` and adds the member in one transaction. |
+
+### 3.7 `messages`
+
+| Column | Type | Null | Notes |
+| --- | --- | --- | --- |
+| `id` | uuid | no | **PK** |
+| `room_id` | uuid | no | **FK** → `rooms(id)` on delete cascade |
+| `sender_id` | uuid | yes | **FK** → `profiles(id)` on delete **set null** (shown as "deleted user") |
+| `kind` | enum | no | `text` or `system` (joins, leaves, track changes) |
+| `body` | text | yes | Check: at most 2000 characters. Null allowed when the message is only attachments. |
+| `reply_to_id` | uuid | yes | **FK** → `messages(id)` on delete set null |
+| `created_at` | timestamptz | no | |
+| `edited_at` | timestamptz | yes | |
+| `deleted_at` | timestamptz | yes | Soft delete. The body is cleared at the same time. |
+
+**Constraint:** a non-system message needs a body or at least one attachment (enforced in the sending function).
+**Indexes:** `(room_id, created_at desc, id desc)` for paging with a cursor.
+
+**Expected RLS**
+
+| Operation | Policy |
+| --- | --- |
+| select | Active members of the room. |
+| insert | `sender_id = auth.uid()` and active member of the room and not banned. |
+| update | Sender only, `body` only, within an edit window (proposed: 15 minutes). Soft delete: the sender, or a host or co-host of that room. |
+| delete | None (soft delete only). |
+
+### 3.8 `message_attachments`
+
+| Column | Type | Null | Notes |
+| --- | --- | --- | --- |
+| `id` | uuid | no | **PK** |
+| `message_id` | uuid | yes | **FK** → `messages(id)` on delete cascade. Null while the upload is pending. |
+| `uploader_id` | uuid | no | **FK** → `profiles(id)` on delete cascade |
+| `kind` | enum | no | `image`, `gif`, `file`. (A meme is an image.) |
+| `storage_bucket` | text | yes | `attachments` |
+| `storage_path` | text | yes | `<uploader uuid>/<random uuid>.<ext>` |
+| `external_provider`, `external_id` | text | yes | For GIFs chosen from a third-party GIF service: only the id is stored, not a copy. Decision pending (Phase 7). |
+| `file_name` | text | no | Display name, sanitised. Never used as a storage path. |
+| `mime_type` | text | no | From an allow-list. |
+| `size_bytes` | bigint | no | Check: between 1 and the limit in `SECURITY_PLAN.md`. |
+| `width`, `height` | integer | yes | Images only. |
+| `status` | enum | no | `pending`, `ready`. Becomes `ready` after the server verifies the stored object. |
+| `created_at` | timestamptz | no | |
+
+**Constraint:** either (`storage_bucket` and `storage_path`) or (`external_provider` and `external_id`) is set.
+**Indexes:** `(message_id)`; `(uploader_id, created_at)`; partial `(created_at) where status = 'pending'` for cleaning up abandoned uploads.
+
+**Expected RLS**
+
+| Operation | Policy |
+| --- | --- |
+| select | `status = 'ready'` and the message's room has you as an active member; the uploader can see their own pending rows. |
+| insert | `uploader_id = auth.uid()`; the linked message (if any) is yours. |
+| update | None from clients (status changes in the completion function). |
+| delete | Cascades from the message; the uploader may delete their own pending row. |
+
+Storage policies mirror this: you may write only under your own uuid folder, and read an attachment only if you are a member of its room.
+
+### 3.9 `playlists`
+
+| Column | Type | Null | Notes |
+| --- | --- | --- | --- |
+| `id` | uuid | no | **PK** |
+| `owner_id` | uuid | no | **FK** → `profiles(id)` on delete cascade |
+| `room_id` | uuid | yes | **FK** → `rooms(id)` on delete cascade. Set for a room's shared playlist. |
+| `name` | text | no | Check: 1 to 60 characters |
+| `description` | text | yes | Check: at most 280 characters |
+| `visibility` | enum | no | `private` (owner only) or `room` (members of `room_id`) |
+| `is_collaborative` | boolean | no | Default false. If true, room members may add and reorder tracks. |
+| `created_at`, `updated_at` | timestamptz | no | |
+
+**Indexes:** `(owner_id)`; `(room_id) where room_id is not null`.
+
+**Expected RLS:** select: owner, or members of `room_id` when `visibility = 'room'`. insert: `owner_id = auth.uid()`. update: owner; collaborators may only change tracks, not the playlist row. delete: owner.
+
+### 3.10 `playlist_tracks`
+
+| Column | Type | Null | Notes |
+| --- | --- | --- | --- |
+| `id` | uuid | no | **PK** |
+| `playlist_id` | uuid | no | **FK** → `playlists(id)` on delete cascade |
+| `added_by` | uuid | yes | **FK** → `profiles(id)` on delete set null |
+| `provider_id` | text | no | Which music provider (`TrackRef.providerId`) |
+| `provider_track_id` | text | no | The provider's id for the track (`TrackRef.providerTrackId`) |
+| `position` | double precision | no | Order in the playlist. A fractional value lets a track be inserted between two others without rewriting the rest. |
+| `metadata_snapshot` | jsonb | yes | Optional title, artist and duration so the list can display without calling the provider. **Only filled in if the provider's terms allow storing metadata.** To verify in Phase 10. |
+| `created_at` | timestamptz | no | |
+
+**Indexes:** `(playlist_id, position)`.
+**Expected RLS:** follows the parent playlist: readers of the playlist can read; the owner (and collaborators when `is_collaborative`) can insert, update and delete.
+
+### 3.11 `playback_state`
+
+One row per room: the shared state described in `TECHNICAL_ARCHITECTURE.md` section 8.5. It maps to `SyncedPlaybackState` in `src/lib/music/sync.ts`.
+
+| Column | Type | Null | Notes |
+| --- | --- | --- | --- |
+| `room_id` | uuid | no | **PK**. **FK** → `rooms(id)` on delete cascade |
+| `revision` | bigint | no | Starts at 0, +1 per change. Used for optimistic concurrency. |
+| `provider_id`, `provider_track_id` | text | yes | The loaded track. Null = nothing loaded. |
+| `status` | enum | no | `playing` or `paused` |
+| `position_ms` | integer | no | Check: ≥ 0. Position as of `anchor_server_time`. |
+| `anchor_server_time` | timestamptz | no | The server clock when `position_ms` was true. |
+| `updated_by` | uuid | yes | **FK** → `profiles(id)` on delete set null |
+| `updated_at` | timestamptz | no | |
+
+**Writes:** the server reads the row, computes the next state with `applyPlaybackCommand()`, and updates `where room_id = ? and revision = <expected>`. If no row is updated, someone else changed it first and the command is retried or rejected.
+
+**Expected RLS**
+
+| Operation | Policy |
+| --- | --- |
+| select | Active members of the room. |
+| insert | None from clients; created with the room. |
+| update | Host and co-hosts; members only when `rooms.members_can_control_playback` is true. |
+| delete | None (cascade only). |
+
+The table is added to the Realtime publication so members receive changes live (RLS applies to what they receive).
+
+### 3.12 `notifications`
+
+| Column | Type | Null | Notes |
+| --- | --- | --- | --- |
+| `id` | uuid | no | **PK** |
+| `user_id` | uuid | no | **FK** → `profiles(id)` on delete cascade. The recipient. |
+| `type` | enum | no | `friend_request`, `friend_accepted`, `room_invite`, `mention`, `playlist_track_added` (list may grow) |
+| `actor_id` | uuid | yes | **FK** → `profiles(id)` on delete set null. Who caused it. |
+| `room_id` | uuid | yes | **FK** → `rooms(id)` on delete cascade |
+| `data` | jsonb | no | Small, validated payload per type. Never secrets. Default `{}`. |
+| `read_at` | timestamptz | yes | |
+| `created_at` | timestamptz | no | |
+
+**Indexes:** `(user_id, created_at desc)`; partial `(user_id) where read_at is null` for the unread badge.
+
+**Expected RLS**
+
+| Operation | Policy |
+| --- | --- |
+| select | Own rows. |
+| insert | None from clients; created by SQL functions and server code, after checking the recipient's preferences. |
+| update | Own rows, `read_at` only (through `mark_notifications_read`). |
+| delete | Own rows. |
+
+### 3.13 `user_preferences`
+
+| Column | Type | Null | Notes |
+| --- | --- | --- | --- |
+| `user_id` | uuid | no | **PK**. **FK** → `profiles(id)` on delete cascade |
+| `theme` | enum | no | `dark`, `light`, `system`. Default `system`. |
+| `allow_friend_requests` | enum | no | `everyone`, `friends_of_friends`, `nobody`. Default `everyone`. |
+| `allow_room_invites_from` | enum | no | `friends`, `everyone`, `nobody`. Default `friends`. |
+| `show_online_status` | boolean | no | Default true. |
+| `notify_friend_requests` | boolean | no | Default true |
+| `notify_room_invites` | boolean | no | Default true |
+| `notify_mentions` | boolean | no | Default true |
+| `notify_email` | boolean | no | Default false. Email sending is not planned for version 1. |
+| `voice_input_mode` | enum | no | `voice_activity` or `push_to_talk`. Default `voice_activity`. |
+| `autoplay_on_join` | boolean | no | Default true |
+| `updated_at` | timestamptz | no | |
+
+Audio device choices are **not** stored here: device ids differ per browser, so they stay in the browser.
+**Created by:** the same trigger that creates the profile.
+**Expected RLS:** select, update: own row only. insert and delete: none from clients (created and removed with the profile).
+
+## 4. Additional tables likely needed (not in the original list)
+
+Mentioned so the design is not surprised later. Each needs its own design in the phase that introduces it.
+
+| Table | Why | Phase |
+| --- | --- | --- |
+| `message_reactions` (`message_id`, `user_id`, `emoji`, PK on all three) | "React to messages" | 7 |
+| `blocks` (`blocker_id`, `blocked_id`) | Abuse prevention; used by `is_blocked_between()` | 5 |
+| `reports` (`reporter_id`, target type and id, reason, status) | Abuse prevention | 7 or 12 |
+| `audit_events` (actor, action, target, time) | Moderation and security trail | 12 |
+
+## 5. Realtime publication (expected)
+
+Tables published to Supabase Realtime: `messages`, `message_reactions`, `room_members`, `playback_state`, `notifications`. Because Realtime applies RLS to what each subscriber receives, a user only receives rows they could also `select`.
+
+## 6. Migration plan (Phase 3)
+
+1. One migration file per concern, named `YYYYMMDDHHMMSS_description.sql`, in `supabase/migrations/`.
+2. Order: extensions and enums → tables → indexes → helper functions → triggers → RLS enable and policies → Realtime publication → storage buckets and policies.
+3. Every table enables RLS **in the same migration that creates it**, so there is never a window without protection.
+4. `supabase/seed.sql` holds **fake local development data only**, never real or personal data.
+5. Database tests run against a local Supabase instance. Required tests: a second user cannot read or change another user's rows in every table; a non-member cannot read a private room, its messages or its playback state; the policies for each role in the `SECURITY_PLAN.md` permission matrix.
+
+## 7. Open questions
+
+- Are profiles discoverable by everyone, or only by exact username? (affects the `profiles` select policy)
+- Should a room survive its host leaving (transfer host)? Version 1 assumes no.
+- Retention: how long are messages and attachments kept after a room ends?
+- Can the metadata of provider tracks be stored (`metadata_snapshot`)? Depends on the provider's terms.
+- Are GIFs copied into Storage or only referenced? Depends on the GIF service's terms.

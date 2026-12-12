@@ -1,0 +1,74 @@
+@import "tailwindcss";
+
+/*
+ * Design tokens. Foundation values only: Phase 2 designs the real interface
+ * and may change any of these. Dark only for now.
+ * In Tailwind v4 each variable below becomes a utility, for example
+ * --color-surface -> bg-surface, --radius-card -> rounded-card.
+ */
+@theme {
+  --color-canvas: #08080c;
+  --color-surface: #101017;
+  --color-surface-raised: #181822;
+  --color-border: #262633;
+  --color-border-strong: #34344a;
+
+  --color-ink: #f3f3f8;
+  --color-ink-muted: #a1a1b5;
+  --color-ink-faint: #6b6b80;
+
+  --color-accent: #9d8cff;
+  --color-accent-strong: #7c68f5;
+  --color-accent-ink: #0b0818;
+
+  --color-success: #4ade80;
+  --color-warning: #fbbf24;
+  --color-danger: #f87171;
+
+  --radius-control: 0.625rem;
+  --radius-card: 1rem;
+
+  --shadow-card: 0 1px 0 0 rgb(255 255 255 / 0.04) inset,
+    0 12px 32px -12px rgb(0 0 0 / 0.6);
+}
+
+/* The font variables are set by next/font in the root layout. The fallbacks
+   keep text readable on pages that render without it (global-error). */
+@theme inline {
+  --font-sans: var(--font-geist-sans, ui-sans-serif), ui-sans-serif, system-ui,
+    sans-serif;
+  --font-mono: var(--font-geist-mono, ui-monospace), ui-monospace, SFMono-Regular,
+    Menlo, monospace;
+}
+
+/* Tailwind's preflight is the CSS reset; these are the app-wide defaults on top. */
+html {
+  color-scheme: dark;
+  background-color: var(--color-canvas);
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+::selection {
+  background-color: color-mix(in srgb, var(--color-accent) 35%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

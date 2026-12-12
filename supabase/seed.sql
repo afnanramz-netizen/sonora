@@ -1,0 +1,2 @@
+-- Seed data: example rows loaded into a local database for development.
+-- Empty for now. There are no tables yet (see supabase/migrations/).
