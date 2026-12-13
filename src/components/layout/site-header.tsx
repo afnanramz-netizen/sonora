@@ -1,6 +1,6 @@
 "use client";
 
-import { Menu, Search } from "lucide-react";
+import { LayoutDashboard, LogOut, Menu, Search } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -12,15 +12,26 @@ import { Button } from "@/components/ui/button";
 import { Drawer } from "@/components/ui/drawer";
 import { IconButton } from "@/components/ui/icon-button";
 import { isActivePath, mainNav } from "@/config/nav";
-import { myProfile } from "@/lib/mock-data/users";
+import { SignOutForm } from "@/features/auth/components/sign-out-button";
 import { cn } from "@/lib/utils/cn";
 
+/** What the header knows about the visitor. "loading" is shown for a moment while the server checks. */
+export type HeaderAccount =
+  | { status: "loading" }
+  | { status: "signed-out" }
+  | {
+      status: "signed-in";
+      name: string;
+      username: string;
+      avatarUrl: string | null;
+      hue: number;
+    };
+
 /**
- * Website header. Because accounts do not exist yet (Phase 4), the signed-out
- * actions are real links to the demo sign-in pages, and the avatar opens the
- * demo profile so the whole interface can be explored.
+ * Website header. Signed out it offers Sign in and Get started; signed in it
+ * shows your own avatar, a way back into the app, and Sign out.
  */
-export function SiteHeader() {
+export function SiteHeader({ account }: { account: HeaderAccount }) {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -61,19 +72,41 @@ export function SiteHeader() {
             <Search className="size-[18px]" aria-hidden="true" />
           </Link>
           <ThemeToggle className="max-sm:hidden" />
-          <Link
-            href="/profile"
-            aria-label="Open demo profile (Alex Rivera)"
-            className="hidden rounded-full lg:block"
-          >
-            <Avatar name={myProfile.name} hue={myProfile.hue} size="md" />
-          </Link>
-          <Button href="/login" variant="ghost" size="sm" className="max-sm:hidden">
-            Sign in
-          </Button>
-          <Button href="/signup" size="sm" className="max-sm:hidden">
-            Get started
-          </Button>
+          {account.status === "loading" ? (
+            <span
+              aria-hidden="true"
+              className="hidden h-10 w-44 animate-pulse rounded-full bg-ink/10 sm:block"
+            />
+          ) : null}
+          {account.status === "signed-out" ? (
+            <>
+              <Button href="/login" variant="ghost" size="sm" className="max-sm:hidden">
+                Sign in
+              </Button>
+              <Button href="/signup" size="sm" className="max-sm:hidden">
+                Get started
+              </Button>
+            </>
+          ) : null}
+          {account.status === "signed-in" ? (
+            <>
+              <Link
+                href="/profile"
+                aria-label={`Open your profile (${account.name})`}
+                className="hidden rounded-full lg:block"
+              >
+                <Avatar name={account.name} hue={account.hue} src={account.avatarUrl} size="md" />
+              </Link>
+              <Button href="/dashboard" size="sm" className="max-sm:hidden">
+                <LayoutDashboard className="size-4" aria-hidden="true" /> Open app
+              </Button>
+              <SignOutForm className="max-sm:hidden">
+                <IconButton label="Sign out" tone="glass" type="submit">
+                  <LogOut className="size-[18px]" aria-hidden="true" />
+                </IconButton>
+              </SignOutForm>
+            </>
+          ) : null}
           <IconButton
             label="Open menu"
             tone="glass"
@@ -111,12 +144,31 @@ export function SiteHeader() {
             <span className="text-sm font-semibold text-ink-muted">Theme</span>
             <ThemeToggle />
           </div>
-          <Button href="/login" variant="secondary" fullWidth onClick={() => setMenuOpen(false)}>
-            Sign in
-          </Button>
-          <Button href="/signup" fullWidth onClick={() => setMenuOpen(false)}>
-            Get started
-          </Button>
+          {account.status === "signed-out" ? (
+            <>
+              <Button href="/login" variant="secondary" fullWidth onClick={() => setMenuOpen(false)}>
+                Sign in
+              </Button>
+              <Button href="/signup" fullWidth onClick={() => setMenuOpen(false)}>
+                Get started
+              </Button>
+            </>
+          ) : null}
+          {account.status === "signed-in" ? (
+            <>
+              <Button href="/dashboard" fullWidth onClick={() => setMenuOpen(false)}>
+                <LayoutDashboard className="size-4" aria-hidden="true" /> Open app
+              </Button>
+              <SignOutForm>
+                <button
+                  type="submit"
+                  className="flex h-12 w-full items-center justify-center gap-3 rounded-full border border-border text-sm font-semibold text-ink-muted transition-colors hover:bg-ink/5 hover:text-ink"
+                >
+                  <LogOut className="size-5" aria-hidden="true" /> Sign out
+                </button>
+              </SignOutForm>
+            </>
+          ) : null}
         </div>
       </Drawer>
     </header>

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 
 import { PageHeader } from "@/components/layout/page-header";
+import { useViewer } from "@/components/providers/auth-provider";
 import { useToast } from "@/components/providers/toast-provider";
 import { FriendCard } from "@/components/social/friend-card";
 import { Avatar } from "@/components/ui/avatar";
@@ -31,6 +32,7 @@ import { AddFriendModal } from "./add-friend-modal";
  */
 export function FriendsView() {
   const toast = useToast();
+  const { viewer } = useViewer();
   const [tab, setTab] = useState<FriendListTab>("all");
   const [query, setQuery] = useState("");
   const [friendList, setFriendList] = useState<readonly Friend[]>(initialFriends);
@@ -74,7 +76,7 @@ export function FriendsView() {
   function addByUsername(username: string): string | undefined {
     if (friendList.some((friend) => friend.username === username)) return "You are already friends with them.";
     if (sent.includes(username)) return "You already sent a request to them.";
-    if (username === "alexrivera") return "That is you.";
+    if (username === viewer.profile.username) return "That is you.";
     if (!demoUsers.some((user) => user.username === username)) {
       return "No one in the demo has that username. Try ravimenon or priyanair.";
     }

@@ -4,9 +4,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { Logo } from "@/components/brand/logo";
+import { useViewer } from "@/components/providers/auth-provider";
 import { Avatar } from "@/components/ui/avatar";
 import { appNav, isActivePath } from "@/config/nav";
-import { useDemoProfile } from "@/hooks/use-demo-profile";
+import { SignOutRowButton } from "@/features/auth/components/sign-out-button";
+import { hueFromId } from "@/lib/profiles/profile";
 import { cn } from "@/lib/utils/cn";
 
 /**
@@ -15,7 +17,8 @@ import { cn } from "@/lib/utils/cn";
  */
 export function AppSidebar() {
   const pathname = usePathname();
-  const { profile, hue } = useDemoProfile();
+  const { viewer } = useViewer();
+  const { profile } = viewer;
 
   return (
     <aside className="fixed inset-y-0 left-0 z-40 hidden w-[16.5rem] p-4 lg:block">
@@ -61,12 +64,19 @@ export function AppSidebar() {
           href="/profile"
           className="flex items-center gap-3 rounded-control p-2 transition-colors hover:bg-ink/5"
         >
-          <Avatar name={profile.name} hue={hue} size="md" status="online" />
+          <Avatar
+            name={profile.displayName}
+            hue={hueFromId(profile.id)}
+            src={profile.avatarUrl}
+            size="md"
+            status="online"
+          />
           <span className="min-w-0">
-            <span className="block truncate text-sm font-bold text-ink">{profile.name}</span>
+            <span className="block truncate text-sm font-bold text-ink">{profile.displayName}</span>
             <span className="block truncate text-xs text-ink-muted">@{profile.username}</span>
           </span>
         </Link>
+        <SignOutRowButton className="mt-1 flex h-11 w-full items-center gap-3 rounded-control px-4 text-sm font-semibold text-ink-muted transition-colors hover:bg-ink/5 hover:text-ink" />
       </div>
     </aside>
   );

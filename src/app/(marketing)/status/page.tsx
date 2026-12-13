@@ -28,13 +28,14 @@ export default function FoundationStatusPage() {
               {siteConfig.tagline}
             </h1>
             <div className="mt-6">
-              <Badge tone="accent">Build status · Phase 2 interface preview</Badge>
+              <Badge tone="accent">Build status · Phase 3 accounts and profiles</Badge>
             </div>
             <p className="mt-6 max-w-2xl text-base leading-7 text-ink-muted">
-              The SONORA interface is built and can be explored with demo
-              content, but the product behind it is not: there are no accounts,
-              live rooms, voice, screen sharing or music yet. This page lists
-              what is real and what is still to come.
+              The SONORA interface is built and accounts are real: you can sign
+              up, confirm your email and keep a profile. Rooms, friends and
+              music are still demo content, and there is no live voice, screen
+              sharing or playback yet. This page lists what is real and what is
+              still to come.
             </p>
           </header>
         </FadeIn>

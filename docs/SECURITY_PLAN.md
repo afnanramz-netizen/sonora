@@ -1,8 +1,8 @@
 # SONORA: Security Plan
 
-> **Status:** a plan plus a small set of controls already built in Phase 1. Most protections below depend on features that do not exist yet (accounts, database, rooms). Section 1 lists exactly what is enforced today, so nothing here is mistaken for a working protection.
+> **Status:** a plan plus the controls built in Phases 1 and 3 (Phase 3 added real accounts, sessions, profiles and avatar uploads). Protections for rooms, friends, chat, voice, screen sharing and music still depend on features that do not exist yet. Section 1 lists exactly what is enforced today and what has actually been verified, so nothing here is mistaken for a working protection.
 
-## 1. Where things stand after Phase 1
+## 1. Where things stand after Phase 3
 
 | Control | Status |
 | --- | --- |
@@ -15,19 +15,36 @@
 | LiveKit token request accepts only `roomId` (strict object) | **Built, unit tested** |
 | LiveKit grant builder: one room, explicit publish sources, no admin rights, no data messages, no camera | **Built, unit tested** |
 | Music rights check that denies unless every applicable right is explicitly granted | **Built, unit tested** |
-| No accounts, database, RLS, rate limiting, uploads, CSP, monitoring | **Not built** (later phases) |
+| Sessions are **HTTP-only, SameSite=Lax, Secure on https** cookies written by the server; no Supabase client exists in the browser, so no token can reach local storage or page scripts | **Built** (cookie rules unit tested; a live signed-in session was exercised on 2026-12-12 and worked across about twenty page loads and reloads) |
+| Every request passes `src/proxy.ts`, which refreshes the session and checks the signature with `getClaims()`; protected pages and the signed-in layout then re-check with `getUser()`, which asks Supabase's server | **Built.** Verified live for signed-out requests, forged-cookie requests and a real signed-in session |
+| Protected routes (`/dashboard /discover /rooms /rooms/[roomId] /friends /library /profile /settings`) redirect to `/login?next=<path>`; signed-in users are bounced away from `/login /signup /forgot-password`; if Supabase is not configured the proxy **fails closed** | **Built.** Verified with real requests: unauthenticated, forged cookie, and a real session (signed-in visitors bounced from `/login` and `/signup`; after sign-out the protected pages redirected again with `next` kept) |
+| `next=` accepts only a same-site path; protocol-relative, backslash, encoded and control-character tricks are refused; never sends people back to `/login`, `/signup`, `/auth` | **Built, unit tested** |
+| Sign-up, sign-in and password-reset messages never reveal whether an email has an account; failed sign-in is one generic message | **Built.** Unknown-account sign-in and unknown-address reset verified live; the account-exists path was not |
+| Password rules: 8 to 72 characters with a letter and a number (72 is the limit of the underlying hashing); validated in the browser and again on the server | **Built, unit tested** |
+| Reset-password page checks the recovery session **on the server** and shows an "expired" panel (no form) without one | **Built.** The no-session path verified live |
+| Changing a password re-checks the current password first, then signs out other devices | **Built, not tested live** |
+| "Remember me": off means the session cookie is dropped when the browser closes (a marker cookie strips the lifetime from the auth cookies) | **Built, unit tested; not tested live** |
+| Profiles: Row Level Security on, own-row-only select/insert/update, no delete, column-level privileges, anonymous visitors have no access; constraints on every field | **Built.** Tested against a **local Postgres simulation** running the real migration (37 tests). **Applied to the live project**, where a signed-out visitor is refused and one real account could read and edit its own profile. Rules between two real accounts were not tested live |
+| Profile trigger cannot fail a sign-up for naming reasons and cannot create duplicates | **Built, tested in the simulation; worked live for one real sign-up** |
+| Avatar upload: same-origin check, signed-in check, 2 MB limit, file type read from the real bytes (JPEG, PNG, WebP only; SVG and GIF refused), server-generated path in the user's own folder, cleanup on failure; the browser also re-encodes to 512 x 512 | **Built, unit tested (type detection, paths).** The upload and removal were **exercised live** (an 800 x 600 PNG became a 512 x 512 WebP in the user's own folder; removal deleted the file) |
+| Storage policies: a user can write, replace and delete only inside the folder named after their own id | **Built, tested in the simulation; own-folder upload, public read and delete confirmed live for one account** |
+| Email-change, account deletion, multi-factor, social sign-in, app-level rate limiting, CSP, monitoring | **Not built** (see "Known limitations") |
 
-## 2. Authentication and session management (Phase 4)
+## 2. Authentication and session management (built in Phase 3)
 
-- **Supabase Auth** handles accounts. Sessions are stored in **HTTP-only, Secure, SameSite cookies**, not in local storage, so page scripts cannot read them.
-- `proxy.ts` refreshes sessions on each request.
-- The server **verifies** the session with Supabase on every protected request (`getUser()` or its current validating equivalent). It must not trust data read from the cookie without verification.
-- Email confirmation is required before sign-in works.
-- Password rules and leaked-password checks use Supabase Auth's settings. Sign-in, sign-up and reset are rate limited (class A).
-- Social sign-in (if added): only providers configured in Supabase, redirect URLs restricted to our own domains.
-- Redirect targets after sign-in (`next=`) must be paths on our own site.
+- **Supabase Auth** handles accounts. Sessions are stored in **HTTP-only, SameSite=Lax cookies (Secure when the site runs on https)**, not in local storage, so page scripts cannot read them. All sign-in work happens in Server Actions; the browser never holds a Supabase client.
+- `src/proxy.ts` refreshes sessions on each request (`getClaims()`, which verifies the token signature), and decides redirects.
+- The server **verifies** the session with Supabase again where it matters (`getUser()`, in the signed-in layout and in every Server Action and Route Handler). Cookie contents are never trusted on their own. A forged cookie was tested live and is rejected.
+- Email confirmation is required before sign-in works (Supabase project setting "Confirm email", **checked on, live**). An unconfirmed address gets a clear "confirm your email" message with a resend button (60 second cooldown in the page; Supabase's own limits apply on top).
+- Sign-out ends the session on Supabase's side too (global scope when "sign out of all devices" is used) and other open tabs sign out through a `BroadcastChannel` message.
+- Password rules: SONORA enforces 8 to 72 characters with a letter and a number; leaked-password checks use Supabase Auth's setting (Pro plan and above only). **Rate limiting:** only Supabase's own limits exist today (for example the built-in email service sends 2 emails per hour for the whole project). **SONORA has no limiter of its own yet** (planned, section 7, Phase 12 at the latest).
+- Social sign-in is **not built**; the "Continue with Google / Apple" buttons are disabled placeholders. If added: only providers configured in Supabase, redirect URLs restricted to our own domains.
+- Redirect targets after sign-in (`next=`) must be paths on our own site (built and unit tested).
+- Email links: the recommended templates use `token_hash` and SONORA's `/auth/confirm` route (`verifyOtp`, works on any device). The PKCE route `/auth/callback` also exists for the default templates and needs the same browser. Link addresses are limited by the Supabase "Redirect URLs" allow-list (owner setting, `docs/SUPABASE_SETUP.md`).
+- The base address used inside emails comes from `NEXT_PUBLIC_APP_URL` in production, never from request headers, so a forged `Host` header cannot redirect reset links.
+- Changing the account email is **not built** (it needs a safe two-step flow); the Settings page says so.
 - Optional later: multi-factor authentication.
-- Sign-out ends the session; account deletion removes the user and their data (see section 12).
+- Account deletion removes the user and their data (see section 12). **Not built yet**; Settings shows it as "coming soon", disabled.
 - Error messages for sign-in and password reset do not reveal whether an email has an account.
 
 ## 3. Database Row Level Security (Phase 3)
@@ -96,7 +113,9 @@ A limit is applied per signed-in user, and per IP address for signed-out routes.
 
 These numbers are starting points to adjust from real use. The rate-limit service is **not chosen** (options: Vercel's firewall rate limiting, or a Redis-based limiter such as Upstash). Supabase Auth already limits its own endpoints.
 
-## 8. Secure file uploads (Phase 4 and 7)
+## 8. Secure file uploads (avatars built in Phase 3; attachments Phase 7)
+
+**What the avatar upload does today** (`POST/DELETE /api/v1/profiles/me/avatar`): the browser crops and re-encodes the picture to 512 x 512 WebP (JPEG as fallback), which also drops camera and location data; the server then checks that the request comes from this site, that the user is signed in, that the file is at most 2 MB, and that the first bytes really are JPEG, PNG or WebP (the declared type is not trusted); it stores the file at `<user id>/<random uuid>.<ext>`, saves that path on the profile, and deletes the previous picture. Limits: the server does **not** re-encode, so a hand-made request that skips the browser keeps its metadata; and the `avatars` bucket is **public by design** (anyone with the exact address can see a picture, listing is not possible). Supabase caches public files for up to a year, so a **removed picture can stay reachable at its exact old address for a while** even though the file is deleted (checked live); new pictures always get a new random address. The general design below is still the target for later upload types.
 
 - Uploads go **directly to Supabase Storage** using a short-lived signed URL, issued only after the server checks the user, the room membership, the type and the size.
 - **Allow-list of types:** images (JPEG, PNG, WebP, GIF) and a short list of document types. **SVG and HTML are never accepted**, because they can carry scripts. Executables are refused.
@@ -181,6 +200,14 @@ Note on the Supabase **publishable** key: it is meant to be public. It is safe *
 - **Before launch**, get written confirmation from the provider on commercial use, territories, interactive streaming and multi-listener rights, and record it in this repository's documentation.
 - Provider credentials are server-side secrets. Artwork and metadata are used and stored only as the provider's terms allow.
 
+### 14b. Music sources (Spotify, YouTube): what was built and the rules it follows
+
+- Spotify: Authorization Code with PKCE and a one-time `state`; **no client secret**. Tokens exist only in an HttpOnly cookie bound to the SONORA user id, and are removed on disconnect and on sign-out. The browser receives the one-hour access token (needed by Spotify's web player); the refresh token never leaves the cookie. Nothing from Spotify is stored in SONORA's database except the track id.
+- No audio from Spotify or YouTube is downloaded, recorded, proxied, mixed or sent through SONORA's servers or voice chat. Spotify rooms are not synchronized. YouTube is played only in the member's own visible, unaltered YouTube player and is paused whenever it is not on screen; following the host is opt-in.
+- YouTube rooms are private only (interface, server action and database rule).
+- Live channel token: `/api/v1/realtime/token` hands the browser the member's own short-lived access token so it can join private live channels. Held in memory, never stored. Mitigation for a script-injection risk is the plan to add a Content-Security-Policy (section 15). This is a deliberate, documented exception to "no token in the browser"; it must be reviewed before launch.
+- Not done: the official Spotify logo and full attribution design; rate limiting of the new routes.
+
 ## 15. Browser security headers and CSP
 
 - Built now: `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`, `Permissions-Policy` (camera, geolocation and payment off; microphone and display capture for our own origin only).
@@ -204,8 +231,8 @@ Note on the Supabase **publishable** key: it is meant to be public. It is safe *
 
 | Phase | Must be true before the phase is reported complete |
 | --- | --- |
-| 3 | RLS enabled on every table; cross-user database tests pass |
-| 4 | Sessions verified server-side; open-redirect test; rate limits on auth |
+| 3 | RLS enabled on every table; cross-user database tests pass. **Met for `profiles` and the `avatars` bucket in the local simulation; not yet run on the live project** |
+| 4 | Sessions verified server-side; open-redirect test; rate limits on auth. **Delivered in Phase 3** (session verification and redirect tests done; **SONORA's own auth rate limits are not built**, Supabase's built-in limits apply) |
 | 5 | Blocking works; requests cannot be spammed |
 | 6 | Private rooms invisible to non-members; invitation tokens hashed; role matrix tested |
 | 7 | Upload allow-list and size limits enforced; messages rendered as text |
@@ -216,6 +243,8 @@ Note on the Supabase **publishable** key: it is meant to be public. It is safe *
 | 12 | CSP enforced, rate limiting live, dependency audit clean, penetration-style review done |
 
 ## 19. Open items
+
+- **Phase 3 limitations to decide or build:** SONORA's own rate limiting on sign-in, sign-up, reset and uploads; server-side re-encoding of avatars; email change; account deletion; multi-factor; clean-up of orphaned avatar files if a profile save fails after upload; link scanners can use up a one-time email link (the expired-link screen offers a new one); profile `select` is own-row only until friends and rooms define wider visibility; the `profiles` insert-own policy deviates from the Phase 1 draft (reason in `DATABASE_SCHEMA.md`).
 
 - Rate-limit service (section 7).
 - Minimum age, privacy policy and terms (section 12).

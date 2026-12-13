@@ -1,6 +1,6 @@
 # SONORA: API Contracts
 
-> **PROPOSED CONTRACT.** Only `GET /api/health` exists today. Everything else is the design later phases will implement and may adjust. Treat each endpoint as "planned" until its phase is reported complete.
+> **PARTLY BUILT.** Built so far: `GET /api/health`, the two email-link routes `GET /auth/confirm` and `GET /auth/callback`, the avatar route `POST` and `DELETE /api/v1/profiles/me/avatar`, and the account and profile **Server Actions** listed in sections 3 and 4. Everything else is the design later phases will implement and may adjust. Treat each endpoint as "planned" until its phase is reported complete.
 
 ## 1. Conventions
 
@@ -84,26 +84,40 @@ Error (this is `ActionResult`'s `error` in `src/types/result.ts`):
 
 Response `200`: `{ "status": "ok", "app": "SONORA" }`. It reveals nothing about configuration.
 
-## 3. Authentication (Phase 4)
+## 3. Authentication (built in Phase 3)
 
-Sign-up, sign-in, password reset and OAuth start run through Supabase Auth from Server Actions. SONORA's own routes:
+Sign-up, sign-in, sign-out and password reset run as **Server Actions** (functions in `src/features/auth/actions.ts`, called by the forms). They are not public HTTP endpoints. Each validates its input with Zod on the server, returns the shared `ActionResult`-style form state, and never reveals whether an email has an account.
+
+| Server Action | Does | Notes |
+| --- | --- | --- |
+| `signUpAction` | Creates the account with the full name in metadata | Always answers "check your email" (same answer for an address that already exists). Confirmation required. |
+| `resendVerificationAction` | Sends the confirmation email again | Neutral answer; Supabase email limits apply. |
+| `signInAction` | Signs in with email + password and optional "remember me" | Generic "do not match" message; separate clear message for an unconfirmed address; `next` must be a same-site path. |
+| `signOutAction` | Ends the session (this device, or all devices with `scope=all`) | Also clears the auth cookies. |
+| `requestPasswordResetAction` | Sends a reset email | Neutral answer for unknown addresses. |
+| `resetPasswordAction` | Sets a new password after a recovery link | Requires a recovery session checked on the server. |
+| `changePasswordAction` | Changes the password from Settings | Verifies the current password first; signs out other devices. |
+
+The two email-link routes below **are** HTTP routes:
 
 | Endpoint | Auth | Purpose | Class |
 | --- | --- | --- | --- |
-| `GET /auth/callback?code=...&next=...` | Public | Finishes email-link or OAuth sign-in: exchanges the code for a session cookie, then redirects. `next` must be a path on this site (open redirects are refused). | A |
-| `GET /api/v1/auth/session` | Public | Returns `{ "data": { "user": { "id": "..." } } }` or `{ "data": { "user": null } }`. | C |
-| `POST /api/v1/auth/sign-out` | User | Ends the session. Response `204`. | B |
-| `DELETE /api/v1/account` | User | Deletes the account and its data. Body `{ "confirm": "DELETE" }`. Response `204`. | A |
+| `GET /auth/confirm?token_hash=...&type=email\|signup\|recovery&next=...` | Public | Verifies the one-time token on the server (`verifyOtp`), sets the session cookie, then redirects. A `recovery` token always lands on `/reset-password`. Failure redirects to `/login?error=link_expired` (or `/forgot-password?error=link_expired`). `next` must be a path on this site. | A |
+| `GET /auth/callback?code=...&next=...` | Public | Finishes a PKCE email link: exchanges the code for a session cookie. Works only in the browser that asked for the link. Missing or bad code redirects to `/login?error=link_expired`. | A |
 
-## 4. Profiles (Phase 4)
+Not built (still planned, may change): `GET /api/v1/auth/session`, `POST /api/v1/auth/sign-out` as a JSON endpoint, `DELETE /api/v1/account`.
 
-| Endpoint | Auth | Request | Response | Notes |
+## 4. Profiles (built in Phase 3)
+
+Profile editing runs as a Server Action; only the picture needs an HTTP route (the browser sends a file).
+
+| Interface | Auth | Request | Response | Notes |
 | --- | --- | --- | --- | --- |
-| `GET /api/v1/profiles/me` | User | | `{ id, username, displayName, avatarUrl, bio, createdAt }` | |
-| `PATCH /api/v1/profiles/me` | User | Any of `{ username, displayName, bio }` | Updated profile | `409 conflict` if the username is taken. |
-| `GET /api/v1/profiles/{userId}` | User | | Public profile fields | `404` if you may not see it (see RLS in `DATABASE_SCHEMA.md`). |
-| `GET /api/v1/profiles/lookup?username=sam_1` | User | | `{ id, username, displayName, avatarUrl }` | Exact match only. Class D. |
-| `POST /api/v1/profiles/me/avatar` | User | See "File uploads" (`purpose: "avatar"`) | | |
+| Server Action `updateProfileAction` | User | `{ displayName, username, bio, favoriteGenres[], listeningInterests[] }` | The saved profile | Validated by the same Zod schema as the form. `username_taken` error (database code `23505`) when the name is in use. Refreshes the pages that show the profile. |
+| `POST /api/v1/profiles/me/avatar` | User | `multipart/form-data` with one `file` field | `200` `{ "ok": true, "data": { "profile": { ... } } }` (the saved profile, with its new `avatarUrl`) | Same-origin check, then signed-in check, then the file. Errors use the shared shape `{ "ok": false, "error": { "code", "message" } }`: `400 validation_failed` (missing, unreadable, over 2 MB, or not a real JPEG, PNG or WebP), `401 unauthenticated`, `403 forbidden` (request from another site), `500 internal` (storage or database failure; the half-uploaded file is cleaned up), `503 unavailable` (accounts not configured). Success and errors are sent with `Cache-Control: no-store`. **Not yet exercised against a live project.** |
+| `DELETE /api/v1/profiles/me/avatar` | User | | `200` with the updated profile (no picture) | Removes the picture and returns to the generated default avatar. Same checks and error shape. |
+
+Still planned (not built): `GET /api/v1/profiles/me`, `GET /api/v1/profiles/{userId}`, `GET /api/v1/profiles/lookup?username=` (arrive with friends).
 
 ## 5. Friends (Phase 5)
 
@@ -201,6 +215,23 @@ Message JSON:
 
 Message text is plain text. The interface renders it as text, never as HTML.
 
+## 9b. Rooms and music sources (built with the music sources work)
+
+Server Actions (`src/features/live-rooms/actions.ts`; each re-checks sign-in and input, then acts with the person's own login so database rules apply too): `createRoomAction`, `joinRoomAction`, `joinByCodeAction`, `leaveRoomAction`, `deleteRoomAction`, `addQueueItemAction`, `removeQueueItemAction`, `playbackCommandAction` (host and co-hosts; carries `expectedRevision`; a stale revision is refused with `conflict`, never merged).
+
+| Endpoint | Auth | Response |
+| --- | --- | --- |
+| `GET /api/v1/rooms/{roomId}/snapshot` | Member, same-site | `{ snapshot }`: room, viewer role, members, queue, playback state, invite code (managers only), `serverNowMs`. Non-members get `not_found`. |
+| `GET /api/v1/playback/clock` | None | `{ serverNowMs }`, never cached. Used to measure each device's clock offset. |
+| `GET /api/v1/realtime/token` | Signed in, same-site | `{ accessToken, expiresAt }`: the member's OWN short-lived token, for joining their rooms' private live channels. Held in memory only. |
+| `GET /auth/spotify/start?next=` | Signed in | Redirect to Spotify's approval page (PKCE). |
+| `GET /auth/spotify/callback` | Signed in | Exchanges the code, sets the HttpOnly connection cookie, returns to the room with `?spotify=<result>`. |
+| `GET /api/v1/music/spotify/token` | Signed in, same-site | `{ accessToken, expiresAt }` (never the refresh token). `not_found` means "not connected". |
+| `GET /api/v1/music/spotify/track?id=` | Signed in, same-site | One track's name, artists, cover and link, read from Spotify for that member and not stored. |
+| `POST /api/v1/music/spotify/disconnect` | Signed in, same-site | Removes the connection cookie. |
+
+Invite links are `/rooms/join/{code}`; opening one asks for confirmation and never joins by itself.
+
 ## 10. Music playback synchronization (Phase 10)
 
 All routes need a configured, licensed music provider. Until then they return `503 unavailable`.
@@ -253,9 +284,11 @@ Rights failure example:
 | `PATCH /api/v1/playlists/{id}/tracks/{trackId}` | Same | Reorder `{ afterTrackId }` |
 | `DELETE /api/v1/playlists/{id}/tracks/{trackId}` | Same | Remove |
 
-## 11. File uploads (Phase 4 for avatars, Phase 7 for attachments)
+## 11. File uploads (avatars built in Phase 3, attachments Phase 7)
 
-Files go **directly to Storage** with a signed URL; they never pass through the API.
+**Avatars (built):** as a deliberate simplification, the picture is sent to `POST /api/v1/profiles/me/avatar` (section 4) and the server writes it to Storage, because the file is small (2 MB limit) and the server must check the real file type before anything is stored. The signed-URL design below remains the plan for chat attachments.
+
+**Attachments (planned):** files go **directly to Storage** with a signed URL; they never pass through the API.
 
 | Endpoint | Auth | Request | Response |
 | --- | --- | --- | --- |

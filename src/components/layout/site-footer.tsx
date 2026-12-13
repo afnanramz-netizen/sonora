@@ -65,9 +65,9 @@ export function SiteFooter() {
         </div>
         <div className="chrome-line mt-10" />
         <p className="mt-6 max-w-3xl text-sm leading-6 text-ink-faint">
-          SONORA is a design preview. Every room, listener, track, count and conversation shown
-          is demonstration content: nothing is live, no accounts exist yet, and no music or
-          voice is streamed.
+          SONORA is a work in progress. Accounts and profiles are real, but every room, listener,
+          track, count and conversation shown is demonstration content: nothing else is live, and
+          no music or voice is streamed.
         </p>
         <p className="mt-2 text-sm text-ink-faint">© 2026 SONORA preview</p>
       </Container>

@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 
-import { useDemoProfile } from "@/hooks/use-demo-profile";
+import { useViewer } from "@/components/providers/auth-provider";
 import { greetingForHour } from "@/lib/format";
 
 const noopSubscribe = () => () => {};
@@ -17,8 +17,9 @@ export function Greeting() {
     () => greetingForHour(new Date().getHours()),
     () => "Welcome back",
   );
-  const { profile } = useDemoProfile();
-  const firstName = profile.name.split(" ")[0] ?? profile.name;
+  const { viewer } = useViewer();
+  const name = viewer.profile.displayName;
+  const firstName = name.split(" ")[0] ?? name;
 
   return (
     <>

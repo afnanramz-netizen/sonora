@@ -1,0 +1,40 @@
+import { z } from "zod";
+
+import { MUSIC_SOURCE_IDS } from "@/lib/music/sources/capabilities";
+import { createRoomFormSchema } from "@/lib/validation/forms";
+
+import { uuidSchema } from "./common";
+
+/** Creating a real room: the demo form's fields plus the music source. */
+export const createLiveRoomSchema = createRoomFormSchema.extend({
+  source: z.enum(MUSIC_SOURCE_IDS),
+});
+
+export const roomIdSchema = z.object({ roomId: uuidSchema });
+
+export const addQueueItemSchema = z.object({
+  roomId: uuidSchema,
+  input: z.string().max(300),
+  label: z.string().max(200).nullish(),
+});
+
+export const removeQueueItemSchema = z.object({ roomId: uuidSchema, itemId: uuidSchema });
+
+export const joinByCodeSchema = z.object({ code: z.string().max(300) });
+
+const commandSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("load"), itemId: uuidSchema, autoplay: z.boolean().optional() }),
+  z.object({ type: z.literal("play") }),
+  z.object({ type: z.literal("pause") }),
+  z.object({ type: z.literal("seek"), positionMs: z.number().int().min(0).max(86_400_000) }),
+  z.object({ type: z.literal("next") }),
+]);
+
+export const playbackCommandSchema = z.object({
+  roomId: uuidSchema,
+  /** The revision the sender last saw. A stale one is refused, never merged. */
+  expectedRevision: z.number().int().min(0),
+  command: commandSchema,
+});
+
+export type CreateLiveRoomValues = z.infer<typeof createLiveRoomSchema>;

@@ -1,7 +1,7 @@
 "use client";
 
 import { Radio, SearchX } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 
 import { PageHeader } from "@/components/layout/page-header";
 import { CreateRoomButton } from "@/components/rooms/create-room-button";
@@ -27,7 +27,7 @@ const tabs = [
 const categoryOptions = ["All", ...ROOM_CATEGORIES] as const;
 
 /** The Rooms page: tabs, category chips and search all narrow the same list. */
-export function RoomsView() {
+export function RoomsView({ live }: { live?: ReactNode }) {
   const [tab, setTab] = useState<RoomListTab>("all");
   const [category, setCategory] = useState<string>("All");
   const [query, setQuery] = useState("");
@@ -49,11 +49,16 @@ export function RoomsView() {
     <div>
       <PageHeader
         title="Rooms"
-        description="Step into a room and listen alongside everyone in it. All rooms here are demo content."
+        description="Rooms you create or join are real. The sample rooms further down are demo content."
         actions={<CreateRoomButton size="md" />}
       />
 
-      <div className="mt-8 flex flex-col gap-5">
+      {live ? <div className="mt-8">{live}</div> : null}
+
+      <h2 className="font-display mt-12 text-3xl text-ink">Sample rooms</h2>
+      <p className="mt-2 text-sm text-ink-muted">Demo content. Nobody is really listening.</p>
+
+      <div className="mt-6 flex flex-col gap-5">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <Tabs
             tabs={tabs}

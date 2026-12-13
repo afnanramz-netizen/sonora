@@ -16,9 +16,15 @@ export interface PendingEntry extends StatusEntry {
 export const readyEntries: readonly StatusEntry[] = [
   {
     id: "interface",
-    title: "Website and app interface (demo content)",
+    title: "Website and app interface",
     description:
-      "Landing page, sign-in pages, dashboard, discover, rooms, friends, library, profile and settings, in the Arctic Night and Arctic Pearl themes. Everything on them is sample content; nothing is connected to real accounts, audio or voice.",
+      "Landing page, sign-in pages, dashboard, discover, rooms, friends, library, profile and settings, in the Arctic Night and Arctic Pearl themes. Rooms, friends, tracks, counters and activity are sample content; nothing is connected to live audio or voice.",
+  },
+  {
+    id: "accounts",
+    title: "Accounts and profiles",
+    description:
+      "Sign up with email confirmation, sign in, sign out, password reset and change, protected pages, and an editable profile with a picture, all backed by Supabase. Email delivery and the account database must be set up in the Supabase dashboard (docs/SUPABASE_SETUP.md).",
   },
   {
     id: "app-shell",
@@ -58,8 +64,7 @@ export const readyEntries: readonly StatusEntry[] = [
 ];
 
 export const pendingEntries: readonly PendingEntry[] = [
-  { id: "database", phase: 3, title: "Database and access rules", description: "Supabase tables and Row Level Security." },
-  { id: "accounts", phase: 4, title: "Accounts and profiles", description: "Sign up, sign in and profile pages." },
+  { id: "database", phase: 3, title: "Database for rooms, friends and chat", description: "Tables and access rules beyond profiles. Profiles and avatar storage already exist." },
   { id: "friends", phase: 5, title: "Friends", description: "Friend requests and friend lists." },
   { id: "rooms", phase: 6, title: "Rooms and invitations", description: "Public and private rooms with shareable invite links." },
   { id: "chat", phase: 7, title: "Chat and sharing", description: "Messages, reactions, images, GIFs and files." },

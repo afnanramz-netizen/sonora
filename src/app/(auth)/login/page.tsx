@@ -1,16 +1,41 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 
+import { isSupabaseConfigured } from "@/config/env.public";
 import { AuthShell } from "@/features/auth/components/auth-shell";
+import { FormSkeleton } from "@/features/auth/components/form-skeleton";
 import { LoginForm } from "@/features/auth/components/login-form";
+import { safeNextPath } from "@/lib/auth/redirect";
 
 export const metadata: Metadata = { title: "Sign in" };
 
-export default function LoginPage() {
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+
+function first(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+/** Reads ?next= and ?error= (request-specific, so it sits inside Suspense). */
+async function LoginFormWithParams({ searchParams }: { searchParams: SearchParams }) {
+  const params = await searchParams;
+  const rawNext = first(params.next);
+  // Only a same-site path is accepted; anything else is dropped.
+  const next = rawNext ? safeNextPath(rawNext, "") || undefined : undefined;
+  return (
+    <LoginForm
+      next={next}
+      notice={first(params.error) === "link_expired" ? "link_expired" : undefined}
+      configured={isSupabaseConfigured()}
+    />
+  );
+}
+
+export default function LoginPage({ searchParams }: { searchParams: SearchParams }) {
   return (
     <AuthShell
       title="Welcome back"
-      subtitle="Sign in to pick up where you left off. This preview does not check real accounts."
+      subtitle="Sign in to pick up where you left off."
       scene="headphones"
       footer={
         <>
@@ -21,7 +46,9 @@ export default function LoginPage() {
         </>
       }
     >
-      <LoginForm />
+      <Suspense fallback={<FormSkeleton />}>
+        <LoginFormWithParams searchParams={searchParams} />
+      </Suspense>
     </AuthShell>
   );
 }

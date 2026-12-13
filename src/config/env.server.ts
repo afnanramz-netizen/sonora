@@ -55,3 +55,14 @@ export function getMusicProviderConfig() {
     clientSecret: env.MUSIC_PROVIDER_CLIENT_SECRET,
   };
 }
+
+/**
+ * Spotify sign-in (Authorization Code with PKCE). Only a client id and the
+ * callback address: PKCE needs no client secret, and none is read or stored.
+ * Returns null when Spotify is not set up, so the app can say so instead of failing.
+ */
+export function getSpotifyConfig(): { clientId: string; redirectUri: string } | null {
+  const { SPOTIFY_CLIENT_ID, SPOTIFY_REDIRECT_URI } = serverEnv();
+  if (!SPOTIFY_CLIENT_ID || !SPOTIFY_REDIRECT_URI) return null;
+  return { clientId: SPOTIFY_CLIENT_ID, redirectUri: SPOTIFY_REDIRECT_URI };
+}

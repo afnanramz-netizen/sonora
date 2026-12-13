@@ -4,7 +4,7 @@
 
 SONORA is a real-time social platform where friends meet in shared listening rooms: synchronized licensed music, voice chat, screen sharing and messaging.
 
-> **Status: Phase 2 of 12 (complete website frontend, waiting for approval).** The whole interface exists, in a dark (Arctic Night) and a light (Arctic Pearl) theme, with a 3D hero and working demo interactions. Everything on screen is **demo content**: there are **no real accounts, rooms, voice, screen sharing or music yet**, and no database or music provider is connected. See [docs/DEVELOPMENT_PROGRESS.md](docs/DEVELOPMENT_PROGRESS.md).
+> **Status: Phase 3 (real accounts and profiles) approved on 2026-12-13; live-tested for sign-up, sign-in, profile, picture and sign-out.** Email-link, reset and change-password flows are still untested live. The interface exists in a dark (Arctic Night) and a light (Arctic Pearl) theme. **Accounts and profiles are real** (sign up with email confirmation, sign in, password reset, protected pages, editable profile with a picture), backed by Supabase once you finish [docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md). **Real rooms with a shared queue are built (waiting for approval, not yet tested live)**: each room has one music source, chosen when it is created: Spotify (everyone listens on their own account; nothing is synchronized), YouTube (private rooms; members can choose to follow the host) or SONORA Music (coming soon). See [docs/MUSIC_SOURCES.md](docs/MUSIC_SOURCES.md). **Friends, voice and screen sharing are still demo content or not built**, and are labelled that way. See [docs/DEVELOPMENT_PROGRESS.md](docs/DEVELOPMENT_PROGRESS.md).
 
 ## Requirements
 
@@ -18,9 +18,9 @@ npm install
 npm run dev
 ```
 
-Then open <http://localhost:3000>. You will see the landing page. Use "Get started" or the demo-profile avatar to explore the app pages (dashboard, discover, rooms, friends, library, profile, settings). `/status` lists what is real and what is not yet built.
+Then open <http://localhost:3000>. You will see the landing page. `/status` lists what is real and what is not yet built.
 
-No credentials are needed yet. When later phases need them, copy `.env.example` to `.env.local` and fill in your own values. `.env.local` is ignored by Git. Never commit real keys.
+**Accounts need a Supabase project.** Copy `.env.example` to `.env.local` and fill in `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and `NEXT_PUBLIC_APP_URL`, then follow [docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md) (run the migration, set the redirect URLs and email templates). Without those values the site still runs, but sign-in is switched off and the signed-in pages stay closed. `.env.local` is ignored by Git. Never commit real keys.
 
 ## Commands
 
@@ -31,13 +31,13 @@ No credentials are needed yet. When later phases need them, copy `.env.example` 
 | `npm start` | Runs the production build (run `npm run build` first) |
 | `npm run lint` | Checks code style and common mistakes (ESLint) |
 | `npm run typecheck` | Checks TypeScript types without building |
-| `npm test` | Runs the unit tests (Vitest) |
+| `npm test` | Runs the unit tests and the database-rule tests (Vitest; the database tests start an embedded Postgres, no setup needed) |
 | `npm run test:watch` | Re-runs tests as you edit |
 
 ## Tech stack
 
 Next.js (App Router) · React · TypeScript (strict) · Tailwind CSS · Motion (Framer Motion) · Three.js with React Three Fiber and Drei (3D) · Lucide icons · Zod · Vitest.
-Planned: Supabase (database, auth, realtime, storage), LiveKit (voice and screen sharing), a licensed music provider, hosting on Vercel.
+Supabase (auth, database, storage; accounts and profiles are live in Phase 3). Supabase Realtime (private room channels, built for rooms, not yet tested live). Planned: LiveKit (voice and screen sharing), a licensed music provider, hosting on Vercel.
 
 ## Project structure
 
@@ -46,12 +46,12 @@ Planned: Supabase (database, auth, realtime, storage), LiveKit (voice and screen
 | `docs/` | Design documents and the progress log |
 | `src/app/` | Routes (`(marketing)`, `(auth)`, `(app)` groups) and `api/` route handlers |
 | `src/components/` | Shared interface pieces: `ui`, `layout`, `music`, `rooms`, `social`, `three` (3D) and more |
-| `src/features/` | One folder per product area. Built with demo content in Phase 2: landing, auth, dashboard, discover, rooms, friends, library, profiles, settings. Still empty: voice, screenshare, chat, music, notifications. |
-| `src/lib/` | Infrastructure: `mock-data` (all demo content), `player`, `search`, `theme`, `art`, `music`, `livekit`, `validation`, `utils`, and `supabase` (empty until Phase 3) |
+| `src/features/` | One folder per product area. Real in Phase 3: auth, profiles, settings (account part). Demo content: landing, dashboard, discover, rooms, friends, library. Still empty: voice, screenshare, chat, music, notifications. |
+| `src/lib/` | Infrastructure: `mock-data` (all demo content), `player`, `search`, `theme`, `art`, `music`, `livekit`, `validation`, `utils`, `auth` (redirect safety, cookie rules, error messages, session helpers), `profiles` and `supabase` (server client and session refresh) |
 | `src/config/` | Site settings and environment handling |
 | `src/hooks/`, `src/types/` | Shared hooks and types |
-| `supabase/` | Database migrations and seed data (empty until Phase 3) |
-| `tests/unit/` | Unit tests |
+| `supabase/` | Database migrations (`migrations/`) and seed data |
+| `tests/unit/`, `tests/db/` | Unit tests; database tests that run the real migration in an embedded Postgres |
 | `public/` | Static files: images, icons, audio |
 
 Folders without files yet are not tracked by Git (Git ignores empty folders). They appear when their first file is added.
@@ -65,6 +65,7 @@ Folders without files yet are not tracked by Git (Git ignores empty folders). Th
 | [DATABASE_SCHEMA.md](docs/DATABASE_SCHEMA.md) | **Proposed** database design |
 | [API_CONTRACTS.md](docs/API_CONTRACTS.md) | **Proposed** API endpoints |
 | [SECURITY_PLAN.md](docs/SECURITY_PLAN.md) | Security design and what is built so far |
+| [SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md) | What to configure in the Supabase dashboard, and what has been checked |
 | [DEVELOPMENT_PROGRESS.md](docs/DEVELOPMENT_PROGRESS.md) | Progress through the 12 phases |
 
 ## Music and licensing

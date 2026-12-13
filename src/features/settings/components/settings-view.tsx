@@ -1,17 +1,18 @@
 "use client";
 
 import { useReducedMotion } from "motion/react";
-import Link from "next/link";
+import { LogOut } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { PageHeader } from "@/components/layout/page-header";
 import { EditProfileForm } from "@/components/profile/edit-profile-form";
+import { useViewer } from "@/components/providers/auth-provider";
 import { usePlayer } from "@/components/providers/player-provider";
 import { useTheme } from "@/components/providers/theme-provider";
 import { useToast } from "@/components/providers/toast-provider";
 import { ThemePreviewPicker } from "@/components/theme/theme-preview";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonClasses } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { GlassCard } from "@/components/ui/glass-card";
 import { RadioGroup } from "@/components/ui/radio-group";
 import { Slider } from "@/components/ui/slider";
@@ -19,8 +20,10 @@ import { Switch } from "@/components/ui/switch";
 import { Tabs, panelId, tabId } from "@/components/ui/tabs";
 import { THEME_LABELS } from "@/lib/theme/theme";
 
-import { useDemoProfile } from "@/hooks/use-demo-profile";
+import { SignOutForm } from "@/features/auth/components/sign-out-button";
+import { formatMemberSince } from "@/lib/profiles/profile";
 import { useDemoSettings } from "../settings-store";
+import { ChangePasswordForm } from "./change-password-form";
 
 type SettingsTab = "account" | "appearance" | "notifications" | "audio" | "privacy" | "profile";
 
@@ -45,21 +48,26 @@ function Section({ title, description, children }: { title: string; description?
 
 const divider = "border-t border-border pt-5";
 
-/** Settings: six sections. Toggles are saved in this browser; most do nothing yet, and say so. */
+/**
+ * Settings: six sections. Account, Session and Profile are REAL (your account).
+ * The theme is saved in this browser. The notification, audio and privacy
+ * switches are saved in this browser only and do nothing yet: they say so.
+ */
 export function SettingsView() {
   const toast = useToast();
   const reduceMotion = useReducedMotion();
   const { preference, theme, setPreference } = useTheme();
   const { state, dispatch } = usePlayer();
   const { settings, update, reset } = useDemoSettings();
-  const { profile } = useDemoProfile();
+  const { viewer } = useViewer();
+  const { profile } = viewer;
   const [tab, setTab] = useState<SettingsTab>("account");
 
   return (
     <div>
       <PageHeader
         title="Settings"
-        description="Make SONORA yours. Changes are saved on this device only, and most of them are previews of what will work once real accounts exist."
+        description="Your account and profile are real. Theme, notification, audio and privacy choices are saved on this device only, and the last three do not change anything yet."
         actions={
           <Button
             variant="secondary"
@@ -91,37 +99,52 @@ export function SettingsView() {
       >
         {tab === "account" ? (
           <>
-            <Section title="Account" description="There are no real accounts in this preview, so these are for show.">
+            <Section title="Account" description="The details you signed up with.">
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="glass rounded-control p-4">
                   <p className="text-xs font-semibold tracking-wide text-ink-faint uppercase">Name</p>
-                  <p className="mt-1 text-sm font-semibold text-ink">{profile.name}</p>
+                  <p className="mt-1 text-sm font-semibold break-words text-ink">{profile.displayName}</p>
                 </div>
                 <div className="glass rounded-control p-4">
+                  <p className="text-xs font-semibold tracking-wide text-ink-faint uppercase">Username</p>
+                  <p className="mt-1 text-sm font-semibold break-all text-ink">@{profile.username}</p>
+                </div>
+                <div className="glass rounded-control p-4 sm:col-span-2">
                   <p className="text-xs font-semibold tracking-wide text-ink-faint uppercase">Email</p>
-                  <p className="mt-1 text-sm font-semibold text-ink">demo@example.com</p>
+                  <p className="mt-1 flex flex-wrap items-center gap-2 text-sm font-semibold text-ink">
+                    <span className="break-all">{viewer.email}</span>
+                    <Badge tone={viewer.emailVerified ? "ready" : "pending"}>
+                      {viewer.emailVerified ? "Confirmed" : "Not confirmed"}
+                    </Badge>
+                  </p>
+                  <p className="mt-2 text-xs text-ink-faint">
+                    {formatMemberSince(profile.createdAt)}. Changing your email address is not available yet.
+                  </p>
                 </div>
               </div>
-              <div className={`${divider} flex flex-wrap gap-3`}>
-                <Button variant="secondary" disabled>
-                  Change email · coming soon
-                </Button>
-                <Button variant="secondary" disabled>
-                  Change password · coming soon
-                </Button>
-              </div>
+            </Section>
+            <Section title="Change password" description="You will stay signed in here; other devices are signed out.">
+              <ChangePasswordForm />
             </Section>
             <Section title="Session">
               <div className="flex flex-wrap items-center gap-3">
-                <Link href="/login" className={buttonClasses({ variant: "secondary" })}>
-                  Sign out (demo)
-                </Link>
+                <SignOutForm>
+                  <Button type="submit" variant="secondary">
+                    <LogOut className="size-4" aria-hidden="true" /> Sign out
+                  </Button>
+                </SignOutForm>
+                <SignOutForm everywhere>
+                  <Button type="submit" variant="secondary">
+                    Sign out of all devices
+                  </Button>
+                </SignOutForm>
                 <Button variant="danger" disabled>
                   Delete account · coming soon
                 </Button>
               </div>
               <p className="text-xs text-ink-faint">
-                Signing out here just returns to the sign-in page; there is no session to end yet.
+                &ldquo;Sign out&rdquo; ends this browser&apos;s session. &ldquo;All devices&rdquo; ends every session of
+                your account, including this one.
               </p>
             </Section>
           </>
@@ -152,7 +175,7 @@ export function SettingsView() {
         ) : null}
 
         {tab === "notifications" ? (
-          <Section title="Notifications" description="Choose what is worth an alert. Nothing is sent in this preview.">
+          <Section title="Notifications" description="Choose what is worth an alert. Saved on this device only; nothing is sent yet.">
             <Switch label="Friend requests" description="When someone asks to be your friend." checked={settings.notifyFriendRequests} onCheckedChange={(v) => update("notifyFriendRequests", v)} />
             <div className={divider}>
               <Switch label="Room invites" description="When a friend invites you to a room." checked={settings.notifyRoomInvites} onCheckedChange={(v) => update("notifyRoomInvites", v)} />
@@ -201,7 +224,7 @@ export function SettingsView() {
         ) : null}
 
         {tab === "privacy" ? (
-          <Section title="Privacy" description="Decide who sees what. Nothing is shared with anyone in this preview.">
+          <Section title="Privacy" description="Decide who sees what. Saved on this device only; it does not change who can see you yet.">
             <RadioGroup
               legend="Who can see your profile"
               value={settings.profileVisibility}
@@ -233,8 +256,10 @@ export function SettingsView() {
         ) : null}
 
         {tab === "profile" ? (
-          <Section title="Profile" description="Edit how you appear. Saved on this device only.">
-            <EditProfileForm key={`${profile.name}|${profile.username}|${profile.bio}`} />
+          <Section title="Profile" description="Edit how you appear. Saved to your account.">
+            <EditProfileForm
+              key={`${profile.displayName}|${profile.username}|${profile.bio}|${profile.favoriteGenres.join(",")}|${profile.listeningInterests.join(",")}`}
+            />
           </Section>
         ) : null}
       </div>

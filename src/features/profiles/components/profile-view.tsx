@@ -12,11 +12,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { GlassCard } from "@/components/ui/glass-card";
 import { Modal } from "@/components/ui/modal";
-import { useDemoProfile } from "@/hooks/use-demo-profile";
+import { useViewer } from "@/components/providers/auth-provider";
 import { formatCount, formatRelativeMinutes } from "@/lib/format";
 import { getTrackView } from "@/lib/mock-data/lookup";
 import { profileActivity } from "@/lib/mock-data/notifications";
 import { myProfile } from "@/lib/mock-data/users";
+import { formatMemberSince, hueFromId } from "@/lib/profiles/profile";
 
 
 const stats = [
@@ -30,16 +31,22 @@ const topTracks = ["t-midnight-dreams", "t-glass-skyline", "t-arctic-pulse", "t-
   (id) => getTrackView(id) ?? [],
 );
 
-/** The demo profile: header, stats, taste, top tracks and recent activity. */
+/**
+ * Your profile. The picture, name, username, bio, genres, interests and join date
+ * are REAL (stored in your account). The four counters, the top tracks and the
+ * recent activity are still demo content until friends, rooms and listening
+ * history exist, and are labelled that way.
+ */
 export function ProfileView() {
-  const { profile, hue } = useDemoProfile();
+  const { viewer } = useViewer();
+  const { profile } = viewer;
   const [editing, setEditing] = useState(false);
 
   return (
     <div>
       <PageHeader
         title="Profile"
-        description="How you look to other listeners. This is a demo profile that lives only on this device."
+        description="How you look to other listeners. Your picture, name, bio and taste are saved to your account."
         actions={
           <Button onClick={() => setEditing(true)}>
             <Pencil className="size-4" aria-hidden="true" /> Edit profile
@@ -50,22 +57,33 @@ export function ProfileView() {
       <GlassCard as="section" strong aria-labelledby="profile-name" className="relative mt-8 overflow-hidden p-6 sm:p-8">
         <ChromeRibbon variant="wave" className="pointer-events-none absolute -top-10 -right-10 hidden h-64 w-96 opacity-50 md:block" />
         <div className="relative flex flex-col items-start gap-6 sm:flex-row sm:items-center">
-          <Avatar name={profile.name} hue={hue} size="2xl" label={`Avatar of ${profile.name}`} />
+          <Avatar
+            name={profile.displayName}
+            hue={hueFromId(profile.id)}
+            src={profile.avatarUrl}
+            size="2xl"
+            label={`Picture of ${profile.displayName}`}
+          />
           <div className="min-w-0">
-            <h2 id="profile-name" className="font-display text-4xl leading-tight text-ink sm:text-5xl">
-              {profile.name}
+            <h2 id="profile-name" className="font-display text-4xl leading-tight break-words text-ink sm:text-5xl">
+              {profile.displayName}
             </h2>
             <p className="mt-1 text-sm text-ink-muted">@{profile.username}</p>
             <p className="mt-3 max-w-xl text-base leading-7 text-ink-muted">{profile.bio || "No bio yet."}</p>
             <div className="mt-4 flex flex-wrap gap-2">
-              <Badge tone="demo">Demo profile</Badge>
-              <Badge tone="neutral">{myProfile.memberSince}</Badge>
+              <Badge tone={viewer.emailVerified ? "ready" : "pending"}>
+                {viewer.emailVerified ? "Email confirmed" : "Email not confirmed"}
+              </Badge>
+              <Badge tone="neutral">{formatMemberSince(profile.createdAt)}</Badge>
             </div>
           </div>
         </div>
       </GlassCard>
 
-      <ul className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <p className="mt-6 flex items-center gap-2 text-sm text-ink-muted">
+        <Badge tone="demo">Demo numbers</Badge> These counters need friends and rooms, which arrive in later phases.
+      </p>
+      <ul className="mt-3 grid grid-cols-2 gap-4 lg:grid-cols-4">
         {stats.map((stat) => (
           <li key={stat.label} className="glass rounded-card p-5">
             <stat.icon className="size-5 text-accent-text" aria-hidden="true" />
@@ -78,7 +96,8 @@ export function ProfileView() {
       <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <GlassCard as="section" aria-labelledby="top-tracks-heading" padded>
           <h2 id="top-tracks-heading" className="flex items-center gap-2 text-lg font-bold text-ink">
-            <Disc3 className="size-5 text-accent-text" aria-hidden="true" /> Top tracks
+            <Disc3 className="size-5 text-accent-text" aria-hidden="true" /> Top tracks{" "}
+            <Badge tone="demo">Demo</Badge>
           </h2>
           <ul className="mt-3 -mx-2">
             {topTracks.map((track, index) => (
@@ -93,26 +112,39 @@ export function ProfileView() {
               Taste
             </h2>
             <p className="mt-4 text-xs font-semibold tracking-wide text-ink-faint uppercase">Favourite genres</p>
-            <ul className="mt-2 flex flex-wrap gap-2">
-              {myProfile.favouriteGenres.map((genre) => (
-                <li key={genre} className="rounded-full border border-accent/35 bg-accent/10 px-3.5 py-1.5 text-sm font-semibold text-accent-text">
-                  {genre}
-                </li>
-              ))}
-            </ul>
+            {profile.favoriteGenres.length > 0 ? (
+              <ul className="mt-2 flex flex-wrap gap-2">
+                {profile.favoriteGenres.map((genre) => (
+                  <li key={genre} className="rounded-full border border-accent/35 bg-accent/10 px-3.5 py-1.5 text-sm font-semibold text-accent-text">
+                    {genre}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-2 text-sm text-ink-muted">
+                Nothing added yet.{" "}
+                <button type="button" onClick={() => setEditing(true)} className="font-semibold text-accent-text underline-offset-4 hover:underline">
+                  Add your genres
+                </button>
+              </p>
+            )}
             <p className="mt-5 text-xs font-semibold tracking-wide text-ink-faint uppercase">Interests</p>
-            <ul className="mt-2 flex flex-wrap gap-2">
-              {myProfile.interests.map((interest) => (
-                <li key={interest} className="rounded-full border border-border bg-ink/5 px-3.5 py-1.5 text-sm font-medium text-ink-muted">
-                  {interest}
-                </li>
-              ))}
-            </ul>
+            {profile.listeningInterests.length > 0 ? (
+              <ul className="mt-2 flex flex-wrap gap-2">
+                {profile.listeningInterests.map((interest) => (
+                  <li key={interest} className="rounded-full border border-border bg-ink/5 px-3.5 py-1.5 text-sm font-medium text-ink-muted">
+                    {interest}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-2 text-sm text-ink-muted">Nothing added yet.</p>
+            )}
           </GlassCard>
 
           <GlassCard as="section" aria-labelledby="profile-activity-heading" padded>
-            <h2 id="profile-activity-heading" className="text-lg font-bold text-ink">
-              Recent activity
+            <h2 id="profile-activity-heading" className="flex items-center gap-2 text-lg font-bold text-ink">
+              Recent activity <Badge tone="demo">Demo</Badge>
             </h2>
             <ul className="mt-4 space-y-4">
               {profileActivity.map((item) => (
@@ -130,10 +162,10 @@ export function ProfileView() {
         open={editing}
         onClose={() => setEditing(false)}
         title="Edit profile"
-        description="Changes are saved on this device only and show up across the app."
+        description="Your changes are saved to your account and show up across the app."
       >
         <EditProfileForm
-          key={`${profile.name}|${profile.username}|${profile.bio}`}
+          key={`${profile.displayName}|${profile.username}|${profile.bio}|${profile.favoriteGenres.join(",")}|${profile.listeningInterests.join(",")}`}
           onDone={() => setEditing(false)}
           secondary={
             <Button variant="ghost" onClick={() => setEditing(false)}>

@@ -37,6 +37,7 @@ import { Tabs, panelId, tabId } from "@/components/ui/tabs";
 import { useCopyToClipboard } from "@/hooks/use-copy-to-clipboard";
 import { useLocalStorageState } from "@/hooks/use-local-storage";
 import { formatCount, formatDuration } from "@/lib/format";
+import { useViewer } from "@/components/providers/auth-provider";
 import { getRoom, getTrackView, getUser } from "@/lib/mock-data/lookup";
 import { openingMessages, reactionEmojis } from "@/lib/mock-data/messages";
 import { participantsForRoom } from "@/lib/mock-data/participants";
@@ -47,8 +48,9 @@ import {
   defaultYourRoom,
   isYourRoomDraft,
 } from "@/lib/mock-data/your-room";
+import { hueFromId } from "@/lib/profiles/profile";
 import { cn } from "@/lib/utils/cn";
-import type { ChatMessage, RoomSummary } from "@/types/content";
+import type { ChatMessage, RoomSummary, UserSummary } from "@/types/content";
 
 /** The sample room that the Create Room dialog opens, built from your saved choices. */
 function useYourRoom(): RoomSummary {
@@ -97,7 +99,20 @@ function RoomContent({ room }: { room: RoomSummary }) {
   const { state, trackId, durationSec, dispatch } = usePlayer();
   const { copied, copy } = useCopyToClipboard();
 
-  const host = getUser(room.hostId);
+  // In this demo room "you" is the person who is really signed in; everyone else is sample content.
+  const { viewer } = useViewer();
+  const me = useMemo<UserSummary>(
+    () => ({
+      id: ME_ID,
+      name: viewer.profile.displayName,
+      username: viewer.profile.username,
+      hue: hueFromId(viewer.profile.id),
+    }),
+    [viewer.profile.displayName, viewer.profile.username, viewer.profile.id],
+  );
+  const resolveUser = useCallback((id: string) => (id === ME_ID ? me : getUser(id)), [me]);
+
+  const host = resolveUser(room.hostId);
   const isHost = room.hostId === ME_ID;
 
   // Put the room's track on when you walk in.
@@ -135,7 +150,7 @@ function RoomContent({ room }: { room: RoomSummary }) {
   const members = useMemo<RoomMember[]>(
     () =>
       base.flatMap((participant) => {
-        const user = getUser(participant.userId);
+        const user = resolveUser(participant.userId);
         if (!user) return [];
         const muted = participant.userId === ME_ID ? !micOn : participant.muted;
         return [
@@ -147,7 +162,7 @@ function RoomContent({ room }: { room: RoomSummary }) {
           },
         ];
       }),
-    [base, micOn, speakingId],
+    [base, micOn, speakingId, resolveUser],
   );
 
   /* ---- Chat and reactions (demo) ---- */
@@ -415,7 +430,7 @@ function RoomContent({ room }: { room: RoomSummary }) {
           >
             {sideTab === "chat" ? (
               <>
-                <ChatPanel messages={messages} selfId={ME_ID} resolveUser={getUser} onSend={sendMessage} className="flex-1" />
+                <ChatPanel messages={messages} selfId={ME_ID} resolveUser={resolveUser} onSend={sendMessage} className="flex-1" />
               </>
             ) : (
               <div className="min-h-0 flex-1 overflow-y-auto">

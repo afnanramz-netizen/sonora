@@ -8,6 +8,9 @@ export default defineConfig({
   },
   test: {
     environment: "node",
-    include: ["tests/unit/**/*.test.ts"],
+    include: ["tests/unit/**/*.test.ts", "tests/db/**/*.test.ts"],
+    // The database tests start an embedded Postgres, which takes a moment.
+    testTimeout: 30_000,
+    hookTimeout: 60_000,
   },
 });

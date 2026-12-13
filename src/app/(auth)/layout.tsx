@@ -1,8 +1,9 @@
 import type { ReactNode } from "react";
 
 /**
- * Sign-in and sign-up pages. They have no site header, so nothing competes
- * with the form. The pages are a design preview: there are no accounts yet.
+ * Sign-in, sign-up and password pages. They have no site header, so nothing
+ * competes with the form. Signed-in visitors are redirected away from the
+ * sign-in and sign-up pages by src/proxy.ts.
  */
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (

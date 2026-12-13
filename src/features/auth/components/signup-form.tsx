@@ -1,67 +1,80 @@
 "use client";
 
 import { Mail, User } from "lucide-react";
-import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useActionState, useState, type FormEvent } from "react";
 
-import { useToast } from "@/components/providers/toast-provider";
-import { Button } from "@/components/ui/button";
+import { FormAlert } from "@/components/ui/form-alert";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { TextField } from "@/components/ui/text-field";
+import { signUpAction } from "@/features/auth/actions";
+import { fieldText, focusFirstError } from "@/features/auth/form-utils";
 import { firstErrors, signupFormSchema } from "@/lib/validation/forms";
 import { parseInput } from "@/lib/validation/parse";
 
 import { PasswordField } from "./password-field";
 import { SocialButtons } from "./social-buttons";
+import { VerificationPending } from "./verification-pending";
 
 /**
- * Sign-up form. Same idea as the sign-in form: real validation, demo outcome.
- * The password you type is never stored or sent.
+ * Sign-up form. Creating the account sends a confirmation email; the account
+ * cannot be used until the link in it is opened, so success shows a
+ * "check your email" screen, never the dashboard.
  */
-export function SignupForm() {
-  const router = useRouter();
-  const toast = useToast();
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [submitting, setSubmitting] = useState(false);
+export function SignupForm({ configured }: { configured: boolean }) {
+  const [state, formAction, pending] = useActionState(signUpAction, null);
+  const [clientErrors, setClientErrors] = useState<Record<string, string>>({});
+  // Which result the person dismissed with "Use a different email".
+  const [dismissed, setDismissed] = useState<unknown>(null);
+
+  const errors = Object.keys(clientErrors).length > 0 ? clientErrors : (state?.fieldErrors ?? {});
+  const sentTo = state?.outcome?.kind === "verification_sent" ? state.outcome.email : null;
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const element = event.currentTarget;
-    const form = new FormData(element);
-    const result = parseInput(signupFormSchema, {
-      name: form.get("name"),
-      email: form.get("email"),
-      password: form.get("password"),
-      confirmPassword: form.get("confirmPassword"),
-      acceptTerms: form.get("acceptTerms") === "on",
-    });
-
-    if (!result.ok) {
-      const found = firstErrors(result.error.fieldErrors);
-      setErrors(found);
-      // Move focus to the first field with a problem, so keyboard and screen-reader users land on it.
-      const first = Object.keys(found)[0];
-      const field = first ? element.elements.namedItem(first) : null;
-      if (field instanceof HTMLElement) field.focus();
+    if (pending) {
+      event.preventDefault();
       return;
     }
-
-    setErrors({});
-    setSubmitting(true);
-    toast({
-      title: "Demo account created",
-      description: "Nothing was saved. Opening the demo dashboard.",
-      tone: "success",
+    const form = new FormData(event.currentTarget);
+    const result = parseInput(signupFormSchema, {
+      name: fieldText(form, "name"),
+      email: fieldText(form, "email"),
+      password: fieldText(form, "password"),
+      confirmPassword: fieldText(form, "confirmPassword"),
+      acceptTerms: form.get("acceptTerms") === "on",
     });
-    router.push("/dashboard");
+    if (!result.ok) {
+      event.preventDefault();
+      const found = firstErrors(result.error.fieldErrors);
+      setClientErrors(found);
+      focusFirstError(event.currentTarget, found);
+      return;
+    }
+    setClientErrors({});
+  }
+
+  if (sentTo && dismissed !== state) {
+    return <VerificationPending email={sentTo} onBack={() => setDismissed(state)} />;
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="space-y-5">
+    <form action={formAction} onSubmit={handleSubmit} noValidate className="space-y-5">
+      {!configured ? (
+        <FormAlert tone="info">
+          Accounts are not set up on this server yet, so sign-up is switched off. See
+          docs/SUPABASE_SETUP.md.
+        </FormAlert>
+      ) : null}
+      {state?.status === "error" && state.message && Object.keys(errors).length === 0 ? (
+        <FormAlert tone="danger">{state.message}</FormAlert>
+      ) : null}
+
       <TextField
-        label="Display name"
+        label="Full name"
         name="name"
         autoComplete="name"
         placeholder="Alex Rivera"
+        defaultValue={state?.values?.name ?? ""}
+        maxLength={40}
         icon={<User className="size-[18px]" />}
         error={errors.name}
       />
@@ -71,6 +84,7 @@ export function SignupForm() {
         type="email"
         autoComplete="email"
         placeholder="you@example.com"
+        defaultValue={state?.values?.email ?? ""}
         icon={<Mail className="size-[18px]" />}
         error={errors.email}
       />
@@ -79,6 +93,7 @@ export function SignupForm() {
         name="password"
         autoComplete="new-password"
         placeholder="At least 8 characters"
+        hint="At least 8 characters, with a letter and a number."
         error={errors.password}
       />
       <PasswordField
@@ -99,7 +114,10 @@ export function SignupForm() {
             aria-describedby={errors.acceptTerms ? "terms-error" : undefined}
           />
           <span>
-            I agree to the terms and privacy notice. <span className="text-ink-faint">(Placeholder: the real documents are written before launch.)</span>
+            I agree to the terms and privacy notice.{" "}
+            <span className="text-ink-faint">
+              (Placeholder: the real documents are written before launch.)
+            </span>
           </span>
         </label>
         {errors.acceptTerms ? (
@@ -109,9 +127,9 @@ export function SignupForm() {
         ) : null}
       </div>
 
-      <Button type="submit" fullWidth size="lg" disabled={submitting}>
-        {submitting ? "Opening demo…" : "Create account"}
-      </Button>
+      <SubmitButton fullWidth size="lg" pendingLabel="Creating account…" disabled={!configured}>
+        Create account
+      </SubmitButton>
 
       <SocialButtons />
     </form>

@@ -47,6 +47,10 @@ export const serverEnvSchema = z.object({
   LIVEKIT_API_SECRET: optionalSecret,
   MUSIC_PROVIDER_CLIENT_ID: optionalSecret,
   MUSIC_PROVIDER_CLIENT_SECRET: optionalSecret,
+  // Spotify sign-in (PKCE): a public client id and the exact callback address.
+  // There is deliberately no Spotify client secret.
+  SPOTIFY_CLIENT_ID: optionalSecret,
+  SPOTIFY_REDIRECT_URI: optionalUrl(HTTP),
 });
 
 export type PublicEnv = z.infer<typeof publicEnvSchema>;

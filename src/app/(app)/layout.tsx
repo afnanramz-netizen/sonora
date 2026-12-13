@@ -1,28 +1,56 @@
 import type { ReactNode } from "react";
+import { Suspense } from "react";
 
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { AppTopbar } from "@/components/layout/app-topbar";
 import { MobileTabBar } from "@/components/layout/mobile-tab-bar";
 import { MusicPlayer } from "@/components/music/music-player";
+import { AuthProvider } from "@/components/providers/auth-provider";
 import { PlayerProvider } from "@/components/providers/player-provider";
+import { PageSkeleton } from "@/components/ui/skeleton";
+import { requireViewer } from "@/lib/auth/session";
 
 /**
- * The signed-in area (all demo in Phase 2): sidebar and top bar around the
- * page, the shared demo player along the bottom, and tab bar on phones.
- * There is no sign-in check yet; real accounts arrive in Phase 4.
+ * The signed-in area: sidebar and top bar around the page, the shared demo
+ * player along the bottom, and the tab bar on phones.
+ *
+ * Who is signed in is decided HERE, on the server, before any of it renders.
+ * (src/proxy.ts already turns visitors away at the door; this is the second
+ * check, so the area stays closed even if the proxy were ever misconfigured.)
+ * The check reads the visitor's cookies, which Next.js only allows inside a
+ * <Suspense> boundary, so the loading skeleton below is what streams first.
  */
+async function SignedInShell({ children }: { children: ReactNode }) {
+  const viewer = await requireViewer();
+  return (
+    <AuthProvider viewer={viewer}>
+      <PlayerProvider>
+        <div className="clip-x min-h-dvh lg:pl-[17rem]">
+          <AppSidebar />
+          <AppTopbar />
+          <main id="main" className="mx-auto w-full max-w-[84rem] px-4 pt-6 pb-56 sm:px-8 lg:pb-36">
+            {children}
+          </main>
+          <MusicPlayer />
+          <MobileTabBar />
+        </div>
+      </PlayerProvider>
+    </AuthProvider>
+  );
+}
+
 export default function AppLayout({ children }: { children: ReactNode }) {
   return (
-    <PlayerProvider>
-      <div className="clip-x min-h-dvh lg:pl-[17rem]">
-        <AppSidebar />
-        <AppTopbar />
-        <main id="main" className="mx-auto w-full max-w-[84rem] px-4 pt-6 pb-56 sm:px-8 lg:pb-36">
-          {children}
-        </main>
-        <MusicPlayer />
-        <MobileTabBar />
-      </div>
-    </PlayerProvider>
+    <Suspense
+      fallback={
+        <div className="clip-x min-h-dvh lg:pl-[17rem]">
+          <main id="main" className="mx-auto w-full max-w-[84rem] px-4 pt-6 sm:px-8">
+            <PageSkeleton label="Opening your SONORA" />
+          </main>
+        </div>
+      }
+    >
+      <SignedInShell>{children}</SignedInShell>
+    </Suspense>
   );
 }

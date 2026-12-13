@@ -2,7 +2,7 @@
 
 This file tracks the 12 development phases. It is updated at the end of every phase. A box is ticked only when the thing was actually done or run; anything not done stays unticked or is listed under "Not done".
 
-**Last updated:** 2026-12-12, Phase 2 approved.
+**Last updated:** 2026-12-13, music sources approved (migration 2 being run; live checks pending).
 
 ## Summary
 
@@ -10,8 +10,8 @@ This file tracks the 12 development phases. It is updated at the end of every ph
 | --- | --- | --- |
 | 1 | Foundation, initialization and architecture | **Approved** (2026-12-12) |
 | 2 | Design system, website and app shell (delivered as the complete premium website frontend) | **Approved** (2026-12-12) |
-| 3 | Database, migrations and access rules | Not started |
-| 4 | Authentication and profiles | Not started |
+| 3 | **Real authentication and user profiles** (delivered scope; combines the plan's phases 3 and 4, see note below) | **Approved** (2026-12-13). Live-tested for sign-up, sign-in, profile, picture and sign-out. Email-link, reset and change-password flows are **not yet tested live** (carried forward, see the Phase 3 section) |
+| 4 | (plan) Authentication and profiles | **Covered by Phase 3**, see the note under the table |
 | 5 | Friends | Not started |
 | 6 | Rooms and invitations | Not started |
 | 7 | Chat and sharing | Not started |
@@ -20,6 +20,8 @@ This file tracks the 12 development phases. It is updated at the end of every ph
 | 10 | Licensed music and synchronized playback | Not started |
 | 11 | Playlists, notifications and preferences | Not started |
 | 12 | Hardening and launch | Not started |
+
+**Numbering note.** The original plan listed Phase 3 as "Database, migrations and access rules" and Phase 4 as "Authentication and profiles". Your Phase 3 brief asked for real authentication and profiles together, so Phase 3 delivered both, plus only the part of the database they need (the `profiles` table and the `avatars` bucket). The other tables and their rules arrive with the feature that uses them (friends, rooms, chat, and so on). The next phase you brief is therefore **not** the plan's old Phase 4; `PROJECT_PLAN.md` still shows the original numbering and has not been renumbered.
 
 Status values: **Not started**, **In progress**, **Complete, waiting for your approval**, **Approved**.
 A phase becomes **Approved** only when you say so. The next phase does not begin before that.
@@ -214,21 +216,127 @@ The brief colours are used everywhere except where they cannot meet 4.5:1 for no
 
 ---
 
-## Phase 3: Database, migrations and access rules
+## Phase 3: Real authentication and user profiles (delivered; covers plan phases 3 and 4)
 
-**Status:** Not started. Depends on: Phase 2 approved (done). Waiting for your Phase 3 brief. Needs: a Supabase project from you.
+**Status:** Built. The migration was run on your Supabase project and the first real account was tested live (details below). The email-link, password-reset and change-password flows are still untested live. **Approved by you on 2026-12-13.** Nothing is committed, pushed or deployed.
 
-- [ ] Tasks: install Supabase tooling; migrations for the entities in `DATABASE_SCHEMA.md`; Row Level Security on every table; helper functions; storage buckets; seed data (fake only)
-- [ ] Testing: database tests proving users cannot read or change each other's data; private rooms invisible to non-members; Supabase key names re-verified against live docs
-- [ ] Completion: report delivered; this file updated; approved by you
+### Tasks
 
-## Phase 4: Authentication and profiles
+- [x] Inspected the repository first; kept the Phase 2 interface and design; followed the Phase 1 architecture
+- [x] Installed `@supabase/ssr` and `@supabase/supabase-js` (`npm audit`: 0 vulnerabilities); dev-only `@electric-sql/pglite` for database tests
+- [x] Server-side Supabase client, session refresh in `src/proxy.ts`, cookie rules, redirect-safety helpers (`src/lib/auth`, `src/lib/supabase`)
+- [x] Pages: `/login`, `/signup`, `/forgot-password`, `/reset-password` (rewritten or new); routes `/auth/confirm` and `/auth/callback`
+- [x] Server Actions: sign up, resend confirmation, sign in (with remember me), sign out (this device or all), request reset, set new password, change password
+- [x] Route protection for `/dashboard /discover /rooms /rooms/[roomId] /friends /library /profile /settings` with `next` preserved; signed-in users bounced from login and signup
+- [x] Migration `20261212190000_profiles_and_avatars.sql`: `profiles` table, new-account trigger (no duplicates), `updated_at` trigger, Row Level Security, privileges, backfill, `avatars` bucket and policies
+- [x] Profile page (real name, username, bio, genres, interests, join date, email-confirmed badge), Edit Profile form, avatar upload with preview, progress, replace and remove
+- [x] Settings: real Account section (email, confirmation status), Change password, Sign out and Sign out of all devices; appearance and saved preferences kept
+- [x] Navigation, top bar, sidebar, landing header, dashboard greeting, demo room and friends screens use the real signed-in person where "you" appears
+- [x] Docs: `SUPABASE_SETUP.md` (new), `.env.example`, README, `DATABASE_SCHEMA.md`, `SECURITY_PLAN.md`, `API_CONTRACTS.md`, `TECHNICAL_ARCHITECTURE.md`, this file
+- [x] Migration run on the live project and checked (you ran it; verified from your screenshot and a read-only check from my side)
+- [x] Site URL, Redirect URLs and email templates saved by you (not readable from here, so not independently verified)
+- [x] Live test of sign-up, sign-in, profile, edit profile, picture upload and removal, protected-route redirects, sign-out (see below)
+- [ ] Live test of the email confirmation link, password reset by email and password change (see "Not done or not verified")
 
-**Status:** Not started. Depends on: Phase 3.
+### Testing: what was actually run
 
-- [ ] Tasks: sign up, sign in, sign out; session refresh (`proxy.ts`); profile page and editing; avatar upload; account deletion
-- [ ] Testing: server-side session verification; redirect safety; auth rate limits; unit tests
-- [ ] Completion: report delivered; this file updated; approved by you
+| Check | Result |
+| --- | --- |
+| `npm run lint` | Passed, no warnings |
+| `npm run typecheck` | Passed |
+| `npm test` (Vitest) | **273 tests in 18 files passed** (was 161 in 13 files). New: redirect safety, cookie policy, auth error mapping, profile helpers, same-origin check, and 37 database tests |
+| `npm run build` (production, clean `.next`) | Passed. New routes appear: `/forgot-password`, `/reset-password`, `/auth/confirm`, `/auth/callback`, `/api/v1/profiles/me/avatar`; the proxy is recognised |
+| `npm audit` | 0 vulnerabilities |
+| Credentials scan | The supplied key and project address appear only in the Git-ignored `.env.local`; not in code, docs or the browser bundle; no secret-key marker in the browser bundle |
+
+**Database tests (local simulation, not live).** `tests/db/` runs the **real migration file** in an embedded Postgres (PGlite) with a small stand-in for Supabase's `auth` and `storage` schemas. They prove, in that simulation: the migration can run twice; RLS is on; the trigger creates exactly one profile per account, with unique usernames for twelve people with the same name, and a safe fallback for hostile or empty names; every constraint (username, name, bio, tags, avatar path); a user can read and edit only their own row, cannot change `id` or timestamps, cannot create or delete anyone else's; signed-out visitors have no access; storage lets a user write only in their own folder and refuses other buckets. A deliberate check that breaking a grant makes a test fail was also done.
+
+**Live checks against the real Supabase project (publishable key only, read-only or negative paths).**
+
+- Project reachable; email sign-up enabled; **Confirm email is on**; only the email provider is enabled.
+- Probing found that **the `profiles` table does not exist yet** (migration not run).
+- Signed-out requests to all eight protected pages redirect to `/login?next=...`; public pages return 200; `/auth/confirm` and `/auth/callback` without a token redirect to the expired-link screen; a forged session cookie is rejected.
+- In the browser: empty login submit shows field messages; an unknown email and made-up password produced SONORA's generic "do not match" message (a real round trip to Supabase); a password-reset request for an unknown address produced the neutral "if there is an account" message; opening `/reset-password` without a recovery session shows the expired panel and no form; sign-up with invalid inputs is stopped in the browser. Light theme and a 375 px phone width were looked at.
+- **No account was created** during testing.
+
+**Live checks with a real account (you signed up and signed in; I watched the app, the server log and the network).**
+
+| What | Result |
+| --- | --- |
+| Migration on the live project | `profiles` table exists with 3 RLS policies; a signed-out visitor is refused ("permission denied"); the `avatars` bucket exists (public path answers "object not found", a made-up bucket answers "bucket not found") |
+| Sign-up | Accepted twice (one with a mistyped address, which left an unconfirmed stray account for you to delete in the dashboard). The "check your email" screen showed. "Send again" was refused by Supabase's email limit and SONORA showed its plain-language message |
+| Profile created by the database trigger | Yes: a profile with your sign-up name and a generated username (`@afnan_...`) existed at first sign-in. The suffix on the username suggests the clash handling ran, because the first sign-up used the same name (not independently confirmed) |
+| Sign-in and session | Signing in with email and password worked; the session stayed valid across about twenty page loads and full reloads; a wrong password produced the generic "do not match" message |
+| Signed-in pages | `/dashboard /discover /rooms /rooms/chill-vibes /friends /library /profile /settings` all opened (200). Profile and Settings show your real name, username, email and "Confirmed". Demo numbers are labelled Demo |
+| Signed-in visitors on `/login`, `/signup` | Redirected to `/dashboard` |
+| Edit profile | Saved a bio, a genre and an interest, they showed on the profile and survived a full reload; then restored to empty |
+| Picture upload | An 800 x 600 PNG (about 450 KB) was stored as a 512 x 512 WebP of about 4.5 KB in your own folder of the `avatars` bucket and was served publicly |
+| Picture removal | Profile returned to the initial-letter avatar and Storage answered "object not found" for the file. Note: the old address kept answering from Supabase's cache for a while (see known issues) |
+| Sign-out | Ended the session; all four protected pages then redirected to `/login?next=<page>`; the landing page shows "Sign in" |
+| Cleanup | The test bio, genre, interest and picture were removed again |
+
+### Not done or not verified
+
+**Not verified against live Supabase** (none of these has been performed, so none is reported as passing):
+
+- the confirmation link working end to end. The email arrived and the account is confirmed, but the link landed on SONORA's "link expired" screen (server log: a sign-in from `/login?error=link_expired`). The likely cause is a default-style link (PKCE) opened in a different browser than the one used to sign up, which confirms the address on Supabase but cannot finish a sign-in. Check that the "Confirm sign up" template saved with the `/auth/confirm?token_hash=` link. Not retried because of the 2 emails per hour limit
+- `/auth/confirm` with a real token
+- the reset email arriving, the reset link, setting a new password, changing the password in Settings (these would use the same email limit)
+- remember me on and off (cookie lifetime), sign out of all devices, sign-out in a second tab
+- a sign-in that returns to the page you were sent from (`next`), which needs a password to be typed
+- the live Row Level Security rules between two real, confirmed accounts (only one confirmed account exists; the rules are verified only in the simulation, plus the signed-out refusal above)
+- a "username already taken" message live
+
+**Not built (by design, stated on screen where visible):** changing the account email; account deletion (Settings shows "coming soon", disabled); multi-factor; Google and Apple sign-in (buttons are disabled placeholders); SONORA's own rate limiting (Supabase's limits only); server-side re-encoding of avatars; friends, rooms, real-time, LiveKit, voice, music sync, screen sharing and persistent chat (all untouched, as the brief required).
+
+### Known issues and notes
+
+- Supabase's built-in email service sends **2 emails per hour** for the whole project and only to members of your Supabase organisation. Testing sign-up for real needs your own address in that organisation or a custom SMTP provider.
+- The `profiles` select policy is own-row only. Friends and room members will see each other's names only after later migrations widen it.
+- The client insert policy on `profiles` deviates from the Phase 1 draft ("no client insert"), as the brief requested; it also repairs an account missing a profile.
+- Some email scanners open links before the person does and use up the one-time token; the expired-link screen then offers a new one.
+- **A removed or replaced picture can stay visible at its old exact address for a while.** Supabase caches public files for up to a year; the file itself is deleted (checked), and a new picture always gets a new random address, so only someone who already has the old address could still see it. Fixing this means signed or short-lived pictures; decide before launch.
+- The same sign-up name gets a different username each time (for example `@afnan_74923a`), so the first person with a name does not necessarily get the plain one. You can change it in Edit profile.
+- Development only: Next.js printed a red "`Date.now()` while prerendering" error on every signed-in page. It came from the Supabase library reading the clock, not from broken pages. Fixed by one line in `src/lib/supabase/server.ts` (`await io()`); confirmed gone in the development log and the production build still passes.
+- The mistyped-address sign-up left an unconfirmed account in your Supabase Users list; delete it there if it is not yours.
+- `src/hooks/use-demo-profile.ts` was removed (nothing needs it now). Demo content that remains is labelled "Demo".
+
+### Decisions needing you
+
+- Run the migration, set the redirect URLs and email templates (`SUPABASE_SETUP.md` sections 2, 4 and 5).
+- Tell me whether I may create a test account for live testing, and with which mailbox. Alternatively, create a confirmed test user in the dashboard and give me its sign-in details in this chat (they would stay out of the repository).
+- Choose when to add a custom email sender (SMTP) and where to host production (the production address is left blank on purpose).
+
+### Completion
+
+- [x] All Phase 3 code tasks done or listed under "Not done"
+- [x] Local tests run and recorded above
+- [x] Core live flows tested (sign-up, sign-in, profile, picture, sign-out)
+- [ ] Email-link, reset and change-password flows tested live
+- [x] Report delivered
+- [x] **Approved by you** (2026-12-13)
+
+### Open items carried forward (approval does not close these)
+
+- Test the confirmation link, password reset by email and password change live once the Supabase email limit allows (2 per hour on the built-in sender), and check that the "Confirm sign up" template saved with the `/auth/confirm?token_hash=` link
+- Delete the unconfirmed account made with the mistyped address (Supabase: Authentication, Users)
+- Add a custom email sender (SMTP) before real users, and set the production Site URL and Redirect URLs when a real address exists
+- Decide how removed pictures should behave given Supabase's public-file cache
+- Not built: email change, account deletion, SONORA's own rate limiting, server-side picture re-encoding, multi-factor, social sign-in
+
+---
+
+## Music sources (SONORA Music, Spotify, YouTube): approved 2026-12-13 (live checks pending)
+
+**Status:** **Approved** by the owner on 2026-12-13 (approval is for the build as delivered; the live checks below are still to be done), **not committed**. Research is in [MUSIC_SOURCES.md](MUSIC_SOURCES.md) (rules checked 2026-12-13). Built with minimal real rooms: create, join by invite link or code, members, a shared queue, shared playback state for YouTube rooms, live updates, a Spotify sign-in (PKCE, no secret) with a listen-on-your-own-account panel, and a YouTube panel with an opt-in follow-the-host. SONORA Music shows "coming soon". Automated tests, lint, type-check and the production build pass. **Migration 2 was run on the live project on 2026-12-13 (tables confirmed, signed-out access refused), and a signed-in YouTube room test was run live with one account in two tabs (Realtime, queue, host controls, follow-the-host all worked; details in MUSIC_SOURCES.md section 9). **Not yet tested live: Spotify, two separate accounts, production build.** (see MUSIC_SOURCES.md section 9).
+
+---
+
+## Phase 4: Authentication and profiles (plan numbering)
+
+**Status:** Delivered inside Phase 3 above. Remaining items from the original Phase 4 list: account deletion, auth rate limits of our own, and the live tests marked above. They stay open there.
+
+---
 
 ## Phase 5: Friends
 

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { isSupabaseConfigured } from "@/config/env.public";
 import { AuthShell } from "@/features/auth/components/auth-shell";
 import { SignupForm } from "@/features/auth/components/signup-form";
 
@@ -10,7 +11,7 @@ export default function SignupPage() {
   return (
     <AuthShell
       title="Join SONORA"
-      subtitle="Create rooms, share music and stay close to your people. This preview does not create real accounts."
+      subtitle="Create rooms, share music and stay close to your people."
       scene="ribbon"
       footer={
         <>
@@ -21,7 +22,7 @@ export default function SignupPage() {
         </>
       }
     >
-      <SignupForm />
+      <SignupForm configured={isSupabaseConfigured()} />
     </AuthShell>
   );
 }

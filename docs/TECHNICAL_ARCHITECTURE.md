@@ -131,7 +131,7 @@ Rules:
 - A Server Action and a Route Handler for the same operation call **the same server function** and the same Zod schema. No logic is written twice.
 - Every entry point does the same four steps: **authenticate → validate → authorise → act**, then returns an `ActionResult` (`src/types/result.ts`). Errors map to HTTP statuses through `httpStatusFor()`. **(built)**
 - Product HTTP routes are versioned: `/api/v1/...`. Operational routes such as `/api/health` are not. **(health built)**
-- Session refresh will use Next.js `proxy.ts`. This Next.js version renamed `middleware` to `proxy`. (Phase 4)
+- Session refresh uses Next.js `proxy.ts` (`src/proxy.ts`). This Next.js version renamed `middleware` to `proxy`. **(built in Phase 3)**
 
 ## 5. Supabase integration (Phase 3 onwards)
 
@@ -145,15 +145,21 @@ Rules:
 | Storage | Avatars and message attachments (section 10). |
 | Row Level Security | Authorization on every table. |
 
-### 5.2 Three kinds of client (planned)
+### 5.2 Three kinds of client
 
-| Client | Runs | Key | RLS applies? | Use |
-| --- | --- | --- | --- | --- |
-| Browser client | In the browser | Publishable key | Yes | Realtime subscriptions, reads the user is allowed to make. |
-| Server client | Server, per request | Publishable key + the user's session cookie | **Yes** | Default for Server Actions and Route Handlers. |
-| Admin client | Server only | Secret key | **No (bypasses RLS)** | Rare, audited jobs only (account cleanup, webhooks). |
+| Client | Runs | Key | RLS applies? | Use | State |
+| --- | --- | --- | --- | --- | --- |
+| Browser client | In the browser | Publishable key | Yes | Realtime subscriptions, reads the user is allowed to make. | **Deliberately not created in Phase 3.** All account work goes through the server, so no token ever lives in browser storage. It will be added with Realtime (Phase 7). |
+| Server client | Server, per request | Publishable key + the user's session cookie | **Yes** | Default for Server Actions and Route Handlers. | **Built:** `src/lib/supabase/server.ts` (`createSupabaseServerClient`), plus the proxy variant in `src/lib/supabase/proxy.ts`. |
+| Admin client | Server only | Secret key | **No (bypasses RLS)** | Rare, audited jobs only (account cleanup, webhooks). | **Not built**; `SUPABASE_SECRET_KEY` is not needed yet. |
 
 The default is always the server client. Reaching for the admin client needs a written reason in the code.
+
+**How a request is authenticated (Phase 3).** (1) `src/proxy.ts` runs first on every page request: it refreshes the session, verifies the token's signature with `getClaims()`, and redirects signed-out visitors away from protected pages (and signed-in visitors away from `/login` and `/signup`). (2) The signed-in layout (`requireViewer`) and every Server Action / Route Handler then ask Supabase's server who the user is (`getUser()`, cached for the request) and load the profile. A request that passes only the first check is never enough to change data. (3) Row Level Security is the third and final check inside the database.
+
+**Cookies.** The server client writes the session cookies through one policy function (`src/lib/auth/cookie-policy.ts`): HTTP-only, SameSite=Lax, Secure when on https; "remember me" off adds a marker cookie that removes the lifetime so the browser drops the session on close.
+
+**Email links.** `/auth/confirm` (token hash, any device) and `/auth/callback` (PKCE, same browser). Redirect addresses are limited by the Supabase "Redirect URLs" list. See `docs/SUPABASE_SETUP.md`.
 
 ### 5.3 Key naming (a change from the original brief)
 
@@ -294,6 +300,8 @@ A provider reports, per track, what its agreement allows (`LicensingTerms`):
 
 In both models audio goes **from the provider to each listener's device**. SONORA only carries small state messages.
 
+> **As built for Spotify and YouTube rooms (2026-12-13):** each room has one source, fixed at creation (`src/lib/music/sources/`). Only SONORA Music and YouTube rooms have a shared playback state, and the YouTube state steers a member's own visible player only if they opt in. Spotify rooms share only the queue. The server clock is `GET /api/v1/playback/clock`. Details, limits and test status: [MUSIC_SOURCES.md](MUSIC_SOURCES.md).
+
 ### 8.5 Synchronized playback
 
 One shared state per room (`SyncedPlaybackState`):
@@ -399,7 +407,7 @@ Each listener: compute position from state + clock offset → own player plays t
 | --- | --- |
 | `cacheComponents` and `partialPrefetching` on | They are the current starter defaults and both become standard in the next major Next.js version. Better to build on them than migrate later. |
 | `motion` package instead of `framer-motion` | `motion` is the current name of Framer Motion (same library, imported from `motion/react`). `framer-motion` is still published, but new projects are pointed at `motion`. |
-| Supabase and LiveKit SDKs **not installed yet** | Nothing uses them in Phase 1. Installing them now would add unused code and an older version than we will want in Phases 3 and 8. |
+| Supabase SDKs installed in Phase 3 (`@supabase/ssr`, `@supabase/supabase-js`); LiveKit SDKs **not installed yet** | Phase 3 is the first phase that uses Supabase. LiveKit arrives in Phase 8. |
 | Supabase publishable/secret key names | Legacy keys are being retired. See 5.3. |
 | `cn()` helper without `tailwind-merge` | Not needed yet; one place to change if it becomes needed. |
 | No Prettier | Not required for the foundation; can be added later without code changes beyond formatting. |
@@ -412,10 +420,18 @@ Each listener: compute position from state + clock offset → own player plays t
 | Unknown rooms are a "soft" 404 (status 200) | With Cache Components the page streams inside a loading boundary. Checking outside it caused a development validation error, so it was kept. Revisit when rooms come from the database (Phase 6). |
 | ESLint 9 | The version npm resolved with `eslint-config-next` 16.5.1. |
 | Node 22.12 or newer | Required by Vitest 5. The installed Next.js needs 20.9 or newer. |
+| No Supabase client in the browser; all auth through Server Actions | Keeps tokens out of local storage and out of page scripts; fewer places to get session handling wrong (Phase 3). |
+| `getClaims()` in the proxy, `getUser()` for decisions that change data | `getClaims()` verifies the signature without a network call on every request; `getUser()` asks Supabase's server and notices revoked sessions (Phase 3). |
+| `await io()` right after reading cookies in `createSupabaseServerClient` | Supabase's library reads the clock while checking a session; Next.js (Cache Components, instant-navigation checks) flags clock reads that could be prerendered. Without it every signed-in page logged an error in development (Phase 3). |
+| Avatar upload through a Route Handler rather than a signed URL | Small files; the server must read the real bytes before storing. Revisit for large chat attachments (Phase 3). |
+| Embedded Postgres (PGlite) for database tests | Docker and the Supabase CLI are not installed here. The real migration file runs against it with a small stand-in for Supabase's `auth` and `storage` parts. It is a simulation, not a replacement for a live check (Phase 3). |
+| Delivery "Phase 3" combines plan phases 3 and 4 | The Phase 3 brief asked for real authentication and profiles together. The database for profiles was built with it; the remaining tables stay with their feature phases. |
 
-## 15. Known limitations at the end of Phase 2
+## 15. Known limitations at the end of Phase 3
 
-- No database, accounts, rooms, voice, screen sharing or music exist. The interface is complete but runs on demo content only (Phase 2).
+- **Accounts and profiles are real; everything else is not.** Rooms, friends, chat, voice, screen sharing, music, library and discover still run on demo content, labelled as demo (Phases 2 to 3).
+- Live-tested with one real account: sign-up, profile creation by the trigger, sign-in, profile edit, picture upload and removal, protected-route redirects, sign-out. **Not** live-tested: the confirmation link end to end, password reset by email, password change, remember me, and rules between two real accounts (see `DEVELOPMENT_PROGRESS.md`).
+- Supabase's built-in email service is limited to 2 emails an hour and to your organisation's members; a custom SMTP provider is needed for real users.
 - Tested in one browser engine (Chromium, in-app); Safari, Firefox, real phones and a screen reader are still to be tested (Phase 12 at the latest).
 - LiveKit grant field names and Supabase key naming were checked through web-search summaries only (the documentation sites could not be fetched). Re-verify when those phases begin.
 - Behaviour of drift thresholds, token lifetime and rate limits is proposed, not measured.

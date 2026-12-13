@@ -27,6 +27,11 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
+  // Development only. Spotify accepts a local sign-in address only as
+  // 127.0.0.1 (never "localhost"), so SONORA must also work when opened there.
+  // Without this, Next.js refuses to run the page's scripts on 127.0.0.1 and the
+  // page loads but does nothing. Has no effect on the built or deployed site.
+  allowedDevOrigins: ["127.0.0.1"],
   turbopack: {
     rules: {
       "*.css": {

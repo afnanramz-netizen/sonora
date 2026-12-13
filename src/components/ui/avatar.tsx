@@ -1,3 +1,7 @@
+"use client";
+
+import { useState } from "react";
+
 import { initials } from "@/lib/format";
 import { cn } from "@/lib/utils/cn";
 import type { PresenceStatus } from "@/types/content";
@@ -29,13 +33,16 @@ const statusColors: Record<PresenceStatus, string> = {
 };
 
 /**
- * A generated avatar: initials on a soft gradient of the person's hue, ringed
- * in chrome. SONORA uses no photographs of real people in demo content.
+ * An avatar: the person's own picture when they have uploaded one (`src`),
+ * otherwise generated initials on a soft gradient of their hue, ringed in
+ * chrome. If the picture cannot be loaded the initials show instead. SONORA
+ * uses no photographs of real people in demo content.
  * Decorative by default; pass `label` when the avatar stands alone.
  */
 export function Avatar({
   name,
   hue,
+  src,
   size = "md",
   status,
   speaking = false,
@@ -44,6 +51,8 @@ export function Avatar({
 }: {
   name: string;
   hue: number;
+  /** Address of an uploaded picture. Leave out for the generated avatar. */
+  src?: string | null;
   size?: AvatarSize;
   status?: PresenceStatus;
   /** Shows the "talking" ring (demo voice activity). */
@@ -51,6 +60,9 @@ export function Avatar({
   label?: string;
   className?: string;
 }) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const showImage = Boolean(src) && failedSrc !== src;
+
   return (
     <span
       className={cn("relative inline-flex shrink-0", className)}
@@ -60,7 +72,7 @@ export function Avatar({
       <span
         aria-hidden={label ? undefined : true}
         className={cn(
-          "inline-flex items-center justify-center rounded-full font-semibold tracking-wide text-white/95 ring-1 ring-white/25",
+          "relative inline-flex items-center justify-center overflow-hidden rounded-full font-semibold tracking-wide text-white/95 ring-1 ring-white/25",
           "shadow-[0_0_0_2px_var(--canvas),0_4px_14px_-4px_rgb(0_0_0/0.5)]",
           speaking && "ring-2 ring-accent-hi shadow-[0_0_0_2px_var(--canvas),0_0_18px_2px_color-mix(in_srgb,var(--accent-hi)_60%,transparent)]",
           sizeClasses[size],
@@ -71,6 +83,21 @@ export function Avatar({
         }}
       >
         {initials(name)}
+        {showImage ? (
+          // A plain <img>: the picture lives on the project's own storage address,
+          // which next/image would need configured. It is already resized when uploaded.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={src ?? undefined}
+            alt=""
+            width={256}
+            height={256}
+            decoding="async"
+            referrerPolicy="no-referrer"
+            onError={() => setFailedSrc(src ?? null)}
+            className="absolute inset-0 size-full object-cover"
+          />
+        ) : null}
       </span>
       {status ? (
         <span

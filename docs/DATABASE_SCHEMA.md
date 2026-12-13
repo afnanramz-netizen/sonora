@@ -1,6 +1,6 @@
 # SONORA: Database Schema
 
-> **PROPOSED DESIGN. NOTHING IS DEPLOYED.** No Supabase project is connected, `supabase/migrations/` is empty and no table exists. This document is the plan that Phase 3 will implement and test. Names, columns and limits may change when the phase is built. Treat every statement below as "expected", not "done".
+> **PARTLY BUILT.** Migration 1 (`supabase/migrations/20261212190000_profiles_and_avatars.sql`, Phase 3) implements **section 3.1 `profiles` and the `avatars` storage bucket**, and is tested in a local Postgres simulation (`tests/db/`). **It has been run on the owner's live Supabase project** (2026-12-12): the table, its 3 policies and the bucket exist, the sign-up trigger created a real profile, and a live sign-in, profile edit and picture upload and removal worked (details in `DEVELOPMENT_PROGRESS.md`). Rules between two real confirmed accounts are still verified only in the simulation. Every other table below is still a **proposed design** that later phases will implement and test; names, columns and limits may change. Treat statements about those tables as "expected", not "done".
 
 ## 1. Conventions
 
@@ -50,32 +50,48 @@ auth.users 1───1 profiles 1───1 user_preferences
 
 ## 3. Entities
 
-### 3.1 `profiles`
+### 3.1 `profiles` (built in Phase 3, migration 1)
 
 One row per account. The public face of a user inside SONORA.
 
 | Column | Type | Null | Notes |
 | --- | --- | --- | --- |
 | `id` | uuid | no | **PK**. **FK** → `auth.users(id)` on delete cascade. Same value as the auth user id. |
-| `username` | text | no | Lower-case handle. Check: `^[a-z0-9_]{3,24}$`. Matches `usernameSchema` in code. |
+| `username` | text | no | Lower-case handle. Check `profiles_username_format`: `^[a-z0-9_]{3,24}$`. **Unique** (index `profiles_username_key`). Matches `usernameSchema` in code. |
 | `display_name` | text | no | Check: 1 to 40 characters, no control characters. Matches `displayNameSchema`. |
-| `avatar_path` | text | yes | Path in the `avatars` bucket. Null means the default avatar. |
+| `avatar_path` | text | yes | Path in the `avatars` bucket, always `<this user's id>/<random uuid>.<jpg\|png\|webp>` (check `profiles_avatar_path_in_own_folder`, so a profile can never point at someone else's picture). Null means the generated default avatar. |
 | `bio` | text | yes | Check: at most 160 characters. |
-| `created_at` | timestamptz | no | default `now()` |
-| `updated_at` | timestamptz | no | trigger |
+| `favorite_genres` | text[] | no | **Added in Phase 3.** Default `{}`. At most 8 items, each 1 to 30 characters, no control characters (function `is_valid_tag_list`). |
+| `listening_interests` | text[] | no | **Added in Phase 3.** Same rules as `favorite_genres`. |
+| `created_at` | timestamptz | no | default `now()`. Clients cannot change it. |
+| `updated_at` | timestamptz | no | Set by trigger `profiles_set_updated_at`. Clients cannot change it. |
 
 **Relationships:** referenced by almost every other table.
-**Indexes:** unique on `username` (stored lower-case); optional trigram index on `username` and `display_name` if partial search is allowed.
-**Created by:** a database trigger when an auth user is created (clients never insert profiles).
+**Indexes:** unique on `username` (stored lower-case). A trigram index is not added yet (search arrives with friends).
+**Created by:** trigger `on_auth_user_created` → function `handle_new_user()` (`security definer`, `search_path = ''`). It runs in the same transaction as the account's creation, so an account and its profile exist together or not at all. The display name comes from the sign-up form (`raw_user_meta_data.full_name`), cleaned and capped at 40; if it is missing or unusable the profile is "Listener". The username is derived from the name; on a clash it retries with a random suffix and finally a name built from the user id. The function is written never to fail a sign-up for a naming reason. The app also repairs an account that somehow has no profile (the insert policy below allows a user to create only their own row). A one-off backfill in the migration gives a profile to accounts that existed before it.
 
-**Expected RLS**
+**RLS as built** (enabled in the same migration that creates the table)
 
-| Operation | Policy |
+| Operation | Policy | Notes |
+| --- | --- | --- |
+| select | `profiles_select_own`: signed-in user, own row only | Deliberately strict for now. The wider rules (friends, people in the same room, exact-username lookup) are added by later migrations together with the features that need them, so nothing is exposed that has not been designed. The open-discovery question in section 7 stays open. |
+| insert | `profiles_insert_own`: signed-in user, `id` must equal their own id | **Deviation from the Phase 1 draft** ("none from clients"): the Phase 3 brief asks for insert-own, and it lets the app repair a missing profile. A user still cannot create anyone else's profile. |
+| update | `profiles_update_own`: signed-in user, own row, and the row must still be their own afterwards | Column-level privileges also limit what can change: `username`, `display_name`, `avatar_path`, `bio`, `favorite_genres`, `listening_interests`. `id`, `created_at` and `updated_at` cannot be changed by a client. |
+| delete | none | A profile disappears only when its account is deleted (cascade). |
+| signed-out visitors | no privileges at all | `anon` has no grant on the table and no policy. |
+
+Helper functions `handle_new_user`, `set_updated_at` and `is_valid_tag_list` are not callable through the API by anonymous or signed-in users (privileges revoked), except that `is_valid_tag_list` must stay executable by `authenticated` because check constraints run as the writing role.
+
+#### Storage: the `avatars` bucket (built in Phase 3, migration 1)
+
+| Setting | Value |
 | --- | --- |
-| select | Your own row; friends; people who share a room with you; the other side of a pending friend request. Finding a stranger by exact username goes through a rate-limited SQL function that returns only `id`, `username`, `display_name`, `avatar_path`. (Alternative if open discovery is wanted: any signed-in user can read. Decision in Phase 4.) |
-| insert | None from clients. |
-| update | Own row only (`id = auth.uid()`), with a `with check` that keeps `id` unchanged. |
-| delete | None from clients. Removed when the auth user is deleted (cascade). |
+| Public | **Yes, on purpose** (approved design in `TECHNICAL_ARCHITECTURE.md`): a profile picture is meant to be seen by other people, file names contain a random id so addresses cannot be guessed, and the bucket **cannot be listed** by outsiders (the select policy covers only your own folder). |
+| Size limit | 2 MB (enforced by Storage) |
+| Allowed types | `image/jpeg`, `image/png`, `image/webp`. **SVG and GIF are refused** (SVG can carry scripts). |
+| Path | `<user id>/<random uuid>.<ext>` |
+
+Policies on `storage.objects` (all for `authenticated`, all scoped to `bucket_id = 'avatars'` and to the folder named after the user's own id taken from the verified login): `avatars_insert_own_folder`, `avatars_select_own_folder`, `avatars_update_own_folder`, `avatars_delete_own_folder`. No policy applies to `anon`. The picture code also checks the real file type from its first bytes and the 2 MB limit on the server (`src/app/api/v1/profiles/me/avatar/route.ts`).
 
 ### 3.2 `friend_requests`
 
@@ -379,13 +395,21 @@ Mentioned so the design is not surprised later. Each needs its own design in the
 
 Tables published to Supabase Realtime: `messages`, `message_reactions`, `room_members`, `playback_state`, `notifications`. Because Realtime applies RLS to what each subscriber receives, a user only receives rows they could also `select`.
 
-## 6. Migration plan (Phase 3)
+## 6. Migration plan
+
+**Done in Phase 3:** migration 1, `20261212190000_profiles_and_avatars.sql` (profiles, profile trigger, `updated_at` trigger, tag-list helper, RLS, privileges, `avatars` bucket and policies). Tested in `tests/db/profiles-migration.test.ts` against an embedded Postgres with a small stand-in for Supabase's `auth` and `storage` parts (37 tests: trigger, constraints, RLS for signed-in and signed-out roles, storage folder rules). This is a local simulation, **not** a test of a live Supabase project. The migration has since been applied to the live project and one account was tested (see the note at the top).
+
+**Done with the music sources work:** migration 2, `20261213150000_rooms_queue_playback.sql`: `rooms` (name, category, privacy, a music source fixed at creation; YouTube rooms must be private), `room_members` (host, co-host, member; 50-person cap; one host per room), `room_invites` (32-character code, managers only), `room_queue_items` (source id format per provider; a queue row's provider must equal the room's source; titles only for YouTube; 100-item cap), `room_playback_state` (only SONORA Music and YouTube rooms; revision must rise by exactly 1; the time anchor must be within 10 s of the database clock; the author must be the caller), helper functions (`is_room_member`, `is_room_manager`, `join_room`, `join_room_by_code`, `list_room_members`, `list_open_rooms`), a broadcast trigger per table and a `realtime.messages` policy so only room members receive a room's live messages. Tested in `tests/db/rooms-migration.test.ts` (54 tests, local simulation with a stand-in for Realtime; **not yet run on the live project**). No Spotify token table exists on purpose.
+
+**Still to do** (later phases, one migration per concern): friends, rooms, messages, playlists, notifications, preferences and the rest of the tables in section 3.
+
+General rules for every migration:
 
 1. One migration file per concern, named `YYYYMMDDHHMMSS_description.sql`, in `supabase/migrations/`.
 2. Order: extensions and enums → tables → indexes → helper functions → triggers → RLS enable and policies → Realtime publication → storage buckets and policies.
 3. Every table enables RLS **in the same migration that creates it**, so there is never a window without protection.
 4. `supabase/seed.sql` holds **fake local development data only**, never real or personal data.
-5. Database tests run against a local Supabase instance. Required tests: a second user cannot read or change another user's rows in every table; a non-member cannot read a private room, its messages or its playback state; the policies for each role in the `SECURITY_PLAN.md` permission matrix.
+5. Database tests run against a local database (an embedded Postgres is used while Docker and the Supabase CLI are not installed here). Required tests: a second user cannot read or change another user's rows in every table; a non-member cannot read a private room, its messages or its playback state; the policies for each role in the `SECURITY_PLAN.md` permission matrix.
 
 ## 7. Open questions
 

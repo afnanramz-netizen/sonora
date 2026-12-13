@@ -5,7 +5,6 @@ import type { ReactNode } from "react";
 import { Logo } from "@/components/brand/logo";
 import { ChromeRibbon } from "@/components/decor/chrome-ribbon";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
-import { Badge } from "@/components/ui/badge";
 import { LiquidMetal } from "@/components/three/scene-frame";
 import type { AccentVariant } from "@/components/three/accent-scene";
 
@@ -20,10 +19,13 @@ export function AuthShell({
   scene,
   children,
   footer,
+  eyebrow,
 }: {
   title: string;
   subtitle: string;
   scene: AccentVariant;
+  /** A small label above the title, e.g. a status badge. */
+  eyebrow?: ReactNode;
   children: ReactNode;
   footer: ReactNode;
 }) {
@@ -50,8 +52,8 @@ export function AuthShell({
 
         <div className="flex flex-1 items-center py-10">
           <div className="glass-strong w-full rounded-panel p-6 sm:p-9">
-            <Badge tone="demo">Design preview · no real accounts</Badge>
-            <h1 className="font-display mt-5 text-[clamp(2.25rem,5vw,3rem)] leading-[1.05] text-ink">
+            {eyebrow}
+            <h1 className={`font-display ${eyebrow ? "mt-5" : ""} text-[clamp(2.25rem,5vw,3rem)] leading-[1.05] text-ink`}>
               {title}
             </h1>
             <p className="mt-3 text-base leading-7 text-ink-muted">{subtitle}</p>

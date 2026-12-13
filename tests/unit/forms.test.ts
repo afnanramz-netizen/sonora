@@ -2,10 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import {
   addFriendFormSchema,
+  changePasswordFormSchema,
   createRoomFormSchema,
   editProfileFormSchema,
   firstErrors,
+  forgotPasswordFormSchema,
   loginFormSchema,
+  resetPasswordFormSchema,
   signupFormSchema,
 } from "@/lib/validation/forms";
 import { parseInput } from "@/lib/validation/parse";
@@ -58,8 +61,47 @@ describe("signupFormSchema", () => {
   });
 
   it("caps password length", () => {
-    const long = "a".repeat(129);
+    const long = `${"a".repeat(72)}1`; // 73 characters: one over the limit Supabase can hash
     expect(signupFormSchema.safeParse({ ...validSignup, password: long, confirmPassword: long }).success).toBe(false);
+  });
+});
+
+describe("password rules", () => {
+  it.each([
+    ["short1", "Use at least 8 characters."],
+    ["onlyletters", "Include at least one number."],
+    ["12345678", "Include at least one letter."],
+  ])("rejects %j", (password, message) => {
+    const result = parseInput(signupFormSchema, { ...validSignup, password, confirmPassword: password });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(firstErrors(result.error.fieldErrors).password).toBe(message);
+  });
+
+  it("accepts letters from any language and a passphrase", () => {
+    const password = "correct horse 7 battery";
+    expect(signupFormSchema.safeParse({ ...validSignup, password, confirmPassword: password }).success).toBe(true);
+    expect(signupFormSchema.safeParse({ ...validSignup, password: "пароль1234", confirmPassword: "пароль1234" }).success).toBe(true);
+  });
+});
+
+describe("password-flow schemas", () => {
+  it("forgot password needs a valid email", () => {
+    expect(forgotPasswordFormSchema.safeParse({ email: " a@example.com " }).success).toBe(true);
+    expect(forgotPasswordFormSchema.safeParse({ email: "nope" }).success).toBe(false);
+  });
+
+  it("reset password needs matching, strong passwords", () => {
+    expect(resetPasswordFormSchema.safeParse({ password: "longenough1", confirmPassword: "longenough1" }).success).toBe(true);
+    expect(resetPasswordFormSchema.safeParse({ password: "longenough1", confirmPassword: "different1" }).success).toBe(false);
+    expect(resetPasswordFormSchema.safeParse({ password: "short", confirmPassword: "short" }).success).toBe(false);
+  });
+
+  it("change password must differ from the current one", () => {
+    const base = { currentPassword: "oldpassw0rd", password: "newpassw0rd", confirmPassword: "newpassw0rd" };
+    expect(changePasswordFormSchema.safeParse(base).success).toBe(true);
+    const same = parseInput(changePasswordFormSchema, { ...base, password: "oldpassw0rd", confirmPassword: "oldpassw0rd" });
+    expect(same.ok).toBe(false);
+    expect(changePasswordFormSchema.safeParse({ ...base, currentPassword: "" }).success).toBe(false);
   });
 });
 
@@ -86,6 +128,26 @@ describe("addFriendFormSchema and editProfileFormSchema", () => {
     expect(editProfileFormSchema.safeParse(ok).success).toBe(true);
     expect(editProfileFormSchema.safeParse({ ...ok, bio: "x".repeat(161) }).success).toBe(false);
     expect(editProfileFormSchema.safeParse({ ...ok, name: "   " }).success).toBe(false);
+  });
+
+  it("cleans the genre and interest lists", () => {
+    const result = editProfileFormSchema.parse({
+      name: "Alex",
+      username: "alex_r",
+      bio: "",
+      favoriteGenres: [" Jazz ", "jazz", "", "Lo-fi"],
+      listeningInterests: [],
+    });
+    expect(result.favoriteGenres).toEqual(["Jazz", "Lo-fi"]);
+    expect(result.listeningInterests).toEqual([]);
+  });
+
+  it("defaults the lists to empty and enforces the database limits", () => {
+    const base = { name: "Alex", username: "alex_r", bio: "" };
+    expect(editProfileFormSchema.parse(base).favoriteGenres).toEqual([]);
+    expect(editProfileFormSchema.safeParse({ ...base, favoriteGenres: Array.from({ length: 9 }, (_, i) => `g${i}`) }).success).toBe(false);
+    expect(editProfileFormSchema.safeParse({ ...base, favoriteGenres: ["x".repeat(31)] }).success).toBe(false);
+    expect(editProfileFormSchema.safeParse({ ...base, favoriteGenres: ["bad\u0007tag"] }).success).toBe(false);
   });
 });
 

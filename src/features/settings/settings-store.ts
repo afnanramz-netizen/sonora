@@ -5,7 +5,7 @@ import { useLocalStorageState } from "@/hooks/use-local-storage";
 /**
  * Preferences you can flip on the Settings page. They are saved in this
  * browser (localStorage) so they survive a reload, but they do not change
- * anything yet: there is no account, no email and no real audio engine.
+ * anything yet: they are never sent to the account, there is no email sending and no real audio engine.
  * The theme is handled separately by the ThemeProvider.
  */
 export interface DemoSettings {

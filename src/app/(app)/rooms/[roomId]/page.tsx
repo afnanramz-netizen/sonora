@@ -1,30 +1,68 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 
+import { getSupabasePublicConfig, isSupabaseConfigured } from "@/config/env.public";
+import { getSpotifyConfig } from "@/config/env.server";
 import { PageSkeleton } from "@/components/ui/skeleton";
+import { JoinPublicRoom } from "@/features/live-rooms/components/join-cards";
+import { LiveRoomView } from "@/features/live-rooms/components/live-room-view";
 import { RoomView } from "@/features/rooms/components/room-view";
+import { getAuthUser } from "@/lib/auth/session";
+import { loginUrlWithNext } from "@/lib/auth/redirect";
+import { parseSpotifyStatus } from "@/lib/music/spotify/status";
 import { roomIds } from "@/lib/mock-data/rooms";
+import { isLiveRoomId } from "@/lib/rooms/invite";
+import { loadRoomAccess } from "@/lib/rooms/queries";
 
-type RoomPageProps = { params: Promise<{ roomId: string }> };
+type RoomPageProps = {
+  params: Promise<{ roomId: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
 
-/** Every demo room (and the "your-room" sample) is built ahead of time. */
+/** Every demo room (and the "your-room" sample) is built ahead of time. Real rooms are read per visit. */
 export function generateStaticParams() {
   return roomIds.map((roomId) => ({ roomId }));
 }
 
 export const metadata: Metadata = { title: "Listening room" };
 
-export default function RoomPage({ params }: RoomPageProps) {
+export default function RoomPage({ params, searchParams }: RoomPageProps) {
   return (
     <Suspense fallback={<PageSkeleton />}>
-      <RoomLoader params={params} />
+      <RoomLoader params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function RoomLoader({ params }: RoomPageProps) {
+async function RoomLoader({ params, searchParams }: RoomPageProps) {
   const { roomId } = await params;
-  if (!roomIds.includes(roomId)) notFound();
-  return <RoomView roomId={roomId} />;
+
+  if (!isLiveRoomId(roomId)) {
+    if (!roomIds.includes(roomId)) notFound();
+    return <RoomView roomId={roomId} />;
+  }
+
+  // A real room: who is asking decides what they see, and the database enforces it again.
+  if (!isSupabaseConfigured()) notFound();
+  const user = await getAuthUser();
+  if (!user) redirect(loginUrlWithNext(`/rooms/${roomId}`));
+
+  const access = await loadRoomAccess(roomId, user.id);
+  if (access.kind === "none") notFound();
+  if (access.kind === "joinable") return <JoinPublicRoom room={access.room} />;
+
+  const query = await searchParams;
+  const raw = query.spotify;
+  const spotifyStatus = parseSpotifyStatus(Array.isArray(raw) ? raw[0] : raw);
+  const { url, publishableKey } = getSupabasePublicConfig();
+
+  return (
+    <LiveRoomView
+      initial={access.snapshot}
+      live={{ supabaseUrl: url, publishableKey }}
+      spotifyConfigured={getSpotifyConfig() !== null}
+      spotifyStatus={spotifyStatus}
+    />
+  );
 }
