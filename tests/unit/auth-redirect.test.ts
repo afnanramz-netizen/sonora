@@ -70,7 +70,21 @@ describe("loginUrlWithNext", () => {
 
 describe("route classification", () => {
   it("protects the signed-in pages and their sub-pages", () => {
-    for (const path of ["/dashboard", "/discover", "/rooms", "/rooms/abc", "/friends", "/library", "/profile", "/settings", "/settings/x"]) {
+    for (const path of [
+      "/dashboard",
+      "/discover",
+      "/rooms",
+      "/rooms/abc",
+      "/friends",
+      "/library",
+      "/playlists",
+      "/playlists/abc",
+      "/albums/abc",
+      "/artists/abc",
+      "/profile",
+      "/settings",
+      "/settings/x",
+    ]) {
       expect(isProtectedPath(path), path).toBe(true);
     }
   });
@@ -85,6 +99,7 @@ describe("route classification", () => {
     expect(isProtectedPath("/roomsfoo")).toBe(false);
     expect(isProtectedPath("/profiles")).toBe(false);
     expect(isProtectedPath("/settings-old")).toBe(false);
+    expect(isProtectedPath("/playlistsfoo")).toBe(false);
   });
 
   it("sends signed-in visitors away from the guest pages only", () => {

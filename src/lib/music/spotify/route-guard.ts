@@ -73,7 +73,13 @@ export async function guardSpotifyRequest(request: NextRequest): Promise<Spotify
 
 export type UsableToken =
   | { readonly ok: true; readonly accessToken: string; readonly expiresAt: number; readonly cookie?: SpotifyCookie }
-  | { readonly ok: false; readonly failure: ActionFailure; readonly cookie?: SpotifyCookie };
+  | {
+      readonly ok: false;
+      readonly failure: ActionFailure;
+      /** Why, as a code (the search page tells these apart without reading sentences). */
+      readonly reason: "not_connected" | "reconnect" | "unavailable";
+      readonly cookie?: SpotifyCookie;
+    };
 
 /**
  * A working Spotify access token for this member, refreshing it if needed.
@@ -89,7 +95,11 @@ export async function getUsableAccessToken(
     guard.user.id,
   );
   if (!connection) {
-    return { ok: false, failure: fail("not_found", "Spotify is not connected. Connect your account first.") };
+    return {
+      ok: false,
+      failure: fail("not_found", "Spotify is not connected. Connect your account first."),
+      reason: "not_connected",
+    };
   }
 
   const fresh = await ensureFreshConnection({ connection, clientId: guard.config.clientId, nowMs: Date.now() });
@@ -98,6 +108,7 @@ export async function getUsableAccessToken(
     return {
       ok: false,
       failure: fail("not_found", "Your Spotify connection has ended. Connect again."),
+      reason: "reconnect",
       cookie: expiredConnectionCookie(guard.context),
     };
   }
@@ -105,7 +116,7 @@ export async function getUsableAccessToken(
     if (fresh.connection) {
       return { ok: true, accessToken: fresh.connection.accessToken, expiresAt: fresh.connection.accessExpiresAt };
     }
-    return { ok: false, failure: fail("unavailable", "Spotify did not answer. Try again in a moment.") };
+    return { ok: false, failure: fail("unavailable", "Spotify did not answer. Try again in a moment."), reason: "unavailable" };
   }
   return {
     ok: true,

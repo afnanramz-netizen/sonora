@@ -16,6 +16,7 @@ import {
 import { usePathname } from "next/navigation";
 
 import { usePlayer } from "@/components/providers/player-provider";
+import { useSonoraPlayer } from "@/features/player/player-provider";
 import { Badge } from "@/components/ui/badge";
 import { IconButton } from "@/components/ui/icon-button";
 import { Slider } from "@/components/ui/slider";
@@ -26,16 +27,20 @@ import { cn } from "@/lib/utils/cn";
 import { CoverArt } from "./cover-art";
 
 /**
- * The persistent DEMO player bar. It keeps its place while you move between
- * pages. Nothing is audible: it only moves a progress counter, and says so.
- * It hides itself inside a room, where the room has its own larger player.
+ * The DEMO player bar, for the invented demo songs on the sample pages. It only
+ * appears after a demo song has been pressed, and never while a real song is queued
+ * (SONORA's real player, in features/player, takes the same place). Nothing is
+ * audible: it only moves a progress counter, and says so. It hides itself inside
+ * a room, where the room has its own larger player.
  */
 export function MusicPlayer() {
   const pathname = usePathname();
-  const { state, trackId, durationSec, dispatch } = usePlayer();
+  const { state, trackId, durationSec, dispatch, touched } = usePlayer();
+  const real = useSonoraPlayer();
   const track = trackId ? getTrackView(trackId) : undefined;
 
-  if (pathname.startsWith("/rooms/") || !track) return null;
+  // SONORA's real player takes over as soon as a real song is queued; until a demo song is pressed, no demo bar at all.
+  if (pathname.startsWith("/rooms/") || !track || !touched || real.current) return null;
 
   const liked = state.liked.includes(track.id);
   const VolumeIcon = state.muted || state.volume === 0 ? VolumeX : state.volume < 0.5 ? Volume1 : Volume2;

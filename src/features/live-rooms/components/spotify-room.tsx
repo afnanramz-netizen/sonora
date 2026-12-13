@@ -7,8 +7,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { FormAlert } from "@/components/ui/form-alert";
 import { GlassCard } from "@/components/ui/glass-card";
+import { recordPlay } from "@/features/library/record-play";
 import {
   loadSpotifySdk,
+  playerErrorDelayMs,
   spotifyPlayerErrorMessage,
   type SpotifyPlayerState,
   type SpotifyWebPlayer,
@@ -16,7 +18,7 @@ import {
 import { externalItemUrl } from "@/lib/music/sources/queue-input";
 import { spotifyStatusMessage, type SpotifyStatus } from "@/lib/music/spotify/status";
 import type { SpotifyTrackView } from "@/lib/music/spotify/api";
-import type { LiveQueueItem } from "@/lib/rooms/types";
+import type { LiveQueueItem, LiveRoomMember } from "@/lib/rooms/types";
 
 import { QueuePanel } from "./queue-panel";
 
@@ -33,6 +35,7 @@ export function SpotifyRoom({
   roomId,
   queue,
   viewerId,
+  members,
   canManage,
   configured,
   initialStatus,
@@ -41,6 +44,7 @@ export function SpotifyRoom({
   roomId: string;
   queue: readonly LiveQueueItem[];
   viewerId: string;
+  members: readonly LiveRoomMember[];
   canManage: boolean;
   /** Whether this SONORA server has Spotify set up at all. */
   configured: boolean;
@@ -62,6 +66,17 @@ export function SpotifyRoom({
   const playerRef = useRef<SpotifyWebPlayer | null>(null);
   const tokenRef = useRef<{ token: string; expiresAt: number } | null>(null);
   const requestedRef = useRef(new Set<string>());
+  const mountedRef = useRef(true);
+  const startedAtRef = useRef(0);
+  const readyRef = useRef(false);
+  const failureShownRef = useRef(false);
+  const errorTimerRef = useRef<number | null>(null);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   /** A working Spotify token for this member, from SONORA's server (the refresh token never leaves it). */
   const getToken = useCallback(async (): Promise<string> => {
@@ -101,32 +116,33 @@ export function SpotifyRoom({
   }, [initialStatus]);
 
   // Names and covers come straight from Spotify, per member, and are never saved by SONORA.
+  // Keyed on the list of track ids (not on the queue array, which is rebuilt on every live
+  // refresh), and a lookup is never abandoned half-way, so a refresh cannot lose a result.
+  const trackIds = queue.map((item) => item.providerItemId).join(",");
   useEffect(() => {
-    if (connection !== "connected") return;
-    let cancelled = false;
+    if (connection !== "connected" || trackIds === "") return;
     (async () => {
-      for (const item of queue) {
-        const id = item.providerItemId;
+      for (const id of trackIds.split(",")) {
         if (requestedRef.current.has(id)) continue;
         requestedRef.current.add(id);
+        let result: SpotifyTrackView | "unavailable" = "unavailable";
         try {
           const response = await fetch(`/api/v1/music/spotify/track?id=${encodeURIComponent(id)}`, { cache: "no-store" });
           const body = (await response.json()) as { ok: boolean; data?: { track: SpotifyTrackView } };
-          if (cancelled) return;
-          setTracks((current) => ({ ...current, [id]: body.ok && body.data ? body.data.track : "unavailable" }));
+          if (body.ok && body.data) result = body.data.track;
         } catch {
-          if (!cancelled) setTracks((current) => ({ ...current, [id]: "unavailable" }));
+          // shown as "details unavailable"
         }
+        if (!mountedRef.current) return;
+        setTracks((current) => ({ ...current, [id]: result }));
       }
     })();
-    return () => {
-      cancelled = true;
-    };
-  }, [connection, queue]);
+  }, [connection, trackIds]);
 
   // Leave the Spotify device when the page closes.
   useEffect(
     () => () => {
+      if (errorTimerRef.current !== null) window.clearTimeout(errorTimerRef.current);
       playerRef.current?.disconnect();
       playerRef.current = null;
     },
@@ -136,6 +152,11 @@ export function SpotifyRoom({
   async function startPlayer() {
     setNotice(null);
     setPhase("starting");
+    if (errorTimerRef.current !== null) window.clearTimeout(errorTimerRef.current);
+    errorTimerRef.current = null;
+    readyRef.current = false;
+    failureShownRef.current = false;
+    startedAtRef.current = Date.now();
     try {
       const Spotify = await loadSpotifySdk();
       const player = new Spotify.Player({
@@ -149,6 +170,9 @@ export function SpotifyRoom({
         },
       });
       player.addListener("ready", ({ device_id }) => {
+        readyRef.current = true;
+        if (errorTimerRef.current !== null) window.clearTimeout(errorTimerRef.current);
+        errorTimerRef.current = null;
         setDeviceId(device_id);
         setPhase("ready");
       });
@@ -159,8 +183,26 @@ export function SpotifyRoom({
       player.addListener("player_state_changed", setNow);
       for (const kind of ["initialization_error", "authentication_error", "account_error", "playback_error"] as const) {
         player.addListener(kind, () => {
-          setNotice({ tone: "danger", text: spotifyPlayerErrorMessage(kind) });
-          if (kind !== "playback_error") setPhase("error");
+          const show = () => {
+            if (!mountedRef.current) return;
+            setNotice({ tone: "danger", text: spotifyPlayerErrorMessage(kind) });
+            if (kind !== "playback_error") {
+              failureShownRef.current = true;
+              setPhase("error");
+            }
+          };
+          const delay = playerErrorDelayMs(kind, Date.now() - startedAtRef.current);
+          if (delay === 0) {
+            show();
+            return;
+          }
+          // A sign-in complaint during start-up is only real if the player never becomes ready.
+          if (readyRef.current || errorTimerRef.current !== null) return;
+          errorTimerRef.current = window.setTimeout(() => {
+            errorTimerRef.current = null;
+            // Not if a clearer start-up failure is already on screen.
+            if (!readyRef.current && !failureShownRef.current) show();
+          }, delay);
         });
       }
       player.addListener("autoplay_failed", () => {
@@ -192,7 +234,10 @@ export function SpotifyRoom({
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
         body: JSON.stringify({ uris: [`spotify:track:${item.providerItemId}`] }),
       });
-      if (response.ok) return;
+      if (response.ok) {
+        recordPlay({ provider: "spotify", providerId: item.providerItemId });
+        return;
+      }
       const reasons: Record<number, string> = {
         401: "Your Spotify connection has ended. Disconnect and connect again.",
         403: "Spotify did not allow playback. It needs Premium, and the account must be on the app's tester list.",
@@ -206,6 +251,8 @@ export function SpotifyRoom({
   }
 
   async function disconnect() {
+    if (errorTimerRef.current !== null) window.clearTimeout(errorTimerRef.current);
+    errorTimerRef.current = null;
     playerRef.current?.disconnect();
     playerRef.current = null;
     tokenRef.current = null;
@@ -339,6 +386,7 @@ export function SpotifyRoom({
         source="spotify"
         items={queue}
         viewerId={viewerId}
+        members={members}
         canManage={canManage}
         currentItemId={null}
         onChanged={() => void refetch()}

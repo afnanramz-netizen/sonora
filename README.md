@@ -22,6 +22,8 @@ Then open <http://localhost:3000>. You will see the landing page. `/status` list
 
 **Accounts need a Supabase project.** Copy `.env.example` to `.env.local` and fill in `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and `NEXT_PUBLIC_APP_URL`, then follow [docs/SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md) (run the migration, set the redirect URLs and email templates). Without those values the site still runs, but sign-in is switched off and the signed-in pages stay closed. `.env.local` is ignored by Git. Never commit real keys.
 
+**Music search needs two more things.** Spotify search works for a member who has connected their own Spotify account (see [docs/MUSIC_SOURCES.md](docs/MUSIC_SOURCES.md)). YouTube search needs a YouTube Data API key in `.env.local` as `YOUTUBE_API_KEY` (optional `YOUTUBE_REGION_CODE`); the steps are in [docs/MUSIC_DISCOVERY.md](docs/MUSIC_DISCOVERY.md). Without the key YouTube says it is not switched on; nothing else breaks.
+
 ## Commands
 
 | Command | What it does |
@@ -46,7 +48,7 @@ Supabase (auth, database, storage; accounts and profiles are live in Phase 3). S
 | `docs/` | Design documents and the progress log |
 | `src/app/` | Routes (`(marketing)`, `(auth)`, `(app)` groups) and `api/` route handlers |
 | `src/components/` | Shared interface pieces: `ui`, `layout`, `music`, `rooms`, `social`, `three` (3D) and more |
-| `src/features/` | One folder per product area. Real in Phase 3: auth, profiles, settings (account part). Demo content: landing, dashboard, discover, rooms, friends, library. Still empty: voice, screenshare, chat, music, notifications. |
+| `src/features/` | One folder per product area. Real: auth, profiles, settings (account part), rooms with Spotify/YouTube queues (songs can be added from any song, album or the room's own search), Discover (real search), Library (liked songs, recently played, playlists, saved albums, followed artists; need migrations 3, 4 and 5), the player and queue (`features/player`: Spotify and YouTube playback, personal queue kept in the browser), artist and album pages (`features/catalog`: read live from Spotify). Demo content: landing, dashboard, friends, the old demo player bar (shown only for demo songs). Still empty: voice, screenshare, chat, music, notifications. |
 | `src/lib/` | Infrastructure: `mock-data` (all demo content), `player`, `search`, `theme`, `art`, `music`, `livekit`, `validation`, `utils`, `auth` (redirect safety, cookie rules, error messages, session helpers), `profiles` and `supabase` (server client and session refresh) |
 | `src/config/` | Site settings and environment handling |
 | `src/hooks/`, `src/types/` | Shared hooks and types |

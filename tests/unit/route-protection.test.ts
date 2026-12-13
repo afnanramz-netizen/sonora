@@ -1,0 +1,117 @@
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { join, relative } from "node:path";
+
+import { describe, expect, it } from "vitest";
+
+import { PROTECTED_PREFIXES } from "@/lib/auth/routes";
+
+/**
+ * Authentication protection, checked from the source files themselves.
+ *
+ * These are not a replacement for trying the pages signed out (that was done
+ * live, see docs/MUSIC_DISCOVERY.md section 13). They are a safety net: when
+ * someone adds a new page, API route or Server Action later and forgets the
+ * sign-in check, one of these fails and says which file.
+ */
+
+const ROOT = process.cwd();
+const read = (path: string) => readFileSync(join(ROOT, path), "utf8");
+
+function filesUnder(dir: string, name: RegExp): string[] {
+  const found: string[] = [];
+  for (const entry of readdirSync(join(ROOT, dir))) {
+    const path = join(dir, entry);
+    if (statSync(join(ROOT, path)).isDirectory()) found.push(...filesUnder(path, name));
+    else if (name.test(entry)) found.push(path);
+  }
+  return found.sort();
+}
+
+describe("pages: the signed-in area is closed to visitors", () => {
+  it("lists every top-level folder of the signed-in area in the protected paths", () => {
+    const folders = readdirSync(join(ROOT, "src/app/(app)")).filter((entry) => statSync(join(ROOT, "src/app/(app)", entry)).isDirectory());
+    expect(folders.length).toBeGreaterThan(5);
+    for (const folder of folders) {
+      expect(PROTECTED_PREFIXES, `/${folder} is in the signed-in area but not in PROTECTED_PREFIXES (src/lib/auth/routes.ts)`).toContain(`/${folder}`);
+    }
+  });
+
+  it("keeps the second, server-side check in the signed-in layout", () => {
+    const layout = read("src/app/(app)/layout.tsx");
+    expect(layout).toContain("await requireViewer()");
+  });
+});
+
+describe("API routes: every route checks who is asking", () => {
+  /** Public on purpose: nothing personal in the answer. Adding to this list needs a reason. */
+  const PUBLIC_ROUTES = new Set(["src/app/api/health/route.ts", "src/app/api/v1/playback/clock/route.ts"]);
+  const GUARDED = /guardLibraryRequest|guardMusicRequest|guardSpotifyRequest|getAuthUser|handleCatalog(List|Status|Resolve)|handleArtist|handleArtistAlbums|handleAlbum/;
+  const routes = filesUnder("src/app/api", /^route\.ts$/);
+
+  it("finds the routes", () => {
+    expect(routes.length).toBeGreaterThan(20);
+  });
+
+  for (const route of routes) {
+    const label = relative("src/app/api", route);
+    if (PUBLIC_ROUTES.has(route)) {
+      it(`${label} is one of the two public routes and carries no personal data`, () => {
+        const text = read(route);
+        expect(text).not.toMatch(/getAuthUser|createSupabase|cookies\(/);
+      });
+      continue;
+    }
+    it(`${label} is behind a sign-in check`, () => {
+      expect(read(route)).toMatch(GUARDED);
+    });
+    it(`${label} refuses cross-site writes if it changes anything`, () => {
+      const text = read(route);
+      const writes = /export async function (POST|PUT|PATCH|DELETE)/.test(text);
+      if (writes) expect(text).toMatch(/isSameOriginRequest|guardLibraryRequest|guardMusicRequest|guardSpotifyRequest/);
+    });
+  }
+
+  it("keeps the shared catalog handlers behind the library guard, one guard per handler", () => {
+    const text = read("src/lib/library/catalog-handlers.ts");
+    const handlers = text.match(/export async function handle\w+/g) ?? [];
+    const guards = text.match(/await guardLibraryRequest\(request\)/g) ?? [];
+    expect(handlers.length).toBe(3);
+    expect(guards.length).toBe(handlers.length);
+  });
+
+  it("asks the album and artist handlers to guard before touching Spotify", () => {
+    const text = read("src/lib/music/catalog/handlers.ts");
+    const guard = text.indexOf("guardLibraryRequest(request)");
+    const spotify = text.indexOf("resolveSpotifyAccess(request");
+    expect(guard).toBeGreaterThan(-1);
+    expect(spotify).toBeGreaterThan(guard);
+    // Every exported handler goes through that one function, never straight to Spotify.
+    const exported = text.split("export function ").slice(1);
+    expect(exported.length).toBe(3);
+    for (const chunk of exported) expect(chunk.split("\n").slice(0, 8).join("\n")).toContain("readFromSpotify(");
+  });
+});
+
+describe("Server Actions: every action checks who is acting", () => {
+  /** Sign-in and account-recovery steps are for people who are not signed in. */
+  const OPEN_ACTIONS = new Set(["signUpAction", "resendVerificationAction", "signInAction", "signOutAction", "requestPasswordResetAction"]);
+  const CHECKS = /requireMember\(|requireUser\(|getAuthUser\(/;
+  // Any source file that starts with "use server", whatever it is called.
+  const files = filesUnder("src", /\.tsx?$/).filter((file) => read(file).trimStart().startsWith('"use server"'));
+
+  it("finds the action files (auth, library, catalog, rooms, playlists, profiles)", () => {
+    expect(files.length).toBe(6);
+  });
+
+  for (const file of files) {
+    const chunks = read(file).split("export async function ").slice(1);
+    for (const chunk of chunks) {
+      const name = chunk.slice(0, chunk.indexOf("(")).trim();
+      if (OPEN_ACTIONS.has(name)) continue;
+      it(`${relative("src", file)}: ${name} checks the signed-in member first`, () => {
+        // The check has to come near the top, before the work.
+        expect(chunk.split("\n").slice(0, 12).join("\n")).toMatch(CHECKS);
+      });
+    }
+  }
+});

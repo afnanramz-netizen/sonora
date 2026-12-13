@@ -8,11 +8,17 @@ import { MusicPlayer } from "@/components/music/music-player";
 import { AuthProvider } from "@/components/providers/auth-provider";
 import { PlayerProvider } from "@/components/providers/player-provider";
 import { PageSkeleton } from "@/components/ui/skeleton";
+import { CatalogMarksProvider } from "@/features/library/catalog-marks-provider";
+import { LikesProvider } from "@/features/library/likes-provider";
+import { PlayerChrome } from "@/features/player/components/player-chrome";
+import { SonoraPlayerProvider } from "@/features/player/player-provider";
 import { requireViewer } from "@/lib/auth/session";
 
 /**
  * The signed-in area: sidebar and top bar around the page, the shared demo
- * player along the bottom, and the tab bar on phones.
+ * player along the bottom (SONORA's own, for Spotify and YouTube; the old demo
+ * bar only appears when a demo song is pressed and nothing real is queued),
+ * and the tab bar on phones.
  *
  * Who is signed in is decided HERE, on the server, before any of it renders.
  * (src/proxy.ts already turns visitors away at the door; this is the second
@@ -25,15 +31,22 @@ async function SignedInShell({ children }: { children: ReactNode }) {
   return (
     <AuthProvider viewer={viewer}>
       <PlayerProvider>
-        <div className="clip-x min-h-dvh lg:pl-[17rem]">
-          <AppSidebar />
-          <AppTopbar />
-          <main id="main" className="mx-auto w-full max-w-[84rem] px-4 pt-6 pb-56 sm:px-8 lg:pb-36">
-            {children}
-          </main>
-          <MusicPlayer />
-          <MobileTabBar />
-        </div>
+        <LikesProvider>
+          <CatalogMarksProvider>
+            <SonoraPlayerProvider>
+              <div className="clip-x min-h-dvh lg:pl-[17rem]">
+                <AppSidebar />
+                <AppTopbar />
+                <main id="main" className="mx-auto w-full max-w-[84rem] px-4 pt-6 pb-56 sm:px-8 lg:pb-36">
+                  {children}
+                </main>
+                <MusicPlayer />
+                <PlayerChrome />
+                <MobileTabBar />
+              </div>
+            </SonoraPlayerProvider>
+          </CatalogMarksProvider>
+        </LikesProvider>
       </PlayerProvider>
     </AuthProvider>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import { ListPlus, Trash2 } from "lucide-react";
+import { ListPlus, Search, Trash2 } from "lucide-react";
 import { useState, useTransition, type FormEvent, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -10,7 +10,9 @@ import { IconButton } from "@/components/ui/icon-button";
 import { addQueueItemAction, removeQueueItemAction } from "@/features/live-rooms/actions";
 import { getSourceCapabilities, type MusicSourceId } from "@/lib/music/sources/capabilities";
 import { cn } from "@/lib/utils/cn";
-import type { LiveQueueItem } from "@/lib/rooms/types";
+import type { LiveQueueItem, LiveRoomMember } from "@/lib/rooms/types";
+
+import { RoomSongSearch } from "./room-song-search";
 
 /**
  * The room's shared queue. It lists what members have added; what each row shows
@@ -23,6 +25,7 @@ export function QueuePanel({
   source,
   items,
   viewerId,
+  members,
   canManage,
   currentItemId,
   renderItem,
@@ -32,6 +35,8 @@ export function QueuePanel({
   source: MusicSourceId;
   items: readonly LiveQueueItem[];
   viewerId: string;
+  /** Who is in the room, to say who added each item. */
+  members: readonly LiveRoomMember[];
   /** Host and co-hosts can remove anyone's items. */
   canManage: boolean;
   /** The queue row the room is on, if the source keeps a shared position. */
@@ -45,6 +50,7 @@ export function QueuePanel({
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [removing, setRemoving] = useState<string | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
 
   const askLabel = capabilities.queueKeeps === "item_id_and_label";
   const placeholder =
@@ -82,6 +88,17 @@ export function QueuePanel({
         </h2>
         <p className="text-xs text-ink-muted">Shared by everyone in the room</p>
       </div>
+
+      {capabilities.availability === "available" && (source === "spotify" || source === "youtube") ? (
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <Button type="button" size="md" onClick={() => setSearchOpen(true)} aria-haspopup="dialog">
+            <Search className="size-4" aria-hidden="true" /> Find songs
+          </Button>
+          <p className="text-xs leading-5 text-ink-muted">
+            Search {capabilities.label} here, or add from anywhere in SONORA with &ldquo;Add to a room&rdquo;. You can also paste a link below.
+          </p>
+        </div>
+      ) : null}
 
       {capabilities.availability === "available" ? (
         <form onSubmit={add} className="mt-4 space-y-3" noValidate>
@@ -121,8 +138,8 @@ export function QueuePanel({
           </div>
           {source === "youtube" ? (
             <p className="text-xs leading-5 text-ink-muted">
-              SONORA does not look videos up on YouTube, so type a title if you want one shown. Without it the queue shows
-              the video link.
+              Titles and pictures are read from YouTube each time the room opens, and SONORA does not keep them. A title you
+              type here is kept with the video and shown instead.
             </p>
           ) : null}
         </form>
@@ -148,7 +165,14 @@ export function QueuePanel({
                 )}
               >
                 <span className="w-5 shrink-0 text-center text-xs font-semibold text-ink-faint tabular-nums">{index + 1}</span>
-                <div className="min-w-0 flex-1">{renderItem(item, index)}</div>
+                <div className="min-w-0 flex-1">
+                  {renderItem(item, index)}
+                  <p className="mt-1 text-[11px] text-ink-faint">
+                    {getSourceCapabilities(item.provider).label}
+                    {" · added by "}
+                    {item.addedBy === viewerId ? "you" : (members.find((member) => member.userId === item.addedBy)?.displayName ?? "someone who has left")}
+                  </p>
+                </div>
                 {canRemove ? (
                   <IconButton
                     label="Remove from queue"
@@ -165,6 +189,16 @@ export function QueuePanel({
           })}
         </ol>
       )}
+      {source === "spotify" || source === "youtube" ? (
+        <RoomSongSearch
+          open={searchOpen}
+          onClose={() => setSearchOpen(false)}
+          roomId={roomId}
+          source={source}
+          queuedIds={new Set(items.map((item) => item.providerItemId))}
+          onChanged={onChanged}
+        />
+      ) : null}
     </GlassCard>
   );
 }

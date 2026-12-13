@@ -515,6 +515,46 @@ describe("the shared queue", () => {
     expect(await errorCode(() => addItem(host, youtube, "youtube", YT_A))).toBe("54000");
   });
 
+  // "Add to a room" from an album adds songs one after another; the queue is ordered by the time each row was saved
+  // (created_at, with a random id only as a tie-breaker). On the real service every add is its own network request,
+  // so each row gets its own time. This test runs in-process, where several inserts can land in the same clock
+  // tick, so a 3 ms pause stands in for that round trip. If two members add at the very same instant, their order is
+  // arbitrary, as it always was.
+  it("keeps songs in the order they were added one after another (what adding an album relies on)", async () => {
+    const spotify = await createRoom(host, "spotify");
+    const ids = Array.from({ length: 12 }, (_, i) => `ALBUMTRACK${String(i).padStart(2, "0")}${"x".repeat(10)}`);
+    for (const id of ids) {
+      await addItem(host, spotify, "spotify", id);
+      await db.query("select pg_sleep(0.003)");
+    }
+    const rows = await db.query<{ provider_item_id: string }>(
+      `select provider_item_id from public.room_queue_items where room_id = $1 order by created_at, id`,
+      [spotify],
+    );
+    expect(rows.rows.map((row) => row.provider_item_id)).toEqual(ids);
+  });
+
+  it("stops a run of single adds at the 100th, keeping what was already in", async () => {
+    const spotify = await createRoom(host, "spotify");
+    await db.query(
+      `insert into public.room_queue_items (room_id, provider, provider_item_id, added_by)
+       select $1, 'spotify', 'FILLERTRACK' || lpad(g::text, 11, '0'), $2 from generate_series(1, 98) g`,
+      [spotify, host],
+    );
+    await expect(addItem(host, spotify, "spotify", SP_A)).resolves.toBeDefined();
+    await expect(addItem(host, spotify, "spotify", "OTHERTRACK00000000000a")).resolves.toBeDefined();
+    expect(await errorCode(() => addItem(host, spotify, "spotify", "OTHERTRACK00000000000b"))).toBe("54000");
+    const count = await db.query<{ n: string | number }>(`select count(*) as n from public.room_queue_items where room_id = $1`, [spotify]);
+    expect(Number(count.rows[0]!.n)).toBe(100);
+  });
+
+  it("does not itself stop the same song being queued twice (the app skips repeats before adding)", async () => {
+    const spotify = await createRoom(host, "spotify");
+    await joinByCode(member, await inviteCode(spotify));
+    await addItem(host, spotify, "spotify", SP_A);
+    await expect(addItem(member, spotify, "spotify", SP_A)).resolves.toBeDefined();
+  });
+
   it("lets people remove their own items, and the host remove any", async () => {
     const youtube = await createRoom(host, "youtube");
     await joinByCode(member, await inviteCode(youtube));

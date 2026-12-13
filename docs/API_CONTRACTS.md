@@ -232,6 +232,55 @@ Server Actions (`src/features/live-rooms/actions.ts`; each re-checks sign-in and
 
 Invite links are `/rooms/join/{code}`; opening one asks for confirmation and never joins by itself.
 
+### 9c. Music search (Phase A of discovery; full design in [MUSIC_DISCOVERY.md](MUSIC_DISCOVERY.md))
+
+| Endpoint | Auth | Response |
+| --- | --- | --- |
+| `GET /api/v1/music/search?source=&type=&q=&cursor=` | Signed in, same-site, 40 a minute per member | `{ page }`: `{ source, type, status, items[], nextCursor, message, retryAfterSec }`. `source` is `sonora`, `spotify` or `youtube`; `type` is `track`, `artist`, `album` or `playlist` (default `track`); `q` is 2 to 100 characters. Expected states (`coming_soon`, `not_configured`, `not_connected`, `reconnect`, `not_allowed`, `rate_limited`, `unsupported`, `unavailable`) come back as **200** with a `status`. |
+| `GET /api/v1/music/youtube/popular` | Signed in, same-site | `{ page, regionCode }`: YouTube's own most-popular Music chart for the configured country. |
+
+`nextCursor` is opaque to the page: a numeric offset for Spotify, YouTube's own page token for YouTube. A `cursor` that does not have that shape is refused with `400`.
+
+### 9d. Library: liked songs and recently played (discovery Phase B)
+
+All of these are for the signed-in member's OWN library only, same-site, 120 requests a minute per member, never cached. A track is always `provider` (`spotify` or `youtube`) plus the provider's id; `"spotify:<id>"` / `"youtube:<id>"` is the one-string form used in addresses.
+
+| Endpoint | Response |
+| --- | --- |
+| `GET /api/v1/library/liked?provider=&order=newest\|oldest&cursor=` | `{ items: [{ provider, providerId, at }], nextCursor, total }`, 20 at a time; `cursor` is the offset of the next page. |
+| `GET /api/v1/library/liked/status?items=spotify:ID,youtube:ID` (up to 50) | `{ liked: ["spotify:ID", ...] }`: which of them the member has liked. |
+| `GET /api/v1/library/recent?cursor=` | `{ items, nextCursor, total }`: the newest 50 plays, 20 at a time. |
+| `GET /api/v1/library/resolve?items=...` (up to 20) | `{ results: [{ provider, providerId, status, track, message, retryAfterSec }] }`, one per id in the same order. `status` is `ok`, `not_connected`, `reconnect`, `not_allowed`, `not_configured`, `rate_limited`, `not_found` or `unavailable`; `track` is the live title, artists, cover and length (present only for `ok`). Read from Spotify with the member's own connection and from YouTube with the server's key; nothing is stored. |
+
+If migration 3 has not been run, the first three answer `503 unavailable` with the message "Your library is not set up on this server yet: the database update (migration 3) has not been run." A malformed id, provider, order or cursor is `400 validation_failed`.
+
+Server Actions (`src/features/library/actions.ts`; each re-checks sign-in and input and acts with the member's own login): `setLikedAction({ provider, providerId, liked })` (safe to repeat), `recordPlayAction({ provider, providerId })` (called when a room player starts a track; never blocks playback), `clearRecentAction()`. Extra fields in the input are refused.
+
+### 9f. Artist and album pages, saved albums, followed artists (discovery Phase E)
+
+Same rules as 9c and 9d: signed in, same-site, 120 requests a minute per member, never cached. Spotify is read with the member's own connection; nothing is stored. Ids are Spotify's 22 letters and digits; anything else is `400 validation_failed` (or `404 not_found` in an address).
+
+| Endpoint | Response |
+| --- | --- |
+| `GET /api/v1/music/artists/<id>` | `{ status, message, retryAfterSec, data }`. `data` is the artist (`title`, `artworkUrl`, `externalUrl`, `genres` always empty: Spotify gives apps none) when `status` is `ok`. |
+| `GET /api/v1/music/artists/<id>/albums?cursor=` | `{ status, message, retryAfterSec, data: { items, nextCursor } }`: albums and singles/EPs, 10 at a time (Spotify's Personal-tier maximum), `cursor` an offset up to 500. Each item has `albumType`, `releaseDate`, `totalTracks`, `artistRefs`. |
+| `GET /api/v1/music/albums/<id>` | `{ status, message, retryAfterSec, data: { album, tracks, tracksComplete } }`: up to 250 songs in the album's order, each a track result with the album's cover. |
+| `GET /api/v1/library/albums?order=newest\|oldest&cursor=` and `.../artists?...` | `{ items: [{ providerId, at }], nextCursor, total }`, 20 at a time: the member's OWN saved albums / followed artists. |
+| `GET /api/v1/library/albums/status?items=ID,ID` and `.../artists/status?...` (up to 50) | `{ marked: ["ID", ...] }`: which of them the member has saved / follows. |
+| `GET /api/v1/library/albums/resolve?items=ID,ID` and `.../artists/resolve?...` (up to 20) | `{ results: [{ providerId, status, item, message, retryAfterSec }] }`, one per id in the same order, read from Spotify now. |
+
+`status` (the first three and `resolve`) is `ok`, `not_connected`, `reconnect`, `not_allowed`, `rate_limited`, `not_found` or `unavailable`; every one except `ok` comes with a plain sentence in `message` and is an HTTP 200, because it is an expected situation. If migration 5 has not been run, the library routes answer `503 unavailable` with "Saved albums and followed artists are not set up on this server yet: the database update (migration 5) has not been run."
+
+Server Actions (`src/features/library/catalog-actions.ts`; each re-checks sign-in and input and acts with the member's own login): `setAlbumSavedAction({ albumId, saved })` and `setArtistFollowedAction({ artistId, followed })`, both safe to repeat; extra fields are refused. Saving or following changes only SONORA's own lists.
+
+### 9g. Adding songs to a room (discovery Phase F)
+
+| Endpoint | Response |
+| --- | --- |
+| `GET /api/v1/rooms/mine?item=<provider>:<id>` (`item` optional) | `{ rooms: [{ id, name, source, isPrivate, role }], containing: [roomId, ...] }`: the rooms the signed-in member is in (newest first, at most 50). With `item` (a Spotify or YouTube song id, checked by shape), `containing` lists the rooms whose queue already holds it. Same-site, signed in, 120 a minute, never cached. A bad `item` is `400 validation_failed`. |
+
+Server Action (`src/features/live-rooms/actions.ts`): `addSongsToRoomAction({ roomId, refs: [{ provider, providerId }, ...] })` with 1 to 50 refs, all from one provider (`spotify` or `youtube`), extra fields refused. It re-checks sign-in, the write allowance, that the member is in the room and that the room's source matches, skips songs already on the queue, and adds the rest **one at a time in the order given**. It returns `{ added, alreadyThere, notAdded, stoppedBy }` where `stoppedBy` is `null`, `"queue_full"` or `"error"`. If nothing could be added at all, the usual failure comes back instead (`not_found`, `forbidden`, `conflict` for a full queue, `validation_failed` for a wrong source). Only the provider and the song's id are saved; the label is always empty.
+
 ## 10. Music playback synchronization (Phase 10)
 
 All routes need a configured, licensed music provider. Until then they return `503 unavailable`.
@@ -272,7 +321,22 @@ Rights failure example:
 { "error": { "code": "forbidden", "message": "This track cannot be played here.", "reasons": ["group_listening_not_granted"] } }
 ```
 
-### Playlists (Phase 11)
+### 9e. Playlists (discovery Phase C)
+
+Reads are route handlers, same-site, 120 requests a minute per member, never cached. Every playlist is addressed by its UUID; a playlist the caller may not open answers **404** exactly as a missing one does (nobody can learn that a private playlist exists). A song is `provider` + provider id, as in 9d.
+
+| Endpoint | Response |
+| --- | --- |
+| `GET /api/v1/playlists` | `{ items: [{ id, name, description, visibility, trackCount, updatedAt }] }`: the caller's own playlists, newest change first. |
+| `GET /api/v1/playlists?containing=spotify:ID` (or `youtube:ID`) | The same plus `containing: [playlistId, ...]`: which of the caller's playlists already hold that song (used by the add dialog). |
+| `GET /api/v1/playlists/{id}` | `{ id, name, description, visibility, trackCount, ownerName, isOwner, createdAt, updatedAt }`; `ownerName` is `null` for a private playlist. |
+| `GET /api/v1/playlists/{id}/tracks?cursor=` | `{ items: [{ trackId, provider, providerId, position, at }], nextCursor, total }`, 20 at a time in playlist order. |
+
+If migration 4 has not been run these answer `503 unavailable` ("Playlists are not set up on this server yet: the database update (migration 4) has not been run."). A malformed id, cursor or `containing` value is `400 validation_failed`; an id that is not a UUID is `404`.
+
+Server Actions (`src/features/playlists/actions.ts`; each re-checks sign-in and input, refuses extra fields, and acts with the member's own login; the database decides ownership): `createPlaylistAction({ name, description?, visibility })`, `updatePlaylistAction({ playlistId, name, description, visibility })`, `deletePlaylistAction`, `duplicatePlaylistAction({ playlistId })` (always a new private playlist of the caller, named "Copy of ..."), `addToPlaylistAction({ playlistId, refs: [{ provider, providerId }] })` (1 to 50, duplicates skipped, returns how many were added), `removeFromPlaylistAction({ playlistId, trackId })`, `moveInPlaylistAction({ playlistId, trackId, targetId })` (the song takes the place of the target song), `addLikedToPlaylistAction({ playlistId, provider? })` (returns `{ added, truncated }`), `shareLikedSongsAction({ name, visibility: unlisted|public, provider? })` (returns `{ id, added, truncated }`; refuses with a plain message and creates nothing when there are no liked songs). Failure codes: `validation_failed` (with `fieldErrors`), `unauthenticated`, `not_found`, `conflict` (limits: 100 playlists, 1,000 songs), `rate_limited`, `unavailable`.
+
+### Playlists (Phase 11, the original plan; superseded for personal playlists by 9e)
 
 | Endpoint | Auth | Purpose |
 | --- | --- | --- |

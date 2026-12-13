@@ -51,6 +51,18 @@ export const serverEnvSchema = z.object({
   // There is deliberately no Spotify client secret.
   SPOTIFY_CLIENT_ID: optionalSecret,
   SPOTIFY_REDIRECT_URI: optionalUrl(HTTP),
+  // YouTube Data API v3 key for music search (server only, never sent to the browser),
+  // and the country whose "most popular music" chart the Discover page shows.
+  YOUTUBE_API_KEY: optionalSecret,
+  YOUTUBE_REGION_CODE: z.preprocess(
+    blankToUndefined,
+    z
+      .string()
+      .trim()
+      .regex(/^[A-Za-z]{2}$/, "must be a 2-letter country code such as US")
+      .transform((value) => value.toUpperCase())
+      .optional(),
+  ),
 });
 
 export type PublicEnv = z.infer<typeof publicEnvSchema>;

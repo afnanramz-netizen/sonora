@@ -177,6 +177,7 @@ export function LiveRoomView({
               queue={queue}
               playback={playback}
               viewerId={viewer.id}
+              members={members}
               canControl={canManage}
               clockReady={clock.ready}
               serverNow={clock.serverNow}
@@ -188,6 +189,7 @@ export function LiveRoomView({
               roomId={room.id}
               queue={queue}
               viewerId={viewer.id}
+              members={members}
               canManage={canManage}
               configured={spotifyConfigured}
               initialStatus={spotifyStatus}

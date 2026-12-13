@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { FormAlert } from "@/components/ui/form-alert";
 import { GlassCard } from "@/components/ui/glass-card";
 import { Switch } from "@/components/ui/switch";
+import { recordPlay } from "@/features/library/record-play";
 import { playbackCommandAction } from "@/features/live-rooms/actions";
 import {
   loadYouTubeApi,
@@ -15,12 +16,13 @@ import {
   youtubeErrorMessage,
   type YouTubePlayer,
 } from "@/features/live-rooms/youtube-api";
+import { useRoomItemDetails } from "@/features/live-rooms/hooks/use-room-item-details";
 import { planFollow, type FollowAction, type PlayerStatus } from "@/lib/music/sources/follow";
 import type { RoomCommand } from "@/lib/music/sources/playback-commands";
 import { externalItemUrl } from "@/lib/music/sources/queue-input";
 import { computePositionMs } from "@/lib/music/sync";
 import { toSyncedState } from "@/lib/rooms/mappers";
-import type { LiveQueueItem, LivePlayback } from "@/lib/rooms/types";
+import type { LiveQueueItem, LivePlayback, LiveRoomMember } from "@/lib/rooms/types";
 
 import { QueuePanel } from "./queue-panel";
 
@@ -45,6 +47,7 @@ export function YouTubeRoom({
   queue,
   playback,
   viewerId,
+  members,
   canControl,
   clockReady,
   serverNow,
@@ -55,6 +58,7 @@ export function YouTubeRoom({
   queue: readonly LiveQueueItem[];
   playback: LivePlayback | null;
   viewerId: string;
+  members: readonly LiveRoomMember[];
   canControl: boolean;
   clockReady: boolean;
   serverNow: () => number;
@@ -206,6 +210,8 @@ export function YouTubeRoom({
               if (status === "playing") {
                 setNeedsPress(false);
                 waitingSinceRef.current = null;
+                // For the member's "Recently played" (ignores a resume of the same video).
+                if (loadedIdRef.current) recordPlay({ provider: "youtube", providerId: loadedIdRef.current });
               }
               // The host's player reaching the end moves the whole room on.
               const l = latest.current;
@@ -318,6 +324,9 @@ export function YouTubeRoom({
   const sharedPlaying = playback?.status === "playing" && playback.providerItemId !== null;
   const hasSharedVideo = playback?.providerItemId != null;
   const current = queue.find((item) => item.id === playback?.queueItemId) ?? null;
+  // Titles are read from YouTube each time the room opens and never saved (YouTube's rules).
+  const details = useRoomItemDetails("youtube", queue.map((item) => item.providerItemId));
+  const titleOf = (item: LiveQueueItem) => item.label ?? details[item.providerItemId]?.track?.title ?? null;
 
   const playerLabel = loadError
     ? "Unavailable"
@@ -401,7 +410,7 @@ export function YouTubeRoom({
           <p className="text-sm leading-6 text-ink-muted">
             {hasSharedVideo ? (
               <>
-                In the room: <span className="font-semibold text-ink">{current ? (current.label ?? "a YouTube video") : "a YouTube video"}</span>
+                In the room: <span className="font-semibold text-ink">{current ? (titleOf(current) ?? "a YouTube video") : "a YouTube video"}</span>
                 {" — "}
                 {sharedPlaying ? "playing" : "paused"}.
               </>
@@ -450,15 +459,25 @@ export function YouTubeRoom({
         source="youtube"
         items={queue}
         viewerId={viewerId}
+        members={members}
         canManage={canControl}
         currentItemId={playback?.queueItemId ?? null}
         onChanged={() => void refetch()}
-        renderItem={(item) => (
-          <div>
+        renderItem={(item) => {
+          const detail = details[item.providerItemId]?.track ?? null;
+          return (
+          <div className="flex items-start gap-3">
+            {detail?.artworkUrl ? (
+              // YouTube's own thumbnail, shown as YouTube gives it (not cropped or recoloured).
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={detail.artworkUrl} alt="" className="aspect-video w-20 shrink-0 rounded-md bg-black/40" width={80} height={45} />
+            ) : null}
+            <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold text-ink">
-              {item.label ?? `YouTube video ${item.providerItemId}`}
+              {titleOf(item) ?? `YouTube video ${item.providerItemId}`}
               {item.id === playback?.queueItemId ? <span className="ml-2 align-middle"><Badge tone="accent">In the room</Badge></span> : null}
             </p>
+            {detail?.subtitle ? <p className="truncate text-xs text-ink-muted">{detail.subtitle}</p> : null}
             <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1">
               <button
                 type="button"
@@ -487,8 +506,10 @@ export function YouTubeRoom({
                 Watch on YouTube <ExternalLink className="size-3" aria-hidden="true" />
               </a>
             </div>
+            </div>
           </div>
-        )}
+          );
+        }}
       />
     </div>
   );

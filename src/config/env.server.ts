@@ -66,3 +66,14 @@ export function getSpotifyConfig(): { clientId: string; redirectUri: string } | 
   if (!SPOTIFY_CLIENT_ID || !SPOTIFY_REDIRECT_URI) return null;
   return { clientId: SPOTIFY_CLIENT_ID, redirectUri: SPOTIFY_REDIRECT_URI };
 }
+
+/**
+ * YouTube Data API v3, used only for searching and reading public video details.
+ * The key stays on the server (it is sent in a request header, never in an address).
+ * Returns null when no key is set, so search can say so instead of failing.
+ */
+export function getYouTubeConfig(): { apiKey: string; regionCode: string } | null {
+  const { YOUTUBE_API_KEY, YOUTUBE_REGION_CODE } = serverEnv();
+  if (!YOUTUBE_API_KEY) return null;
+  return { apiKey: YOUTUBE_API_KEY, regionCode: YOUTUBE_REGION_CODE ?? "US" };
+}

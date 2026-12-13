@@ -133,7 +133,7 @@ const trackSchema = z.object({
 });
 
 /** The cover closest to 300 px wide, over https only, unmodified. */
-function pickImage(images: readonly { url: string; width?: number | null }[]): string | null {
+export function pickImage(images: readonly { url: string; width?: number | null }[]): string | null {
   const usable = images.filter((image) => {
     try {
       return new URL(image.url).protocol === "https:";

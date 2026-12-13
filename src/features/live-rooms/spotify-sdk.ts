@@ -15,6 +15,8 @@ export interface SpotifyPlayerState {
       artists: { name: string }[];
       album: { name: string; images: { url: string }[] };
     };
+    /** Songs this player has already finished, newest first. */
+    previous_tracks?: { uri: string }[];
   };
 }
 
@@ -24,6 +26,12 @@ export interface SpotifyWebPlayer {
   connect(): Promise<boolean>;
   disconnect(): void;
   togglePlay(): Promise<void>;
+  pause(): Promise<void>;
+  resume(): Promise<void>;
+  /** Moves within the song that is playing. */
+  seek(positionMs: number): Promise<void>;
+  /** 0 to 1. */
+  setVolume(volume: number): Promise<void>;
   activateElement(): Promise<void>;
   addListener(event: "ready" | "not_ready", callback: (data: { device_id: string }) => void): void;
   addListener(event: SpotifyErrorEvent, callback: (data: { message: string }) => void): void;
@@ -93,6 +101,20 @@ export function spotifyPlayerErrorMessage(kind: SpotifyErrorEvent): string {
     case "playback_error":
       return "Spotify could not play that track here. Try again, or open it in Spotify.";
   }
+}
+
+/** How long a start-up sign-in complaint from Spotify's player is held back, waiting for "ready". */
+export const PLAYER_STARTUP_GRACE_MS = 8000;
+
+/**
+ * Spotify's player can report an authentication_error while it is still starting up and then become
+ * ready and play normally (seen in Chrome, 2026-12-13). That one complaint is held back until the
+ * start-up window is over; every other error, and any error after the window, is shown at once.
+ * Returns how many milliseconds to wait before showing it (0 = now).
+ */
+export function playerErrorDelayMs(kind: SpotifyErrorEvent, msSinceStart: number): number {
+  if (kind !== "authentication_error") return 0;
+  return Math.max(0, PLAYER_STARTUP_GRACE_MS - Math.max(0, msSinceStart));
 }
 
 /** The track id inside a spotify:track:<id> address. */

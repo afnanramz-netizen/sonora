@@ -53,6 +53,45 @@ Needed for real rooms. Same steps as above:
 
 ---
 
+## 2c. Liked songs and recently played (migration 3)
+
+Needed before liked songs and "Recently played" can be saved. Until it is run, SONORA says "Your library is not set up on this server yet" and nothing else breaks. Same steps as before:
+
+1. Dashboard → **SQL Editor** → **New query**.
+2. Open `supabase/migrations/20261213190000_liked_and_recent_tracks.sql`, copy the whole file, paste it, press **Run**. Expect "Success. No rows returned". It is safe to run twice.
+3. Check: **Table Editor** shows `user_liked_tracks` and `user_recently_played`, each with Row Level Security on (3 policies on the first, 2 on the second).
+4. Reload SONORA's Library page. The red/blue "not set up" note should be gone.
+
+The migration only adds two tables and two functions. It does not touch profiles, rooms or the avatars bucket, and it stores no song titles, artists or covers: only the provider (Spotify or YouTube) and the song's id.
+
+---
+
+## 2d. Playlists (migration 4)
+
+Needed before playlists can be saved. **Run migration 3 (section 2c) first**: migration 4 reads the liked-songs table. Until migration 4 is run, SONORA says "Playlists are not set up on this server yet" in the Playlists tab and the playlist dialogs, and nothing else breaks.
+
+1. Dashboard → **SQL Editor** → **New query**.
+2. Open `supabase/migrations/20261213210000_playlists.sql`, copy the whole file, paste it, press **Run**. Expect "Success. No rows returned". It is safe to run twice.
+3. Check: **Table Editor** shows `playlists` and `playlist_tracks`, each with Row Level Security on.
+4. Reload SONORA's Library, open the **Playlists** tab: the "not set up" note should be gone and "New playlist" should work.
+
+The migration adds two tables and nine functions. It does not touch profiles, rooms, the liked-songs tables or the avatars bucket, and it stores no song titles, artists or covers: only the provider and the song's id.
+
+---
+
+## 2e. Saved albums and followed artists (migration 5)
+
+Needed before albums can be saved and artists followed. It needs only the accounts from migration 1 (it does not need migrations 2 to 4). Until it is run, Save and Follow say "Saved albums and followed artists are not set up on this server yet" and the Library's Albums and Artists tabs show the same sentence; nothing else breaks.
+
+1. Dashboard → **SQL Editor** → **New query**.
+2. Open `supabase/migrations/20261213230000_saved_albums_followed_artists.sql`, copy the whole file, paste it, press **Run**. Expect "Success. No rows returned". It is safe to run twice.
+3. Check: **Table Editor** shows `user_saved_albums` and `user_followed_artists`, each with Row Level Security on and 3 policies.
+4. Reload SONORA's Library and open the **Albums** tab: the "not set up" note should be gone. Save an album from an album page and it should appear there.
+
+The migration adds two tables and two small functions. It does not touch profiles, rooms, liked songs, playlists or the avatars bucket, and it stores no album or artist names, covers or dates: only the provider (Spotify) and the provider's id.
+
+---
+
 ## 3. Sign-in settings
 
 Dashboard → **Authentication** → **Sign In / Providers** (the exact menu names change now and then):

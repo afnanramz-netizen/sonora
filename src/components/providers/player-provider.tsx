@@ -3,10 +3,12 @@
 import { useReducedMotion } from "motion/react";
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
   useReducer,
+  useState,
   type ReactNode,
 } from "react";
 
@@ -44,6 +46,8 @@ const reducer = createPlayerReducer(durationOf);
 interface PlayerContextValue {
   state: PlayerState;
   dispatch: (action: PlayerAction) => void;
+  /** The visitor has pressed something on a demo song, so the demo bar may show. */
+  touched: boolean;
   /** The track now loaded, or undefined for an empty queue. */
   trackId: string | undefined;
   durationSec: number;
@@ -52,22 +56,27 @@ interface PlayerContextValue {
 const PlayerContext = createContext<PlayerContextValue | null>(null);
 
 export function PlayerProvider({ children }: { children: ReactNode }) {
-  const [state, dispatch] = useReducer(
+  const [state, rawDispatch] = useReducer(
     reducer,
     DEFAULT_QUEUE,
     (queue) => createInitialPlayerState(queue, { positionSec: 74, liked: DEFAULT_LIKED }),
   );
   const reduceMotion = useReducedMotion();
+  const [touched, setTouched] = useState(false);
+  const dispatch = useCallback((action: PlayerAction) => {
+    setTouched(true);
+    rawDispatch(action);
+  }, []);
 
   // Start the demo moving, unless the visitor asked for less motion.
   useEffect(() => {
-    if (!reduceMotion) dispatch({ type: "play" });
+    if (!reduceMotion) rawDispatch({ type: "play" });
   }, [reduceMotion]);
 
   // The demo clock: one tick a second while "playing".
   useEffect(() => {
     if (!state.playing) return;
-    const timer = window.setInterval(() => dispatch({ type: "tick", deltaSec: 1 }), 1000);
+    const timer = window.setInterval(() => rawDispatch({ type: "tick", deltaSec: 1 }), 1000);
     return () => window.clearInterval(timer);
   }, [state.playing]);
 
@@ -76,10 +85,11 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     () => ({
       state,
       dispatch,
+      touched,
       trackId,
       durationSec: trackId ? durationOf(trackId) : 0,
     }),
-    [state, trackId],
+    [state, dispatch, touched, trackId],
   );
 
   return <PlayerContext.Provider value={value}>{children}</PlayerContext.Provider>;

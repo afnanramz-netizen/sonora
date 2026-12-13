@@ -78,7 +78,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <div
         role="region"
         aria-label="Notifications"
-        className="pointer-events-none fixed inset-x-0 bottom-24 z-[70] flex flex-col items-center gap-2 px-4 lg:bottom-8 lg:items-end lg:px-8"
+        className="pointer-events-none fixed inset-x-0 bottom-[calc(6rem+var(--player-lift,0px))] z-[70] flex flex-col items-center gap-2 px-4 lg:bottom-8 lg:items-end lg:px-8"
       >
         <AnimatePresence initial={false}>
           {toasts.map((toast) => {

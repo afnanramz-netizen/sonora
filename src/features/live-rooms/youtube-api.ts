@@ -12,6 +12,10 @@ export interface YouTubePlayer {
   playVideo(): void;
   pauseVideo(): void;
   seekTo(seconds: number, allowSeekAhead: boolean): void;
+  /** 0 to 100. */
+  setVolume(volume: number): void;
+  mute(): void;
+  unMute(): void;
   getCurrentTime(): number;
   getDuration(): number;
   getPlayerState(): number;
