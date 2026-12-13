@@ -15,6 +15,7 @@ import { FormAlert } from "@/components/ui/form-alert";
 import { GlassCard } from "@/components/ui/glass-card";
 import { leaveRoomAction } from "@/features/live-rooms/actions";
 import { useRoomLive, type RoomLiveConfig } from "@/features/live-rooms/hooks/use-room-live";
+import { useRoomItemDetails } from "@/features/live-rooms/hooks/use-room-item-details";
 import { useServerClock } from "@/features/live-rooms/hooks/use-server-clock";
 import { getSourceCapabilities } from "@/lib/music/sources/capabilities";
 import type { SpotifyStatus } from "@/lib/music/spotify/status";
@@ -33,6 +34,17 @@ import { SpotifyRoom } from "./spotify-room";
 import { YouTubeRoom } from "./youtube-room";
 
 const SHOWN_AVATARS = 7;
+/** How many recent "started a song" lines get a title looked up. */
+const TITLED_EVENTS = 30;
+
+/** The YouTube ids to look up: everything in the queue, and the songs named in recent activity. */
+function songIdsToResolve(queue: RoomSnapshot["queue"], events: RoomSnapshot["events"]): string[] {
+  const ids = new Set(queue.map((item) => item.providerItemId));
+  for (const event of events.slice(0, TITLED_EVENTS)) {
+    if (event.kind === "track_started" && event.detail) ids.add(event.detail);
+  }
+  return [...ids];
+}
 
 /**
  * A real room. The first picture of it arrives from the server; after that
@@ -70,6 +82,11 @@ export function LiveRoomView({
   const canManage = (viewer.role === "host" || viewer.role === "co_host") && !closed;
   const mayInvite = canDo("invite_friend", viewer.role, rules) || canDo("create_link", viewer.role, rules);
   const host = members.find((member) => member.userId === room.hostId);
+  // Titles and covers for the queue and for the "started a song" lines, read from YouTube (never saved).
+  const detailIds = room.source === "youtube" ? songIdsToResolve(queue, events) : [];
+  const details = useRoomItemDetails("youtube", detailIds);
+  const titleOfSong = (providerItemId: string) =>
+    queue.find((item) => item.providerItemId === providerItemId)?.label ?? details[providerItemId]?.track?.title ?? null;
   const presenceLive = status === "live";
   const onlineHere = presenceLive ? members.filter((member) => onlineIds.has(member.userId)).length : 0;
 
@@ -108,6 +125,8 @@ export function LiveRoomView({
       <Badge tone="ready">Live updates on</Badge>
     ) : status === "connecting" ? (
       <Badge tone="pending">Connecting…</Badge>
+    ) : status === "reconnecting" ? (
+      <Badge tone="pending">Connection lost. Reconnecting…</Badge>
     ) : (
       <Badge tone="neutral">Refreshing every few seconds</Badge>
     );
@@ -200,6 +219,7 @@ export function LiveRoomView({
               playback={playback}
               viewerId={viewer.id}
               members={members}
+              details={details}
               canControl={canManage}
               clockReady={clock.ready}
               serverNow={clock.serverNow}
@@ -238,7 +258,7 @@ export function LiveRoomView({
             presenceLive={presenceLive}
             onChanged={() => void refetch()}
           />
-          <ActivityPanel events={events} viewerId={viewer.id} />
+          <ActivityPanel events={events} viewerId={viewer.id} titleOf={room.source === "youtube" ? titleOfSong : undefined} />
           <GlassCard as="section" aria-labelledby="source-heading" padded>
             <h2 id="source-heading" className="font-display text-2xl text-ink">
               How the music works here

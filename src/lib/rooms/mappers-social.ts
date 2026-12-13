@@ -19,7 +19,7 @@ import type {
   RoomInvitationItem,
 } from "./types";
 
-const EVENT_KINDS: readonly RoomEventKind[] = ["joined", "left", "removed", "role_changed", "host_transferred", "settings_updated", "closed"];
+const EVENT_KINDS: readonly RoomEventKind[] = ["joined", "left", "removed", "role_changed", "host_transferred", "settings_updated", "closed", "track_started"];
 
 function person(url: string, id: string, username: string, displayName: string, avatarPath: string | null): PersonView {
   return { id, username, displayName, avatarUrl: avatarPublicUrl(url, avatarPath) };

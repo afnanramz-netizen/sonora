@@ -217,6 +217,8 @@ Message text is plain text. The interface renders it as text, never as HTML.
 
 ## 9b. Rooms and music sources (built with the music sources work)
 
+**Phase 6 additions** (details in [PHASE6_LISTENING_ENGINE.md](PHASE6_LISTENING_ENGINE.md)): `playbackCommandAction` now also accepts `{ type: "previous" }` (restarts the song if it has played more than 3 seconds, else goes back one), `{ type: "advance", itemId }` (the named song ended: repeat one replays it, repeat all wraps, otherwise the next song or stop; ignored if the room is no longer on that song) and `{ type: "repeat", mode: "off" | "all" | "one" }`. The shared state carries `repeatMode`. New Server Actions: `moveQueueItemAction({ roomId, itemId, afterItemId })` (`afterItemId` null means first) and `shuffleQueueAction({ roomId })`, both for the host and moderators of an open room; the database applies one reorder at a time per room. The snapshot's queue is ordered by the new `sort_key`. A new activity kind `track_started` (detail: the provider's song id) appears in the snapshot's events. No new HTTP routes.
+
 Server Actions (`src/features/live-rooms/actions.ts`; each re-checks sign-in and input, then acts with the person's own login so database rules apply too): `createRoomAction`, `joinRoomAction`, `joinByCodeAction`, `leaveRoomAction`, `deleteRoomAction`, `addQueueItemAction`, `removeQueueItemAction`, `playbackCommandAction` (host and co-hosts; carries `expectedRevision`; a stale revision is refused with `conflict`, never merged).
 
 | Endpoint | Auth | Response |

@@ -284,6 +284,16 @@ Note on the Supabase **publishable** key: it is meant to be public. It is safe *
 - **Realtime:** private channels only; a person can receive on `user:<id>` only for their own id; Presence is limited to members of that room.
 - **Open:** the Realtime and storage policies are tested in an in-memory stand-in, not yet on the live project.
 
+### 14k. The listening engine (Phase 6)
+
+- **Reorder and shuffle are database functions that check who is asking** (host or moderator of an open room, from the caller's own login) and take a per-room lock, so two people cannot corrupt the order. The helpers they use (`apply_queue_order`, `notify_queue_changed`) cannot be called by browsers. The anonymous role has no access to any of it.
+- **The play order (`sort_key`) cannot be written by a browser:** no insert grant for the column (a value sent with an insert is refused) and no update grant on the table. A trigger sets it.
+- **Repeat mode is part of the revision-checked playback state**, writable only by managers of an open room, restricted to three values by a database check.
+- **"Started a song" lines are written by a database trigger**, never by the browser, so they cannot be forged. They keep only the provider's song id (no title), which keeps SONORA inside YouTube's and Spotify's rules about stored data. Titles are looked up live.
+- **The new live message uses the same private channel and the same membership policy as every other room message.** Nothing is sent continuously; a position is never streamed.
+- **Volume, mute and the visualizer are local to the browser** and carry no data to the server. The visualizer is decorative.
+- Tested in the local database (`tests/db/listening-engine-migration.test.ts`). The migration was run on the live project on 2026-12-14 and the new columns and functions were confirmed to exist; **the permissions and behaviour on the live project have not been tried** (needs a real room and a second account).
+
 ## 15. Browser security headers and CSP
 
 - Built now: `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`, `Permissions-Policy` (camera, geolocation and payment off; microphone and display capture for our own origin only).

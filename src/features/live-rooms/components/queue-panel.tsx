@@ -1,13 +1,14 @@
 "use client";
 
-import { ListPlus, Search, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, ListPlus, Search, Shuffle, Trash2 } from "lucide-react";
 import { useState, useTransition, type FormEvent, type ReactNode } from "react";
 
+import { useToast } from "@/components/providers/toast-provider";
 import { Button } from "@/components/ui/button";
 import { FormAlert } from "@/components/ui/form-alert";
 import { GlassCard } from "@/components/ui/glass-card";
 import { IconButton } from "@/components/ui/icon-button";
-import { addQueueItemAction, removeQueueItemAction } from "@/features/live-rooms/actions";
+import { addQueueItemAction, moveQueueItemAction, removeQueueItemAction, shuffleQueueAction } from "@/features/live-rooms/actions";
 import { getSourceCapabilities, type MusicSourceId } from "@/lib/music/sources/capabilities";
 import { cn } from "@/lib/utils/cn";
 import type { LiveQueueItem, LiveRoomMember } from "@/lib/rooms/types";
@@ -50,6 +51,9 @@ export function QueuePanel({
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [removing, setRemoving] = useState<string | null>(null);
+  /** A reorder or shuffle is on its way to the server: the buttons rest until it is done. */
+  const [reordering, setReordering] = useState(false);
+  const toast = useToast();
   const [searchOpen, setSearchOpen] = useState(false);
 
   const askLabel = capabilities.queueKeeps === "item_id_and_label";
@@ -80,6 +84,30 @@ export function QueuePanel({
     onChanged();
   }
 
+  /** Puts `itemId` right after `afterItemId` (first when null). The database applies one change at a time per room. */
+  async function reorder(itemId: string, afterItemId: string | null) {
+    setError(null);
+    setReordering(true);
+    const result = await moveQueueItemAction({ roomId, itemId, afterItemId });
+    setReordering(false);
+    if (!result.ok) setError(result.error.message);
+    onChanged();
+  }
+
+  async function shuffleUpcoming() {
+    setError(null);
+    setReordering(true);
+    const result = await shuffleQueueAction({ roomId });
+    setReordering(false);
+    if (!result.ok) setError(result.error.message);
+    else toast({ title: "Upcoming songs shuffled", description: "Songs that already played, and the one playing now, stay where they are.", tone: "success" });
+    onChanged();
+  }
+
+  // The songs after the one the room is on (all of them when nothing is loaded): what a shuffle would mix.
+  const loadedIndex = items.findIndex((item) => item.id === currentItemId);
+  const upcomingCount = items.length - (loadedIndex + 1);
+
   return (
     <GlassCard as="section" aria-labelledby="queue-heading" padded>
       <div className="flex items-baseline justify-between gap-3">
@@ -88,6 +116,13 @@ export function QueuePanel({
         </h2>
         <p className="text-xs text-ink-muted">Shared by everyone in the room</p>
       </div>
+      {canManage && upcomingCount >= 2 ? (
+        <div className="mt-3">
+          <Button type="button" size="sm" variant="secondary" disabled={reordering} onClick={() => void shuffleUpcoming()}>
+            <Shuffle className="size-4" aria-hidden="true" /> Shuffle upcoming
+          </Button>
+        </div>
+      ) : null}
 
       {capabilities.availability === "available" && (source === "spotify" || source === "youtube") ? (
         <div className="mt-4 flex flex-wrap items-center gap-3">
@@ -173,6 +208,30 @@ export function QueuePanel({
                     {item.addedBy === viewerId ? "you" : (members.find((member) => member.userId === item.addedBy)?.displayName ?? "someone who has left")}
                   </p>
                 </div>
+                {canManage && items.length > 1 ? (
+                  <div className="flex shrink-0 flex-col" role="group" aria-label={`Move song ${index + 1}`}>
+                    <IconButton
+                      label="Move up"
+                      size="sm"
+                      tone="ghost"
+                      className="size-7"
+                      disabled={reordering || index === 0}
+                      onClick={() => void reorder(item.id, index >= 2 ? items[index - 2]!.id : null)}
+                    >
+                      <ArrowUp className="size-4" aria-hidden="true" />
+                    </IconButton>
+                    <IconButton
+                      label="Move down"
+                      size="sm"
+                      tone="ghost"
+                      className="size-7"
+                      disabled={reordering || index === items.length - 1}
+                      onClick={() => void reorder(item.id, items[index + 1]!.id)}
+                    >
+                      <ArrowDown className="size-4" aria-hidden="true" />
+                    </IconButton>
+                  </div>
+                ) : null}
                 {canRemove ? (
                   <IconButton
                     label="Remove from queue"

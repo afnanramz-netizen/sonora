@@ -454,3 +454,22 @@ This supersedes the "expected" entities 3.2, 3.3 and 3.6 above for the parts bel
 **Functions:** `set_member_role`, `transfer_room_ownership`, `close_room`, `retire_room_code`, `invite_to_room`, `respond_to_invitation`, `revoke_invitation`, `list_my_invitations`, `list_room_invitations`, `create_invite_link`, `revoke_invite_link`, `list_room_invite_links`, `join_room_by_link`, `peek_invite_link`, `discover_rooms`, `list_room_events`, replaced `join_room`, `join_room_by_code`, `list_open_rooms`. All `security definer` with `search_path = ''`, narrow grants, short error codes.
 
 **Realtime:** private Broadcast channels `room:<id>` (members) and `user:<id>` (that person only), Presence allowed for room members only.
+
+
+## Phase 6 additions (migration 8, built 2026-12-14, **run on the live project by the owner on 2026-12-14**; columns and functions confirmed present)
+
+File: `supabase/migrations/20261214180000_listening_engine.sql`. Safe to run twice. Full reasoning in [PHASE6_LISTENING_ENGINE.md](PHASE6_LISTENING_ENGINE.md). It had to run **before** publishing the matching app version (the new app reads `sort_key` and `repeat_mode`).
+
+**`room_queue_items.sort_key bigint not null default 0`:** the play order. Backfilled from the old order (time added, then id) in steps of 1024 on first run. A BEFORE INSERT trigger (`assign_queue_sort_key`) always sets it to the room's highest key + 1024, ignoring any value sent. Browsers have no insert or update permission on this column. The app reads the queue by `sort_key`, then `created_at`, then `id`. Index `room_queue_items_order_idx (room_id, sort_key, created_at, id)`.
+
+**`room_playback_state.repeat_mode text not null default 'off'`** with a check (`off`, `all`, `one`). Managers may update it through the existing revision-checked update (column grant added); the revision rules are unchanged.
+
+**New kind in `room_events`:** `track_started` (constraint `room_events_kind_valid` re-created). The trigger `log_track_started` on `room_playback_state` writes it, with the new provider id as `detail`, only when `queue_item_id` changes to a song (not for pause, seek, repeat or unload).
+
+**Functions (all `security definer`, `search_path` empty):**
+
+- `move_room_queue_item(room, item, after_item default null)`: host and moderators of an open room; takes a per-room advisory lock; null `after_item` means first. Errors: `not_signed_in`, `not_allowed`, `room_closed`, `item_not_found`.
+- `shuffle_room_queue(room)`: same rights and lock; keeps songs up to and including the loaded one in place and shuffles the rest; does nothing (and sends nothing) with fewer than two songs after the loaded one.
+- `apply_queue_order(uuid[])` and `notify_queue_changed(room)`: internal; not callable by the browser roles.
+
+**Realtime:** `notify_queue_changed` sends one message (`event queue_changed`, topic `room:<id>`, private) with `realtime.send`, only when an order really changed. Errors there never undo the change.

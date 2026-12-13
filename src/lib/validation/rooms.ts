@@ -29,6 +29,15 @@ export const addQueueItemSchema = z.object({
 
 export const removeQueueItemSchema = z.object({ roomId: uuidSchema, itemId: uuidSchema });
 
+/** Put one song after another (or first, when afterItemId is null). */
+export const moveQueueItemSchema = z.object({
+  roomId: uuidSchema,
+  itemId: uuidSchema,
+  afterItemId: uuidSchema.nullable(),
+});
+
+export const shuffleQueueSchema = z.object({ roomId: uuidSchema });
+
 export const joinByCodeSchema = z.object({ code: z.string().max(300) });
 
 const commandSchema = z.discriminatedUnion("type", [
@@ -37,6 +46,10 @@ const commandSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("pause") }),
   z.object({ type: z.literal("seek"), positionMs: z.number().int().min(0).max(86_400_000) }),
   z.object({ type: z.literal("next") }),
+  z.object({ type: z.literal("previous") }),
+  /** The loaded song ended on someone's player. */
+  z.object({ type: z.literal("advance"), itemId: uuidSchema }),
+  z.object({ type: z.literal("repeat"), mode: z.enum(["off", "all", "one"]) }),
 ]);
 
 export const playbackCommandSchema = z.object({

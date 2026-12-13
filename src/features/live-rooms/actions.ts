@@ -29,9 +29,11 @@ import {
   addQueueItemSchema,
   createLiveRoomSchema,
   joinByCodeSchema,
+  moveQueueItemSchema,
   playbackCommandSchema,
   removeQueueItemSchema,
   roomIdSchema,
+  shuffleQueueSchema,
 } from "@/lib/validation/rooms";
 import type { ActionFailure, ActionResult } from "@/types/result";
 
@@ -211,6 +213,41 @@ export async function removeQueueItemAction(input: unknown): Promise<ActionResul
 }
 
 /**
+ * Moves one song in the queue: right after `afterItemId`, or first when that is
+ * null. Only the host and moderators, in an open room; the database checks it and
+ * applies one reorder at a time per room, so two people never overwrite each other.
+ */
+export async function moveQueueItemAction(input: unknown): Promise<ActionResult> {
+  const auth = await requireUser();
+  if ("failure" in auth) return auth.failure;
+  const parsed = parseInput(moveQueueItemSchema, input);
+  if (!parsed.ok) return parsed;
+  const { roomId, itemId, afterItemId } = parsed.data;
+
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.rpc("move_room_queue_item", {
+    p_room_id: roomId,
+    p_item_id: itemId,
+    p_after_item_id: afterItemId,
+  });
+  if (error) return roomFailure(error, "The song could not be moved. Try again in a moment.");
+  return ok();
+}
+
+/** Shuffles the songs still to come. What has played, and the song that is loaded, stay where they are. */
+export async function shuffleQueueAction(input: unknown): Promise<ActionResult> {
+  const auth = await requireUser();
+  if ("failure" in auth) return auth.failure;
+  const parsed = parseInput(shuffleQueueSchema, input);
+  if (!parsed.ok) return parsed;
+
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.rpc("shuffle_room_queue", { p_room_id: parsed.data.roomId });
+  if (error) return roomFailure(error, "The queue could not be shuffled. Try again in a moment.");
+  return ok();
+}
+
+/**
  * Adds songs picked on SONORA's music pages (search, albums, the Library) to a
  * room's queue, instead of pasting a link. Only the provider and the song's id
  * are saved, exactly as for a pasted link. The room's own source decides what it
@@ -298,6 +335,7 @@ export async function playbackCommandAction(input: unknown): Promise<ActionResul
       .from("room_queue_items")
       .select(QUEUE_COLUMNS)
       .eq("room_id", roomId)
+      .order("sort_key", { ascending: true })
       .order("created_at", { ascending: true })
       .order("id", { ascending: true }),
   ]);
@@ -328,6 +366,7 @@ export async function playbackCommandAction(input: unknown): Promise<ActionResul
     source,
     serverNowMs: Date.now(),
     actorId: auth.user.id,
+    repeatMode: current.repeatMode,
   });
   if (resolved.kind === "noop") return ok({ playback: current });
   if (resolved.kind === "rejected") return fail("validation_failed", resolved.message);
@@ -344,6 +383,7 @@ export async function playbackCommandAction(input: unknown): Promise<ActionResul
       position_ms: Math.round(next.positionMs),
       anchor_server_time_ms: Math.round(next.anchorServerTimeMs),
       updated_by: auth.user.id,
+      repeat_mode: resolved.repeatMode,
     })
     .eq("room_id", roomId)
     .eq("revision", expectedRevision)

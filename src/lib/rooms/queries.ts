@@ -93,6 +93,7 @@ export async function loadRoomAccess(roomId: string, viewerId: string): Promise<
       .from("room_queue_items")
       .select(QUEUE_COLUMNS)
       .eq("room_id", roomId)
+      .order("sort_key", { ascending: true })
       .order("created_at", { ascending: true })
       .order("id", { ascending: true }),
     supabase.from("room_playback_state").select(PLAYBACK_COLUMNS).eq("room_id", roomId).maybeSingle<PlaybackRow>(),

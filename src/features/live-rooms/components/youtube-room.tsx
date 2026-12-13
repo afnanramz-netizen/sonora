@@ -1,14 +1,16 @@
 "use client";
 
-import { ExternalLink, Pause, Play, RotateCcw, RotateCw, SkipForward } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { useToast } from "@/components/providers/toast-provider";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { FormAlert } from "@/components/ui/form-alert";
 import { GlassCard } from "@/components/ui/glass-card";
 import { Switch } from "@/components/ui/switch";
+import { LikeButton } from "@/features/library/components/like-button";
 import { recordPlay } from "@/features/library/record-play";
+import { AddToPlaylistButton } from "@/features/playlists/components/add-to-playlist-button";
 import { playbackCommandAction } from "@/features/live-rooms/actions";
 import {
   loadYouTubeApi,
@@ -16,14 +18,15 @@ import {
   youtubeErrorMessage,
   type YouTubePlayer,
 } from "@/features/live-rooms/youtube-api";
-import { useRoomItemDetails } from "@/features/live-rooms/hooks/use-room-item-details";
+import { useSongChange } from "@/features/live-rooms/hooks/use-song-change";
+import type { ResolvedTrack } from "@/lib/music/library/types";
 import { planFollow, type FollowAction, type PlayerStatus } from "@/lib/music/sources/follow";
 import type { RoomCommand } from "@/lib/music/sources/playback-commands";
 import { externalItemUrl } from "@/lib/music/sources/queue-input";
-import { computePositionMs } from "@/lib/music/sync";
 import { toSyncedState } from "@/lib/rooms/mappers";
 import type { LiveQueueItem, LivePlayback, LiveRoomMember } from "@/lib/rooms/types";
 
+import { NowPlayingCard } from "./now-playing-card";
 import { QueuePanel } from "./queue-panel";
 
 /** After SONORA acts on the player, wait this long before acting again so one change is not applied twice. */
@@ -31,7 +34,8 @@ const ACTION_COOLDOWN_MS = 1500;
 /** If the room is playing but this player has not started after this long, ask the member to press play. */
 const AUTOPLAY_HINT_MS = 4000;
 const TICK_MS = 1000;
-const SKIP_MS = 10_000;
+/** The volume a member starts with in a room. It only affects this browser. */
+const DEFAULT_ROOM_VOLUME = 80;
 
 interface Latest {
   playback: LivePlayback | null;
@@ -48,6 +52,7 @@ export function YouTubeRoom({
   playback,
   viewerId,
   members,
+  details,
   canControl,
   clockReady,
   serverNow,
@@ -59,6 +64,8 @@ export function YouTubeRoom({
   playback: LivePlayback | null;
   viewerId: string;
   members: readonly LiveRoomMember[];
+  /** Titles and covers read live from YouTube (never saved), by video id. */
+  details: Readonly<Record<string, ResolvedTrack>>;
   canControl: boolean;
   clockReady: boolean;
   serverNow: () => number;
@@ -83,6 +90,12 @@ export function YouTubeRoom({
   const [needsPress, setNeedsPress] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** This browser's own volume and mute. They never change what the room plays. */
+  const [volume, setVolume] = useState(DEFAULT_ROOM_VOLUME);
+  const [muted, setMuted] = useState(false);
+  /** The length of the video this player has loaded, as the player itself reports it. */
+  const [playerLength, setPlayerLength] = useState<{ videoId: string; ms: number } | null>(null);
+  const toast = useToast();
 
   const latest = useRef<Latest>({ playback, following, visible, clockReady, canControl, serverNow });
   useEffect(() => {
@@ -171,13 +184,22 @@ export function YouTubeRoom({
 
   /* ---- The YouTube player itself ---- */
 
-  const sendNext = useCallback(async () => {
-    const pb = latest.current.playback;
-    if (!pb) return;
-    const result = await playbackCommandAction({ roomId, expectedRevision: pb.revision, command: { type: "next" } });
-    if (result.ok) applyPlayback(result.data.playback);
-    else void refetch(); // someone else got there first: take their state
-  }, [roomId, applyPlayback, refetch]);
+  /**
+   * The song ran to its end on this player. The room decides what comes next
+   * (the same song again, the next one, the top of the queue, or stop) from its
+   * repeat mode. It names the song it saw end, so a late or doubled report about
+   * a song the room has already left changes nothing.
+   */
+  const sendAdvance = useCallback(
+    async (itemId: string) => {
+      const pb = latest.current.playback;
+      if (!pb) return;
+      const result = await playbackCommandAction({ roomId, expectedRevision: pb.revision, command: { type: "advance", itemId } });
+      if (result.ok) applyPlayback(result.data.playback);
+      else void refetch(); // someone else got there first: take their state
+    },
+    [roomId, applyPlayback, refetch],
+  );
 
   useEffect(() => {
     let disposed = false;
@@ -207,6 +229,9 @@ export function YouTubeRoom({
             onStateChange: (event) => {
               const status = playerStatusFromCode(event.data);
               setPlayerStatus(status);
+              const length = playerRef.current?.getDuration();
+              const videoId = loadedIdRef.current;
+              if (length && length > 0 && videoId) setPlayerLength({ videoId, ms: length * 1000 });
               if (status === "playing") {
                 setNeedsPress(false);
                 waitingSinceRef.current = null;
@@ -220,9 +245,10 @@ export function YouTubeRoom({
                 l.canControl &&
                 l.following &&
                 l.playback?.providerItemId &&
+                l.playback.queueItemId &&
                 l.playback.providerItemId === loadedIdRef.current
               ) {
-                void sendNext();
+                void sendAdvance(l.playback.queueItemId);
               }
             },
             onError: (event) =>
@@ -246,7 +272,7 @@ export function YouTubeRoom({
       playerRef.current = null;
       holder.replaceChildren();
     };
-  }, [sendNext]);
+  }, [sendAdvance]);
 
   /* ---- Visibility: YouTube's player must be on screen to play ---- */
 
@@ -282,6 +308,7 @@ export function YouTubeRoom({
 
   /** The player must be on screen to play, so bring it into view when a member asks for a video. */
   function showPlayer() {
+    if (inViewRef.current) return; // already on screen: do not move the page
     containerRef.current?.scrollIntoView({
       block: "center",
       behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
@@ -313,20 +340,41 @@ export function YouTubeRoom({
     }
   }
 
-  function skip(deltaMs: number) {
-    if (!playback) return;
-    const state = toSyncedState(playback, "youtube");
-    const duration = playerRef.current?.getDuration();
-    const current = computePositionMs(state, serverNow(), duration && duration > 0 ? duration * 1000 : undefined);
-    void send({ type: "seek", positionMs: Math.max(0, Math.round(current + deltaMs)) });
-  }
-
-  const sharedPlaying = playback?.status === "playing" && playback.providerItemId !== null;
-  const hasSharedVideo = playback?.providerItemId != null;
   const current = queue.find((item) => item.id === playback?.queueItemId) ?? null;
-  // Titles are read from YouTube each time the room opens and never saved (YouTube's rules).
-  const details = useRoomItemDetails("youtube", queue.map((item) => item.providerItemId));
   const titleOf = (item: LiveQueueItem) => item.label ?? details[item.providerItemId]?.track?.title ?? null;
+  const nameOf = (userId: string | null) => (userId === viewerId ? "you" : (members.find((member) => member.userId === userId)?.displayName ?? null));
+
+  // Tell members when the room moves on to another song (not for a change they made themselves).
+  useSongChange(playback?.queueItemId ?? null, (itemId) => {
+    const pb = latest.current.playback;
+    if (!pb || pb.updatedBy === viewerId) return;
+    const item = queue.find((candidate) => candidate.id === itemId);
+    if (!item) return;
+    const who = nameOf(pb.updatedBy);
+    toast({ title: `Now playing: ${titleOf(item) ?? "a new song"}`, description: who ? `Started by ${who}` : undefined, tone: "info" });
+  });
+
+  // This member's own volume and mute, applied to this browser's player (never to the room).
+  useEffect(() => {
+    const player = playerRef.current;
+    if (!player || !playerReady) return;
+    player.setVolume(volume);
+    if (muted) player.mute();
+    else player.unMute();
+  }, [volume, muted, playerReady]);
+
+  const currentDetail = current ? (details[current.providerItemId]?.track ?? null) : null;
+  const nowPlaying = current
+    ? {
+        providerItemId: current.providerItemId,
+        title: titleOf(current),
+        artist: currentDetail?.subtitle ?? null,
+        artworkUrl: currentDetail?.artworkUrl ?? null,
+        // YouTube's own length when the details have it; else what this player reports for the same video.
+        durationMs: currentDetail?.durationMs ?? (playerLength?.videoId === current.providerItemId ? playerLength.ms : null),
+        addedByName: nameOf(current.addedBy),
+      }
+    : null;
 
   const playerLabel = loadError
     ? "Unavailable"
@@ -404,55 +452,27 @@ export function YouTubeRoom({
               setNotice(null);
             }}
             label="Follow the host"
-            description="When on, SONORA presses play, pause and seek on this YouTube player to match the room. You stay in control and can turn it off at any time. It never changes what YouTube shows."
+            description="When on, SONORA presses play, pause and seek on this YouTube player to match the room. You stay in control and can turn it off at any time. It never changes what is playing for anyone else."
           />
-
-          <p className="text-sm leading-6 text-ink-muted">
-            {hasSharedVideo ? (
-              <>
-                In the room: <span className="font-semibold text-ink">{current ? (titleOf(current) ?? "a YouTube video") : "a YouTube video"}</span>
-                {" — "}
-                {sharedPlaying ? "playing" : "paused"}.
-              </>
-            ) : (
-              "Nothing is playing in the room yet."
-            )}
-          </p>
         </div>
-
-        {canControl ? (
-          <div className="mt-5 border-t border-border pt-5">
-            <p className="mb-3 text-sm font-semibold text-ink">Room controls (host)</p>
-            <div className="flex flex-wrap items-center gap-2.5">
-              {sharedPlaying ? (
-                <Button size="sm" variant="secondary" disabled={busy} onClick={() => void send({ type: "pause" })}>
-                  <Pause className="size-4" aria-hidden="true" /> Pause for everyone
-                </Button>
-              ) : (
-                <Button
-                  size="sm"
-                  disabled={busy || (!hasSharedVideo && queue.length === 0)}
-                  onClick={() => void send(hasSharedVideo ? { type: "play" } : { type: "next" })}
-                >
-                  <Play className="size-4" aria-hidden="true" /> Play for everyone
-                </Button>
-              )}
-              <Button size="sm" variant="ghost" disabled={busy || !hasSharedVideo} onClick={() => skip(-SKIP_MS)}>
-                <RotateCcw className="size-4" aria-hidden="true" /> Back 10 s
-              </Button>
-              <Button size="sm" variant="ghost" disabled={busy || !hasSharedVideo} onClick={() => skip(SKIP_MS)}>
-                <RotateCw className="size-4" aria-hidden="true" /> Forward 10 s
-              </Button>
-              <Button size="sm" variant="ghost" disabled={busy || queue.length === 0} onClick={() => void send({ type: "next" })}>
-                <SkipForward className="size-4" aria-hidden="true" /> Next
-              </Button>
-            </div>
-            <p className="mt-3 text-xs leading-5 text-ink-muted">
-              These buttons change the room&apos;s shared state. Each member&apos;s own player follows only if they chose to.
-            </p>
-          </div>
-        ) : null}
       </GlassCard>
+
+      <NowPlayingCard
+        playback={playback}
+        info={nowPlaying}
+        serverNow={serverNow}
+        clockReady={clockReady}
+        canControl={canControl}
+        busy={busy}
+        queueCount={queue.length}
+        buffering={playerStatus === "buffering"}
+        playerReady={playerReady}
+        volume={volume}
+        muted={muted}
+        onVolume={setVolume}
+        onMuted={setMuted}
+        onCommand={(command) => void send(command)}
+      />
 
       <QueuePanel
         roomId={roomId}
@@ -465,49 +485,58 @@ export function YouTubeRoom({
         onChanged={() => void refetch()}
         renderItem={(item) => {
           const detail = details[item.providerItemId]?.track ?? null;
+          const title = titleOf(item) ?? `YouTube video ${item.providerItemId}`;
           return (
-          <div className="flex items-start gap-3">
-            {detail?.artworkUrl ? (
-              // YouTube's own thumbnail, shown as YouTube gives it (not cropped or recoloured).
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={detail.artworkUrl} alt="" className="aspect-video w-20 shrink-0 rounded-md bg-black/40" width={80} height={45} />
-            ) : null}
-            <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-ink">
-              {titleOf(item) ?? `YouTube video ${item.providerItemId}`}
-              {item.id === playback?.queueItemId ? <span className="ml-2 align-middle"><Badge tone="accent">In the room</Badge></span> : null}
-            </p>
-            {detail?.subtitle ? <p className="truncate text-xs text-ink-muted">{detail.subtitle}</p> : null}
-            <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1">
-              <button
-                type="button"
-                onClick={() => watchOnMyOwn(item)}
-                disabled={!playerReady}
-                className="text-xs font-semibold text-accent-text underline-offset-2 hover:underline disabled:opacity-50"
-              >
-                Watch on my own
-              </button>
-              {canControl ? (
-                <button
-                  type="button"
-                  onClick={() => void send({ type: "load", itemId: item.id })}
-                  disabled={busy}
-                  className="text-xs font-semibold text-accent-text underline-offset-2 hover:underline disabled:opacity-50"
-                >
-                  Play for everyone
-                </button>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-3">
+              {detail?.artworkUrl ? (
+                // YouTube's own thumbnail, shown as YouTube gives it (not cropped or recoloured).
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={detail.artworkUrl} alt="" className="aspect-video w-28 shrink-0 rounded-md bg-black/40 sm:w-20" width={112} height={63} />
               ) : null}
-              <a
-                href={externalItemUrl("youtube", item.providerItemId) ?? undefined}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-ink-muted underline-offset-2 hover:text-ink hover:underline"
-              >
-                Watch on YouTube <ExternalLink className="size-3" aria-hidden="true" />
-              </a>
+              <div className="min-w-0 flex-1">
+                <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-ink">
+                  <span className="min-w-0 break-words sm:truncate">{title}</span>
+                  {item.id === playback?.queueItemId ? (
+                    <span className="shrink-0">
+                      <Badge tone="accent">In the room</Badge>
+                    </span>
+                  ) : null}
+                </p>
+                {detail?.subtitle ? <p className="truncate text-xs text-ink-muted">{detail.subtitle}</p> : null}
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1">
+                  <button
+                    type="button"
+                    onClick={() => watchOnMyOwn(item)}
+                    disabled={!playerReady}
+                    className="text-xs font-semibold text-accent-text underline-offset-2 hover:underline disabled:opacity-50"
+                  >
+                    Watch on my own
+                  </button>
+                  {canControl ? (
+                    <button
+                      type="button"
+                      onClick={() => void send({ type: "load", itemId: item.id })}
+                      disabled={busy}
+                      className="text-xs font-semibold text-accent-text underline-offset-2 hover:underline disabled:opacity-50"
+                    >
+                      Play for everyone
+                    </button>
+                  ) : null}
+                  <a
+                    href={externalItemUrl("youtube", item.providerItemId) ?? undefined}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-ink-muted underline-offset-2 hover:text-ink hover:underline"
+                  >
+                    Watch on YouTube <ExternalLink className="size-3" aria-hidden="true" />
+                  </a>
+                  <span className="-my-1 inline-flex items-center">
+                    <LikeButton track={{ provider: "youtube", providerId: item.providerItemId }} title={title} className="size-8" />
+                    <AddToPlaylistButton track={{ provider: "youtube", providerId: item.providerItemId }} title={title} className="size-8" />
+                  </span>
+                </div>
+              </div>
             </div>
-            </div>
-          </div>
           );
         }}
       />

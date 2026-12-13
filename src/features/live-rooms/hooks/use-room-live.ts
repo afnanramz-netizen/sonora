@@ -4,16 +4,17 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { mergeSnapshot, newerPlayback } from "@/lib/rooms/merge";
 import { openLiveConnection, type LiveConfig } from "./live-client";
+import {
+  RECONNECT_GIVE_UP_MS,
+  safetyNetIntervalMs,
+  statusAfterChannelState,
+  statusAfterGiveUp,
+  type LiveStatus,
+} from "./live-status";
 import { toLivePlayback, type PlaybackRow } from "@/lib/rooms/mappers";
 import type { LivePlayback, RoomSnapshot } from "@/lib/rooms/types";
 
-export type LiveStatus =
-  /** Joining the live channel. */
-  | "connecting"
-  /** Updates arrive as they happen. */
-  | "live"
-  /** The live channel is not available: the page re-reads the room every few seconds instead. */
-  | "polling";
+export type { LiveStatus };
 
 export type RoomLiveConfig = LiveConfig;
 
@@ -51,6 +52,9 @@ export function useRoomLive(initial: RoomSnapshot, config: RoomLiveConfig | null
   const [status, setStatus] = useState<LiveStatus>(config ? "connecting" : "polling");
   const [removed, setRemoved] = useState(false);
   const refetchTimer = useRef<number | undefined>(undefined);
+  /** Set once the channel has worked, so a later drop reads "reconnecting", not "polling". */
+  const everLive = useRef(false);
+  const giveUpTimer = useRef<number | undefined>(undefined);
 
   const refetch = useCallback(async (): Promise<boolean> => {
     try {
@@ -110,14 +114,18 @@ export function useRoomLive(initial: RoomSnapshot, config: RoomLiveConfig | null
         })
         .subscribe((state) => {
           if (disposed) return;
+          window.clearTimeout(giveUpTimer.current);
           if (state === "SUBSCRIBED") {
+            everLive.current = true;
             setStatus("live");
             // Announce this tab each time the channel is (re)joined, so a reconnect shows us again.
             void channel.track({ at: Date.now() });
             void refetch(); // catch up on anything missed while joining
           } else if (state === "CHANNEL_ERROR" || state === "TIMED_OUT" || state === "CLOSED") {
-            setStatus("polling");
+            setStatus((current) => statusAfterChannelState(state, everLive.current, current));
             setOnlineIds(new Set());
+            // The library keeps trying to rejoin; if it has not worked soon, say so honestly.
+            giveUpTimer.current = window.setTimeout(() => setStatus(statusAfterGiveUp), RECONNECT_GIVE_UP_MS);
           }
         });
 
@@ -132,13 +140,14 @@ export function useRoomLive(initial: RoomSnapshot, config: RoomLiveConfig | null
     return () => {
       disposed = true;
       window.clearTimeout(refetchTimer.current);
+      window.clearTimeout(giveUpTimer.current);
       cleanup();
     };
   }, [roomId, config, viewerId, applyPlayback, scheduleRefetch, refetch]);
 
   // The safety net: a timer, and a re-read whenever the page comes back.
   useEffect(() => {
-    const every = status === "live" ? LIVE_SAFETY_NET_MS : POLLING_MS;
+    const every = safetyNetIntervalMs(status, LIVE_SAFETY_NET_MS, POLLING_MS);
     const timer = window.setInterval(() => {
       if (!document.hidden) void refetch();
     }, every);

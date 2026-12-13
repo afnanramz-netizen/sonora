@@ -22,6 +22,7 @@ export const MIGRATIONS = {
   rooms: read("supabase/migrations/20261213150000_rooms_queue_playback.sql"),
   friends: read("supabase/migrations/20261214100000_friends.sql"),
   invitations: read("supabase/migrations/20261214120000_rooms_invitations.sql"),
+  listening: read("supabase/migrations/20261214180000_listening_engine.sql"),
 } as const;
 
 /** Reads a migration file that may not exist yet (so one test file can run on its own). */

@@ -13,7 +13,8 @@ This file tracks the 12 development phases. It is updated at the end of every ph
 | 3 | **Real authentication and user profiles** (delivered scope; combines the plan's phases 3 and 4, see note below) | **Approved** (2026-12-13). Live-tested for sign-up, sign-in, profile, picture and sign-out. Email-link, reset and change-password flows are **not yet tested live** (carried forward, see the Phase 3 section) |
 | 4 | (plan) Authentication and profiles | **Covered by Phase 3**, see the note under the table |
 | 5 | Friends | **Complete, waiting for your approval** (basic and real, built inside the Rooms phase; blocking and privacy settings still to do; see [PHASE5_ROOMS_INVITATIONS.md](PHASE5_ROOMS_INVITATIONS.md)) |
-| 6 | Rooms and invitations | **Complete, waiting for your approval** (migrations 6 and 7 not yet run live; two-account live test open) |
+| 6 | Rooms and invitations | **Complete, waiting for your approval** (migrations 6 and 7 run live on 2026-12-14 and the tables, policies and functions confirmed present; two-account live test open) |
+| 6b | **Real-time listening engine** (your brief calls this "Phase 6"; see [PHASE6_LISTENING_ENGINE.md](PHASE6_LISTENING_ENGINE.md)) | **Built and tested locally, waiting for your approval.** Migration 8 run live by you on 2026-12-14 (columns and functions confirmed); app code not committed or published. Two-account live test of the 12 checks is open (Claude cannot create a second account). |
 | 7 | Chat and sharing | Not started |
 | 8 | Voice chat | Not started |
 | 9 | Screen sharing | Not started |

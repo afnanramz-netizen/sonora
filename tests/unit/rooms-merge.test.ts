@@ -13,6 +13,7 @@ function playback(revision: number, overrides: Partial<LivePlayback> = {}): Live
     positionMs: 1000,
     anchorServerTimeMs: 5000,
     updatedBy: "host",
+    repeatMode: "off",
     ...overrides,
   };
 }

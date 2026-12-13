@@ -6,6 +6,7 @@
  * title a YouTube member typed.
  */
 import type { MusicSourceId } from "@/lib/music/sources/capabilities";
+import type { RepeatMode } from "@/lib/music/sources/playback-commands";
 import type { RoomCategory } from "@/types/content";
 import type { RoomRole } from "@/types/rooms";
 
@@ -57,6 +58,8 @@ export interface LivePlayback {
   /** Server time, in epoch ms, at which positionMs was true. */
   readonly anchorServerTimeMs: number;
   readonly updatedBy: string | null;
+  /** What happens when a song ends. Part of the shared state, so everyone sees the same one. */
+  readonly repeatMode: RepeatMode;
 }
 
 /** A person as other people see them: never an email, never anything private. */
@@ -74,6 +77,7 @@ export type RoomEventKind =
   | "role_changed"
   | "host_transferred"
   | "settings_updated"
+  | "track_started"
   | "closed";
 
 /** One line of a room's activity list. A name is null for a deleted account. */

@@ -5,6 +5,7 @@
  */
 import { coverPublicUrl } from "./cover";
 import { isMusicSourceId, type MusicSourceId } from "@/lib/music/sources/capabilities";
+import { isRepeatMode } from "@/lib/music/sources/playback-commands";
 import type { SyncedPlaybackState } from "@/lib/music/sync";
 import { avatarPublicUrl } from "@/lib/profiles/profile";
 import { ROOM_CATEGORIES, type RoomCategory } from "@/types/content";
@@ -22,8 +23,9 @@ export const ROOM_COLUMNS = "id, host_id, name, category, is_private, music_sour
 export const ROOM_DETAIL_COLUMNS =
   "id, host_id, name, description, cover_path, category, is_private, music_source, max_members, invite_policy, links_enabled, mods_can_remove, status, closed_at, created_at";
 export const QUEUE_COLUMNS = "id, provider, provider_item_id, label, added_by, created_at";
+/** repeat_mode comes from migration 8. */
 export const PLAYBACK_COLUMNS =
-  "revision, queue_item_id, provider_item_id, status, position_ms, anchor_server_time_ms, updated_by";
+  "revision, queue_item_id, provider_item_id, status, position_ms, anchor_server_time_ms, updated_by, repeat_mode";
 
 export interface RoomRow {
   id: string;
@@ -72,6 +74,8 @@ export interface PlaybackRow {
   position_ms: number | string;
   anchor_server_time_ms: number | string;
   updated_by: string | null;
+  /** Absent in an old broadcast; treated as "off". */
+  repeat_mode?: string | null;
 }
 
 export function toCategory(value: string): RoomCategory {
@@ -145,6 +149,7 @@ export function toLivePlayback(row: PlaybackRow): LivePlayback {
     positionMs: Number(row.position_ms),
     anchorServerTimeMs: Number(row.anchor_server_time_ms),
     updatedBy: row.updated_by,
+    repeatMode: isRepeatMode(row.repeat_mode) ? row.repeat_mode : "off",
   };
 }
 

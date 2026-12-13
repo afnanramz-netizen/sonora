@@ -52,6 +52,23 @@ begin
 end
 $$;
 
+-- realtime.send(): one custom message to a channel (used by migration 8). Like the
+-- real function it takes the payload, an event name, the topic and a private flag.
+create function realtime.send(
+  payload jsonb,
+  event text,
+  topic text,
+  private boolean default true
+) returns void
+language plpgsql
+security definer
+as $$
+begin
+  insert into realtime.sent (topic, event, operation, table_name, new_row)
+  values (topic, event, 'SEND', payload ->> 'table', payload);
+end
+$$;
+
 grant usage on schema realtime to anon, authenticated, service_role;
 grant select, insert on realtime.messages to authenticated;
 grant usage on all sequences in schema realtime to authenticated;

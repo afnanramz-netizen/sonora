@@ -19,6 +19,7 @@ const KNOWN: readonly { code: string; kind: Parameters<typeof fail>[0]; message:
   { code: "capacity_below_members", kind: "conflict", message: "The limit cannot be lower than the number of people already in the room." },
   { code: "too_many_rooms", kind: "conflict", message: "You already host 10 rooms. Delete one to make another." },
   { code: "queue_full", kind: "conflict", message: "The queue is full (100 items). Remove one first." },
+  { code: "item_not_found", kind: "not_found", message: "That song is no longer in the queue." },
   { code: "not_member", kind: "not_found", message: "That person is not in this room." },
   { code: "invalid_role", kind: "validation_failed", message: "That role cannot be given." },
   { code: "not_allowed", kind: "forbidden", message: "You are not allowed to do that in this room." },

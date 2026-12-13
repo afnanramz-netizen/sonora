@@ -1,4 +1,4 @@
-import { Crown, DoorClosed, DoorOpen, LogOut, Settings2, ShieldCheck, UserMinus, type LucideIcon } from "lucide-react";
+import { Crown, DoorClosed, DoorOpen, LogOut, Music2, Settings2, ShieldCheck, UserMinus, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { GlassCard } from "@/components/ui/glass-card";
@@ -13,10 +13,11 @@ const ICONS: Record<RoomEventKind, LucideIcon> = {
   host_transferred: Crown,
   settings_updated: Settings2,
   closed: DoorClosed,
+  track_started: Music2,
 };
 
 /** One event as a sentence. A deleted account has no name, so it reads "Someone". */
-function describe(event: RoomEvent, viewerId: string): ReactNode {
+function describe(event: RoomEvent, viewerId: string, titleOf?: (providerItemId: string) => string | null): ReactNode {
   const name = (id: string | null, text: string | null) => (id === viewerId ? "You" : (text ?? "Someone"));
   const actor = name(event.actorId, event.actorName);
   const subject = event.subjectId === viewerId ? "you" : (event.subjectName ?? "someone");
@@ -35,11 +36,25 @@ function describe(event: RoomEvent, viewerId: string): ReactNode {
       return <><b>{actor}</b> changed the room&apos;s settings</>;
     case "closed":
       return <><b>{actor}</b> closed the room</>;
+    case "track_started": {
+      // The event keeps only the song's id; the title is read live (when this source can) and shown if known.
+      const title = event.detail ? (titleOf?.(event.detail) ?? null) : null;
+      return title ? <><b>{actor}</b> started <b>{title}</b></> : <><b>{actor}</b> started a song</>;
+    }
   }
 }
 
 /** What happened in the room, newest first. Written by the database, so it cannot be edited or faked from the browser. */
-export function ActivityPanel({ events, viewerId }: { events: readonly RoomEvent[]; viewerId: string }) {
+export function ActivityPanel({
+  events,
+  viewerId,
+  titleOf,
+}: {
+  events: readonly RoomEvent[];
+  viewerId: string;
+  /** The title of a song from its provider id, when it is known. */
+  titleOf?: (providerItemId: string) => string | null;
+}) {
   return (
     <GlassCard as="section" aria-labelledby="activity-heading" padded>
       <h2 id="activity-heading" className="font-display text-2xl text-ink">
@@ -57,7 +72,7 @@ export function ActivityPanel({ events, viewerId }: { events: readonly RoomEvent
                   <Icon className="size-3.5" />
                 </span>
                 <p className="min-w-0 text-sm leading-5 text-ink-muted [&_b]:font-semibold [&_b]:text-ink">
-                  {describe(event, viewerId)}
+                  {describe(event, viewerId, titleOf)}
                   <RelativeTime iso={event.createdAt} className="block text-xs text-ink-faint" />
                 </p>
               </li>
