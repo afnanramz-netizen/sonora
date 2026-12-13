@@ -12,8 +12,8 @@ This file tracks the 12 development phases. It is updated at the end of every ph
 | 2 | Design system, website and app shell (delivered as the complete premium website frontend) | **Approved** (2026-12-12) |
 | 3 | **Real authentication and user profiles** (delivered scope; combines the plan's phases 3 and 4, see note below) | **Approved** (2026-12-13). Live-tested for sign-up, sign-in, profile, picture and sign-out. Email-link, reset and change-password flows are **not yet tested live** (carried forward, see the Phase 3 section) |
 | 4 | (plan) Authentication and profiles | **Covered by Phase 3**, see the note under the table |
-| 5 | Friends | Not started |
-| 6 | Rooms and invitations | Not started |
+| 5 | Friends | **Complete, waiting for your approval** (basic and real, built inside the Rooms phase; blocking and privacy settings still to do; see [PHASE5_ROOMS_INVITATIONS.md](PHASE5_ROOMS_INVITATIONS.md)) |
+| 6 | Rooms and invitations | **Complete, waiting for your approval** (migrations 6 and 7 not yet run live; two-account live test open) |
 | 7 | Chat and sharing | Not started |
 | 8 | Voice chat | Not started |
 | 9 | Screen sharing | Not started |
@@ -383,19 +383,21 @@ The brief colours are used everywhere except where they cannot meet 4.5:1 for no
 
 ## Phase 5: Friends
 
-**Status:** Not started. Depends on: Phase 4.
+**Status:** Built basic and real inside the Rooms and invitations work (2026-12-14), waiting for your approval. Details and results: [PHASE5_ROOMS_INVITATIONS.md](PHASE5_ROOMS_INVITATIONS.md).
 
-- [ ] Tasks: friend requests; friend list; unfriend; blocking; privacy settings
-- [ ] Testing: duplicate and reverse requests; blocked users; access rules
-- [ ] Completion: report delivered; this file updated; approved by you
+- [x] Tasks: friend requests (by username); friend list; unfriend
+- [ ] Not built: blocking; privacy settings (later)
+- [x] Testing: duplicate and reverse requests, limits, access rules (21 database tests)
+- [ ] Completion: approved by you; live two-account test
 
 ## Phase 6: Rooms and invitations
 
-**Status:** Not started. Depends on: Phases 4 and 5.
+**Status:** Built (2026-12-14), waiting for your approval. Migrations 6 and 7 are files for you to run; nothing was run on the live database. Details and results: [PHASE5_ROOMS_INVITATIONS.md](PHASE5_ROOMS_INVITATIONS.md).
 
-- [ ] Tasks: create, join, leave, end rooms; public and private; host and co-host roles; invite links and direct invites; member management
-- [ ] Testing: role permission matrix; invitation expiry, revocation and limits; capacity and bans
-- [ ] Completion: report delivered; this file updated; approved by you
+- [x] Tasks: create, join, leave, close and delete rooms; public and private; host, moderator, member roles; invite links and direct invites; member management; discovery; activity list; cover pictures; live updates and online dots
+- [x] Testing: role permission matrix, invitation expiry, revocation and limits, capacity (92 + 7 database tests, 26 unit tests); lint, types and build clean
+- [ ] Not built: banning
+- [ ] Completion: approved by you; live two-account test
 
 ## Phase 7: Chat and sharing
 

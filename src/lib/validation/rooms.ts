@@ -3,11 +3,20 @@ import { z } from "zod";
 import { MUSIC_SOURCE_IDS } from "@/lib/music/sources/capabilities";
 import { createRoomFormSchema } from "@/lib/validation/forms";
 
+import { DEFAULT_INVITE_POLICY, ROOM_CAPACITY_DEFAULT } from "@/lib/rooms/settings";
+
 import { uuidSchema } from "./common";
+import { capacitySchema, descriptionSchema, invitePolicySchema } from "./room-admin";
 
 /** Creating a real room: the demo form's fields plus the music source. */
 export const createLiveRoomSchema = createRoomFormSchema.extend({
   source: z.enum(MUSIC_SOURCE_IDS),
+  /** Optional details. Left out, a room gets the same defaults the database uses. */
+  description: descriptionSchema.optional(),
+  maxMembers: capacitySchema.default(ROOM_CAPACITY_DEFAULT),
+  invitePolicy: invitePolicySchema.default(DEFAULT_INVITE_POLICY),
+  linksEnabled: z.boolean().default(true),
+  modsCanRemove: z.boolean().default(true),
 });
 
 export const roomIdSchema = z.object({ roomId: uuidSchema });
@@ -37,4 +46,5 @@ export const playbackCommandSchema = z.object({
   command: commandSchema,
 });
 
-export type CreateLiveRoomValues = z.infer<typeof createLiveRoomSchema>;
+export type CreateLiveRoomInput = z.input<typeof createLiveRoomSchema>;
+export type CreateLiveRoomValues = z.output<typeof createLiveRoomSchema>;

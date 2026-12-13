@@ -4,14 +4,19 @@ import { Suspense } from "react";
 
 import { PageSkeleton } from "@/components/ui/skeleton";
 import { JoinWithInvite } from "@/features/live-rooms/components/join-cards";
-import { parseInviteCode } from "@/lib/rooms/invite";
+import { hashInviteToken } from "@/lib/rooms/invite-secret";
+import { parseInvite } from "@/lib/rooms/invite-token";
+import { peekInviteLink } from "@/lib/rooms/queries";
 
-export const metadata: Metadata = { title: "Room invitation" };
+export const metadata: Metadata = { title: "Room invitation", robots: { index: false, follow: false } };
 
 /**
- * /rooms/join/<code>: where an invite link lands. Signed-out visitors are sent
- * to sign in first and brought back here. Opening the link never joins by
- * itself, so a link seen in a preview or a chat cannot add anyone to a room.
+ * /rooms/join/<token>: where an invitation link lands. Signed-out visitors are sent
+ * to sign in first and brought back here. Opening the link never joins by itself,
+ * so a link seen in a preview or a chat cannot add anyone to a room; the person
+ * sees what the room is and confirms. The address can carry a secret, so the page
+ * is never indexed, and the site's Referrer-Policy header gives other sites only
+ * the origin, never this address.
  */
 export default function JoinRoomPage({ params }: { params: Promise<{ code: string }> }) {
   return (
@@ -23,7 +28,13 @@ export default function JoinRoomPage({ params }: { params: Promise<{ code: strin
 
 async function InviteLoader({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
-  const valid = parseInviteCode(code);
-  if (!valid) notFound();
-  return <JoinWithInvite code={valid} />;
+  const invite = parseInvite(code);
+  if (!invite) notFound();
+
+  if (invite.kind === "legacy") return <JoinWithInvite secret={invite.code} preview={null} />;
+
+  // A token the database does not know gets the same "not found" as a made-up address.
+  const preview = await peekInviteLink(hashInviteToken(invite.token));
+  if (!preview) notFound();
+  return <JoinWithInvite secret={invite.token} preview={preview} />;
 }

@@ -502,6 +502,10 @@ dialog.sn-dialog[data-closing="true"]::backdrop {
 
 dialog.sn-dialog > .sn-dialog-panel {
   animation: sn-dialog-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  /* A tall dialog (room settings, create room) scrolls inside itself; the page behind is locked. */
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 dialog.sn-dialog[data-closing="true"] > .sn-dialog-panel {

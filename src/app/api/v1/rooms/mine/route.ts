@@ -25,7 +25,9 @@ export async function GET(request: NextRequest) {
   const item = itemParam ? parseTrackKey(itemParam) : null;
   if (itemParam && !item) return respond(fail("validation_failed", "That is not a valid song."));
 
-  const summaries = (await listMyRooms(guard.user.id)).slice(0, MAX_ROOMS_LISTED);
+  const listed = await listMyRooms(guard.user.id);
+  if (!listed) return respond(fail("internal", "Your rooms could not be loaded. Try again in a moment."));
+  const summaries = listed.slice(0, MAX_ROOMS_LISTED);
   const rooms: RoomChoice[] = summaries.map((room) => ({
     id: room.id,
     name: room.name,

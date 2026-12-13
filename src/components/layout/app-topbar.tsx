@@ -40,7 +40,7 @@ export function AppTopbar() {
         <Logo />
       </div>
       <div className="hidden lg:block">
-        <Badge tone="demo">Rooms, friends and music are demo content</Badge>
+        <Badge tone="demo">Notifications and sample rooms are demo content</Badge>
       </div>
 
       <div className="ml-auto flex items-center gap-2 sm:gap-3">

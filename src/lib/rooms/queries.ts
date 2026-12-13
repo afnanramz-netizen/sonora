@@ -3,21 +3,49 @@ import "server-only";
 import { getSupabasePublicConfig } from "@/config/env.public";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
+import { coverPublicUrl } from "./cover";
 import {
   PLAYBACK_COLUMNS,
   QUEUE_COLUMNS,
-  ROOM_COLUMNS,
+  ROOM_DETAIL_COLUMNS,
   toLivePlayback,
   toMember,
   toQueueItem,
   toRole,
+  toMyRoomSummary,
   toRoomSummary,
   type MemberRow,
   type PlaybackRow,
   type QueueRow,
-  type RoomRow,
+  type RoomDetailRow,
 } from "./mappers";
-import type { LiveRoomSummary, RoomSnapshot } from "./types";
+import {
+  toDiscoverRoom,
+  toFriendsOverview,
+  toInviteLink,
+  toLinkPreview,
+  toMyInvitation,
+  toRoomEvent,
+  toRoomInvitation,
+  type DiscoverRow,
+  type FriendshipRow,
+  type InviteLinkRow,
+  type LinkPreviewRow,
+  type MyInvitationRow,
+  type RoomEventRow,
+  type RoomInvitationRow,
+} from "./mappers-social";
+import { DISCOVER_PAGE_SIZE, isInvitePolicy, type DiscoverSort, type InvitePolicy } from "./settings";
+import type {
+  DiscoverPage,
+  InviteLinkItem,
+  LinkPreview,
+  LiveRoomSummary,
+  MyInvitation,
+  RoomInvitationItem,
+  RoomSnapshot,
+} from "./types";
+import type { FriendsOverview } from "@/types/friends";
 
 /**
  * Reads for the room pages. Every call is made with the signed-in person's own
@@ -30,17 +58,20 @@ export type RoomAccess =
   | { readonly kind: "member"; readonly snapshot: RoomSnapshot }
   /** A public room the viewer has not joined yet. */
   | { readonly kind: "joinable"; readonly room: LiveRoomSummary }
-  | { readonly kind: "none" };
+  | { readonly kind: "none" }
+  /** The room could not be read at all (for example the database update has not been run yet). Not the same as "no such room". */
+  | { readonly kind: "unavailable" };
 
 export async function loadRoomAccess(roomId: string, viewerId: string): Promise<RoomAccess> {
   const supabase = await createSupabaseServerClient();
   const { url } = getSupabasePublicConfig();
 
-  const { data: roomRow } = await supabase
+  const { data: roomRow, error: roomError } = await supabase
     .from("rooms")
-    .select(ROOM_COLUMNS)
+    .select(ROOM_DETAIL_COLUMNS)
     .eq("id", roomId)
-    .maybeSingle<RoomRow>();
+    .maybeSingle<RoomDetailRow>();
+  if (roomError) return { kind: "unavailable" };
   if (!roomRow) return { kind: "none" };
 
   const { data: membership } = await supabase
@@ -56,7 +87,7 @@ export async function loadRoomAccess(roomId: string, viewerId: string): Promise<
   }
 
   const role = toRole(membership.role);
-  const [members, queue, playback, invite] = await Promise.all([
+  const [members, queue, playback, invite, events] = await Promise.all([
     supabase.rpc("list_room_members", { p_room_id: roomId }),
     supabase
       .from("room_queue_items")
@@ -66,6 +97,7 @@ export async function loadRoomAccess(roomId: string, viewerId: string): Promise<
       .order("id", { ascending: true }),
     supabase.from("room_playback_state").select(PLAYBACK_COLUMNS).eq("room_id", roomId).maybeSingle<PlaybackRow>(),
     supabase.from("room_invites").select("code").eq("room_id", roomId).maybeSingle<{ code: string }>(),
+    supabase.rpc("list_room_events", { p_room_id: roomId, p_limit: 30 }),
   ]);
 
   const summary = toRoomSummary(roomRow, role);
@@ -76,62 +108,122 @@ export async function loadRoomAccess(roomId: string, viewerId: string): Promise<
         id: summary.id,
         name: summary.name,
         category: summary.category,
+        description: roomRow.description,
+        coverUrl: coverPublicUrl(url, roomRow.cover_path),
         isPrivate: summary.isPrivate,
         source: summary.source,
         hostId: roomRow.host_id,
+        maxMembers: roomRow.max_members,
+        invitePolicy: toInvitePolicy(roomRow.invite_policy),
+        linksEnabled: roomRow.links_enabled,
+        modsCanRemove: roomRow.mods_can_remove,
+        status: roomRow.status === "closed" ? "closed" : "open",
+        closedAt: roomRow.closed_at,
         createdAt: summary.createdAt,
       },
       viewer: { id: viewerId, role },
       members: ((members.data ?? []) as MemberRow[]).map((row) => toMember(row, url)),
       queue: ((queue.data ?? []) as QueueRow[]).map(toQueueItem),
       playback: playback.data ? toLivePlayback(playback.data) : null,
+      events: ((events.data ?? []) as RoomEventRow[]).map(toRoomEvent),
       inviteCode: invite.data?.code ?? null,
       serverNowMs: Date.now(),
     },
   };
 }
 
-/** Rooms the viewer is in, newest first. */
-export async function listMyRooms(viewerId: string): Promise<LiveRoomSummary[]> {
-  const supabase = await createSupabaseServerClient();
-  const { data } = await supabase
-    .from("room_members")
-    .select(`role, room:rooms(${ROOM_COLUMNS})`)
-    .eq("user_id", viewerId);
+function toInvitePolicy(value: string): InvitePolicy {
+  return isInvitePolicy(value) ? value : "managers";
+}
 
-  const rows = (data ?? []) as unknown as { role: string; room: RoomRow | null }[];
+/** Rooms the viewer is in, newest first. Null when they could not be read (so "none yet" is never claimed wrongly). */
+export async function listMyRooms(viewerId: string): Promise<LiveRoomSummary[] | null> {
+  const supabase = await createSupabaseServerClient();
+  const { url } = getSupabasePublicConfig();
+  const { data, error } = await supabase
+    .from("room_members")
+    .select(`role, room:rooms(${ROOM_DETAIL_COLUMNS})`)
+    .eq("user_id", viewerId);
+  if (error) return null;
+
+  const rows = (data ?? []) as unknown as { role: string; room: RoomDetailRow | null }[];
   return rows
-    .filter((row): row is { role: string; room: RoomRow } => row.room !== null)
-    .map((row) => toRoomSummary(row.room, toRole(row.role)))
+    .filter((row): row is { role: string; room: RoomDetailRow } => row.room !== null)
+    .map((row) => toMyRoomSummary(row.room, toRole(row.role), url))
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
-/** Public rooms anyone signed in can join, newest first. */
-export async function listOpenRooms(limit = 12): Promise<LiveRoomSummary[]> {
+/* ---- Discovery, invitations, links and friends ------------------------------ */
+
+export interface DiscoverQuery {
+  readonly query: string | null;
+  readonly source: string | null;
+  readonly sort: DiscoverSort;
+  /** 1-based. */
+  readonly page: number;
+}
+
+/** Public, open rooms matching a search. Private and closed rooms are never returned (the database decides). */
+export async function discoverRooms(input: DiscoverQuery): Promise<DiscoverPage | null> {
   const supabase = await createSupabaseServerClient();
-  const { data } = await supabase.rpc("list_open_rooms", { p_limit: limit });
-  const rows = (data ?? []) as {
-    id: string;
-    name: string;
-    category: string;
-    music_source: string;
-    member_count: number | string;
-    created_at: string;
-    is_member: boolean;
-  }[];
-  return rows.map((row) =>
-    toRoomSummary(
-      {
-        id: row.id,
-        host_id: "",
-        name: row.name,
-        category: row.category,
-        is_private: false,
-        music_source: row.music_source,
-        created_at: row.created_at,
-      },
-      row.is_member ? "member" : null,
-      Number(row.member_count),
-    ),
-  );
+  const { url } = getSupabasePublicConfig();
+  const { data, error } = await supabase.rpc("discover_rooms", {
+    p_query: input.query,
+    p_source: input.source,
+    p_sort: input.sort,
+    p_limit: DISCOVER_PAGE_SIZE,
+    p_offset: (input.page - 1) * DISCOVER_PAGE_SIZE,
+  });
+  if (error) return null;
+  const rows = (data ?? []) as DiscoverRow[];
+  return {
+    rooms: rows.map((row) => toDiscoverRoom(row, url)),
+    total: rows.length > 0 ? Number(rows[0]!.total_count) : 0,
+    page: input.page,
+    pageSize: DISCOVER_PAGE_SIZE,
+  };
+}
+
+/** Invitations waiting for the viewer (and ones that just expired). */
+export async function listMyInvitations(): Promise<MyInvitation[] | null> {
+  const supabase = await createSupabaseServerClient();
+  const { url } = getSupabasePublicConfig();
+  const { data, error } = await supabase.rpc("list_my_invitations");
+  if (error) return null;
+  return ((data ?? []) as MyInvitationRow[]).map((row) => toMyInvitation(row, url));
+}
+
+/** Invitations sent from one room. Hosts and moderators see all of them; the database decides. */
+export async function listRoomInvitations(roomId: string): Promise<RoomInvitationItem[] | null> {
+  const supabase = await createSupabaseServerClient();
+  const { url } = getSupabasePublicConfig();
+  const { data, error } = await supabase.rpc("list_room_invitations", { p_room_id: roomId });
+  if (error) return null;
+  return ((data ?? []) as RoomInvitationRow[]).map((row) => toRoomInvitation(row, url));
+}
+
+/** Links made for one room (never their tokens). */
+export async function listRoomInviteLinks(roomId: string): Promise<InviteLinkItem[] | null> {
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.rpc("list_room_invite_links", { p_room_id: roomId });
+  if (error) return null;
+  return ((data ?? []) as InviteLinkRow[]).map(toInviteLink);
+}
+
+/** What a link points at, for the page that opens when someone clicks it. */
+export async function peekInviteLink(tokenHash: string): Promise<LinkPreview | null> {
+  const supabase = await createSupabaseServerClient();
+  const { url } = getSupabasePublicConfig();
+  const { data, error } = await supabase.rpc("peek_invite_link", { p_token_hash: tokenHash });
+  if (error) return null;
+  const row = ((data ?? []) as LinkPreviewRow[])[0];
+  return row ? toLinkPreview(row, url) : null;
+}
+
+export async function listFriends(): Promise<FriendsOverview | null> {
+  const supabase = await createSupabaseServerClient();
+  const { url } = getSupabasePublicConfig();
+  const { data, error } = await supabase.rpc("list_friendships");
+  if (error) return null;
+  return toFriendsOverview((data ?? []) as FriendshipRow[], url);
 }

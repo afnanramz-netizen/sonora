@@ -19,7 +19,23 @@ function playback(revision: number, overrides: Partial<LivePlayback> = {}): Live
 
 function snapshot(serverNowMs: number, queueSize: number, pb: LivePlayback | null): RoomSnapshot {
   return {
-    room: { id: "r", name: "Room", category: "Music", isPrivate: true, source: "youtube", hostId: "host", createdAt: "2026-12-13T00:00:00Z" },
+    room: {
+      id: "r",
+      name: "Room",
+      description: null,
+      coverUrl: null,
+      category: "Music",
+      isPrivate: true,
+      source: "youtube",
+      hostId: "host",
+      maxMembers: 50,
+      invitePolicy: "managers",
+      linksEnabled: true,
+      modsCanRemove: true,
+      status: "open",
+      closedAt: null,
+      createdAt: "2026-12-13T00:00:00Z",
+    },
     viewer: { id: "me", role: "member" },
     members: [],
     queue: Array.from({ length: queueSize }, (_, index) => ({
@@ -31,6 +47,7 @@ function snapshot(serverNowMs: number, queueSize: number, pb: LivePlayback | nul
       createdAt: "2026-12-13T00:00:00Z",
     })),
     playback: pb,
+    events: [],
     inviteCode: null,
     serverNowMs,
   };

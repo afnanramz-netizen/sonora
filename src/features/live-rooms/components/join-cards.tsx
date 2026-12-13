@@ -4,14 +4,17 @@ import { DoorOpen, KeyRound } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
 
-import { Button } from "@/components/ui/button";
+import Link from "next/link";
+
+import { Button, buttonClasses } from "@/components/ui/button";
 import { FormAlert } from "@/components/ui/form-alert";
 import { GlassCard } from "@/components/ui/glass-card";
 import { TextField } from "@/components/ui/text-field";
 import { joinByCodeAction, joinRoomAction } from "@/features/live-rooms/actions";
 import { getSourceCapabilities } from "@/lib/music/sources/capabilities";
-import type { LiveRoomSummary } from "@/lib/rooms/types";
+import type { LinkPreview, LiveRoomSummary } from "@/lib/rooms/types";
 
+import { RoomCover } from "./room-cover";
 import { SourceBadge } from "./source-badge";
 
 /** A public room the viewer has not joined: say what it is, then let them choose to join. */
@@ -49,8 +52,19 @@ export function JoinPublicRoom({ room }: { room: LiveRoomSummary }) {
   );
 }
 
-/** Opening an invite link never joins by itself: the person confirms first. */
-export function JoinWithInvite({ code }: { code: string }) {
+const LINK_PROBLEMS: Record<Exclude<LinkPreview["state"], "valid">, { title: string; text: string }> = {
+  closed: { title: "This room is closed", text: "The host closed the room, so no one new can join." },
+  revoked: { title: "This link was switched off", text: "Whoever made it, or the host, turned it off. Ask them for a new one." },
+  expired: { title: "This link has expired", text: "Invitation links only work for a while. Ask for a new one." },
+  used_up: { title: "This link has been used up", text: "It was good for a limited number of people and they have all joined. Ask for a new one." },
+};
+
+/**
+ * Opening an invite link never joins by itself: the person sees what the room is
+ * (when the link is a current one) and confirms. A link that no longer works says
+ * why in plain words, without revealing anything about the room.
+ */
+export function JoinWithInvite({ secret, preview }: { secret: string; preview: LinkPreview | null }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -58,7 +72,7 @@ export function JoinWithInvite({ code }: { code: string }) {
   function join() {
     setError(null);
     startTransition(async () => {
-      const result = await joinByCodeAction({ code });
+      const result = await joinByCodeAction({ code: secret });
       if (!result.ok) {
         setError(result.error.message);
         return;
@@ -67,18 +81,49 @@ export function JoinWithInvite({ code }: { code: string }) {
     });
   }
 
+  // Old permanent codes have no preview; links that do not exist look like this too.
+  const problem = preview && preview.state !== "valid" ? LINK_PROBLEMS[preview.state] : null;
+  const full = preview ? preview.memberCount >= preview.maxMembers : false;
+
   return (
     <GlassCard strong padded className="mx-auto max-w-xl">
       <p className="text-xs font-semibold tracking-[0.14em] text-accent-text uppercase">Invitation</p>
-      <h1 className="font-display mt-2 text-4xl text-ink">You have been invited to a room</h1>
-      <p className="mt-3 text-sm leading-6 text-ink-muted">
-        Joining shows you the room&apos;s queue and members, and lets other members see your name and picture. You can leave at
-        any time.
-      </p>
-      {error ? <FormAlert tone="danger" className="mt-4">{error}</FormAlert> : null}
-      <Button className="mt-5" disabled={pending} onClick={join}>
-        <DoorOpen className="size-4" aria-hidden="true" /> {pending ? "Joining…" : "Join room"}
-      </Button>
+      {problem ? (
+        <>
+          <h1 className="font-display mt-2 text-4xl text-ink">{problem.title}</h1>
+          <p className="mt-3 text-sm leading-6 text-ink-muted">{problem.text}</p>
+          <Link href="/rooms" className={buttonClasses({ size: "md", className: "mt-5" })}>
+            Back to rooms
+          </Link>
+        </>
+      ) : (
+        <>
+          {preview ? (
+            <div className="mt-3 flex items-center gap-4">
+              <RoomCover roomId={preview.roomId} coverUrl={preview.coverUrl} className="size-24 shrink-0 rounded-control" />
+              <div className="min-w-0">
+                <h1 className="font-display text-3xl leading-tight text-ink">{preview.roomName}</h1>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <SourceBadge source={preview.source} />
+                  <span className="text-sm text-ink-muted">
+                    {preview.memberCount} / {preview.maxMembers} people
+                  </span>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <h1 className="font-display mt-2 text-4xl text-ink">You have been invited to a room</h1>
+          )}
+          <p className="mt-4 text-sm leading-6 text-ink-muted">
+            Joining shows you the room&apos;s queue and members, and lets other members see your name and picture. You can leave at any time.
+          </p>
+          {full ? <FormAlert tone="info" className="mt-4">This room is full right now. You can try again when someone leaves.</FormAlert> : null}
+          {error ? <FormAlert tone="danger" className="mt-4">{error}</FormAlert> : null}
+          <Button className="mt-5" disabled={pending || full} onClick={join}>
+            <DoorOpen className="size-4" aria-hidden="true" /> {pending ? "Joining…" : "Join room"}
+          </Button>
+        </>
+      )}
     </GlassCard>
   );
 }

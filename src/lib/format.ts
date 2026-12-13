@@ -36,6 +36,15 @@ export function formatRelativeMinutes(minutesAgo: number): string {
   return `${Math.floor(hours / 24)}d ago`;
 }
 
+/** 0 -> "in under a minute", 5 -> "in 5m", 90 -> "in 1h", 3000 -> "in 2d". */
+export function formatUpcoming(minutesAhead: number): string {
+  if (!Number.isFinite(minutesAhead) || minutesAhead < 1) return "in under a minute";
+  if (minutesAhead < 60) return `in ${Math.ceil(minutesAhead)}m`;
+  const hours = minutesAhead / 60;
+  if (hours < 24) return `in ${Math.ceil(hours)}h`;
+  return `in ${Math.ceil(hours / 24)}d`;
+}
+
 /** "Alex Rivera" -> "AR". Falls back to "?" for an empty name. */
 export function initials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -50,4 +59,15 @@ export function greetingForHour(hour: number): string {
   if (hour >= 5 && hour < 12) return "Good morning";
   if (hour >= 12 && hour < 18) return "Good afternoon";
   return "Good evening";
+}
+
+const DATE_FORMAT = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+
+/**
+ * "Dec 13, 2026". Written in UTC on purpose: the server and the browser then draw
+ * the same text, so a page never flickers between two dates near midnight.
+ */
+export function formatDate(iso: string): string {
+  const time = Date.parse(iso);
+  return Number.isNaN(time) ? "" : DATE_FORMAT.format(time);
 }

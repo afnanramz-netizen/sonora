@@ -3,6 +3,7 @@
  * types. Anything unexpected falls back to a safe value instead of throwing, so
  * one odd row can never take a room down.
  */
+import { coverPublicUrl } from "./cover";
 import { isMusicSourceId, type MusicSourceId } from "@/lib/music/sources/capabilities";
 import type { SyncedPlaybackState } from "@/lib/music/sync";
 import { avatarPublicUrl } from "@/lib/profiles/profile";
@@ -17,6 +18,9 @@ import type {
 } from "./types";
 
 export const ROOM_COLUMNS = "id, host_id, name, category, is_private, music_source, created_at";
+/** The extra columns the room page needs (migration 7). */
+export const ROOM_DETAIL_COLUMNS =
+  "id, host_id, name, description, cover_path, category, is_private, music_source, max_members, invite_policy, links_enabled, mods_can_remove, status, closed_at, created_at";
 export const QUEUE_COLUMNS = "id, provider, provider_item_id, label, added_by, created_at";
 export const PLAYBACK_COLUMNS =
   "revision, queue_item_id, provider_item_id, status, position_ms, anchor_server_time_ms, updated_by";
@@ -29,6 +33,17 @@ export interface RoomRow {
   is_private: boolean;
   music_source: string;
   created_at: string;
+}
+
+export interface RoomDetailRow extends RoomRow {
+  description: string | null;
+  cover_path: string | null;
+  max_members: number;
+  invite_policy: string;
+  links_enabled: boolean;
+  mods_can_remove: boolean;
+  status: string;
+  closed_at: string | null;
 }
 
 export interface MemberRow {
@@ -86,6 +101,16 @@ export function toRoomSummary(
     createdAt: row.created_at,
     role,
     ...(memberCount === undefined ? {} : { memberCount }),
+  };
+}
+
+/** The viewer's own room, with the picture and whether it is still open. */
+export function toMyRoomSummary(row: RoomDetailRow, role: RoomRole, supabaseUrl: string): LiveRoomSummary {
+  return {
+    ...toRoomSummary(row, role),
+    coverUrl: coverPublicUrl(supabaseUrl, row.cover_path),
+    status: row.status === "closed" ? "closed" : "open",
+    maxMembers: row.max_members,
   };
 }
 

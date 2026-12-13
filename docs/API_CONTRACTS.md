@@ -232,6 +232,14 @@ Server Actions (`src/features/live-rooms/actions.ts`; each re-checks sign-in and
 
 Invite links are `/rooms/join/{code}`; opening one asks for confirmation and never joins by itself.
 
+### 9h. Friends, invitations, discovery and covers (Phase 5)
+
+Read routes (same-site check, signed in, 120 a minute, never cached; the database decides what is returned): `GET /api/v1/friends` (friends, incoming, outgoing), `GET /api/v1/invitations` (invitations to me), `GET /api/v1/rooms/discover?q&source&sort&page` (public open rooms only; `q` at most 60 characters, `page` 1 to 500), `GET /api/v1/rooms/[roomId]/invites` (invitations and links of a room, never a token; members who may invite).
+
+Cover route: `POST /api/v1/rooms/[roomId]/cover` (image body, jpeg/png/webp, 2 MB; magic bytes checked; host only) and `DELETE` (host only); same-origin check required.
+
+Server Actions (each re-checks sign-in, input with Zod, then acts with the person's own login): `sendFriendRequestAction`, `respondFriendRequestAction`, `removeFriendshipAction`; `updateRoomSettingsAction`, `setMemberRoleAction`, `removeMemberAction`, `transferOwnershipAction`, `closeRoomAction`, `retireRoomCodeAction`; `inviteFriendAction`, `respondInvitationAction`, `revokeInvitationAction`, `createInviteLinkAction` (the only place a link token exists: returned once, hashed before it reaches the database), `revokeInviteLinkAction`. `joinByCodeAction` accepts a link token or an old code.
+
 ### 9c. Music search (Phase A of discovery; full design in [MUSIC_DISCOVERY.md](MUSIC_DISCOVERY.md))
 
 | Endpoint | Auth | Response |

@@ -439,3 +439,18 @@ General rules for every migration:
 - Retention: how long are messages and attachments kept after a room ends?
 - Can the metadata of provider tracks be stored (`metadata_snapshot`)? Depends on the provider's terms.
 - Are GIFs copied into Storage or only referenced? Depends on the GIF service's terms.
+
+
+## Phase 5 additions (migrations 6 and 7, built 2026-12-14)
+
+This supersedes the "expected" entities 3.2, 3.3 and 3.6 above for the parts below. Full reasoning in [PHASE5_ROOMS_INVITATIONS.md](PHASE5_ROOMS_INVITATIONS.md).
+
+**Migration 6, `friendships`:** `id uuid`, `requester_id`, `addressee_id` (both reference `profiles` on delete cascade), `status` (`pending` or `accepted`), `created_at`, `responded_at`. One row per pair in either direction (unique on the ordered pair). Readable by the two people only; no direct writes (functions `send_friend_request`, `respond_friend_request`, `remove_friendship`, `list_friendships`). A declined or cancelled request deletes the row.
+
+**Migration 7, `rooms` gains:** `description` (at most 280), `cover_path` (`<room id>/<uuid>.jpg|png|webp` in the public `room-covers` bucket), `max_members` (2 to 50), `invite_policy` (`host_only`, `managers`, `members`), `links_enabled`, `mods_can_remove`, `status` (`open`, `closed`), `closed_at`. Only `music_source` is immutable; the host changes only through `transfer_room_ownership`.
+
+**Migration 7, new tables:** `room_events` (activity list, newest 200 kept per room, written only by the database), `room_invitations` (room, inviter, invitee, status `pending`, `accepted`, `declined`, `revoked`, `expired`; expiry 7 days; one pending per person per room; 50 pending per room), `room_invite_links` (room, creator, **SHA-256 hash only**, `max_uses` 1 to 100, `use_count`, `expires_at` within 30 days, `revoked_at`; no grants to app roles at all, only functions can touch it; 20 active per room).
+
+**Functions:** `set_member_role`, `transfer_room_ownership`, `close_room`, `retire_room_code`, `invite_to_room`, `respond_to_invitation`, `revoke_invitation`, `list_my_invitations`, `list_room_invitations`, `create_invite_link`, `revoke_invite_link`, `list_room_invite_links`, `join_room_by_link`, `peek_invite_link`, `discover_rooms`, `list_room_events`, replaced `join_room`, `join_room_by_code`, `list_open_rooms`. All `security definer` with `search_path = ''`, narrow grants, short error codes.
+
+**Realtime:** private Broadcast channels `room:<id>` (members) and `user:<id>` (that person only), Presence allowed for room members only.

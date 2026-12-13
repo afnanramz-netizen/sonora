@@ -25,7 +25,7 @@ export function FriendCard({
   actions,
   className,
 }: {
-  user: UserSummary;
+  user: UserSummary & { readonly avatarUrl?: string | null };
   status?: PresenceStatus;
   line: string;
   actions: ReactNode;
@@ -34,7 +34,7 @@ export function FriendCard({
   return (
     <GlassCard as="article" interactive className={cn("flex flex-col gap-4 p-4", className)}>
       <div className="flex items-center gap-3.5">
-        <Avatar name={user.name} hue={user.hue} size="lg" status={status} />
+        <Avatar name={user.name} hue={user.hue} src={user.avatarUrl} size="lg" status={status} />
         <div className="min-w-0">
           <h3 className="truncate text-base font-bold text-ink">{user.name}</h3>
           <p className="truncate text-xs text-ink-faint">@{user.username}</p>

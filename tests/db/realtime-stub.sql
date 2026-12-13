@@ -53,5 +53,6 @@ end
 $$;
 
 grant usage on schema realtime to anon, authenticated, service_role;
-grant select on realtime.messages to authenticated;
+grant select, insert on realtime.messages to authenticated;
+grant usage on all sequences in schema realtime to authenticated;
 grant execute on function realtime.topic() to authenticated, service_role;

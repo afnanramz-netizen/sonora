@@ -1,34 +1,45 @@
 "use client";
 
-import { ArrowLeft, Copy, Lock, LogOut, Trash2, Users } from "lucide-react";
+import { ArrowLeft, DoorClosed, Lock, LogOut, Settings, UserPlus, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { useToast } from "@/components/providers/toast-provider";
+import { Avatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonClasses } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FormAlert } from "@/components/ui/form-alert";
 import { GlassCard } from "@/components/ui/glass-card";
-import { Modal } from "@/components/ui/modal";
-import { deleteRoomAction, leaveRoomAction } from "@/features/live-rooms/actions";
+import { leaveRoomAction } from "@/features/live-rooms/actions";
 import { useRoomLive, type RoomLiveConfig } from "@/features/live-rooms/hooks/use-room-live";
 import { useServerClock } from "@/features/live-rooms/hooks/use-server-clock";
 import { getSourceCapabilities } from "@/lib/music/sources/capabilities";
 import type { SpotifyStatus } from "@/lib/music/spotify/status";
-import { invitePath } from "@/lib/rooms/invite";
+import { hueFromId } from "@/lib/profiles/profile";
+import { canDo, type RoomRules } from "@/lib/rooms/permissions";
 import type { RoomSnapshot } from "@/lib/rooms/types";
+import { roleLabel } from "@/types/rooms";
 
+import { ActivityPanel } from "./activity-panel";
+import { InvitePanel } from "./invite-panel";
 import { MembersPanel } from "./members-panel";
+import { RoomCover } from "./room-cover";
+import { RoomSettingsModal } from "./room-settings-modal";
 import { SourceBadge } from "./source-badge";
 import { SpotifyRoom } from "./spotify-room";
 import { YouTubeRoom } from "./youtube-room";
 
+const SHOWN_AVATARS = 7;
+
 /**
  * A real room. The first picture of it arrives from the server; after that
  * the page keeps itself current (live channel plus a safety-net re-read).
- * What the middle of the page shows is decided by the room's music source.
+ * What the middle of the page shows is decided by the room's music source; what
+ * the buttons offer is decided by the viewer's role (src/lib/rooms/permissions.ts),
+ * and the database enforces the same rules again on every action.
  */
 export function LiveRoomView({
   initial,
@@ -43,24 +54,31 @@ export function LiveRoomView({
 }) {
   const router = useRouter();
   const toast = useToast();
-  const { snapshot, status, removed, refetch, applyPlayback } = useRoomLive(initial, live);
+  const { snapshot, status, removed, onlineIds, refetch, applyPlayback } = useRoomLive(initial, live, initial.viewer.id);
   const clock = useServerClock(snapshot.room.source === "youtube");
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [inviting, setInviting] = useState(false);
+  const [settings, setSettings] = useState({ open: false, epoch: 0 });
+  const [confirmLeave, setConfirmLeave] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const { room, viewer, members, queue, playback, inviteCode } = snapshot;
+  const { room, viewer, members, queue, playback, events, inviteCode } = snapshot;
   const capabilities = getSourceCapabilities(room.source);
+  const rules: RoomRules = { status: room.status, invitePolicy: room.invitePolicy, linksEnabled: room.linksEnabled, modsCanRemove: room.modsCanRemove };
+  const closed = room.status === "closed";
   const isHost = viewer.role === "host";
-  const canManage = viewer.role === "host" || viewer.role === "co_host";
+  const canManage = (viewer.role === "host" || viewer.role === "co_host") && !closed;
+  const mayInvite = canDo("invite_friend", viewer.role, rules) || canDo("create_link", viewer.role, rules);
   const host = members.find((member) => member.userId === room.hostId);
+  const presenceLive = status === "live";
+  const onlineHere = presenceLive ? members.filter((member) => onlineIds.has(member.userId)).length : 0;
 
   if (removed) {
     return (
       <EmptyState
         icon={<Users className="size-6" />}
         title="You are no longer in this room"
-        description="The room may have been closed, or you were removed from it."
+        description="The room may have been deleted, or you were removed from it."
         action={
           <Link href="/rooms" className={buttonClasses({ size: "md" })}>
             Back to rooms
@@ -70,42 +88,17 @@ export function LiveRoomView({
     );
   }
 
-  async function copyInvite() {
-    if (!inviteCode) return;
-    const link = `${window.location.origin}${invitePath(inviteCode)}`;
-    try {
-      await navigator.clipboard.writeText(link);
-      toast({ title: "Invite link copied", description: "Anyone signed in to SONORA who opens it can join.", tone: "success" });
-    } catch {
-      toast({ title: "Could not copy the link", description: link, tone: "warning" });
-    }
-  }
-
   async function leave() {
     setBusy(true);
     setError(null);
     const result = await leaveRoomAction({ roomId: room.id });
     setBusy(false);
+    setConfirmLeave(false);
     if (!result.ok) {
       setError(result.error.message);
       return;
     }
     toast({ title: `You left ${room.name}`, tone: "info" });
-    router.push("/rooms");
-    router.refresh();
-  }
-
-  async function remove() {
-    setBusy(true);
-    setError(null);
-    const result = await deleteRoomAction({ roomId: room.id });
-    setBusy(false);
-    setConfirmDelete(false);
-    if (!result.ok) {
-      setError(result.error.message);
-      return;
-    }
-    toast({ title: `${room.name} was deleted`, tone: "info" });
     router.push("/rooms");
     router.refresh();
   }
@@ -121,52 +114,81 @@ export function LiveRoomView({
 
   return (
     <div>
-      <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-        <div className="min-w-0">
-          <Link
-            href="/rooms"
-            className="inline-flex h-10 items-center gap-2 rounded-full pr-3 text-sm font-semibold text-ink-muted transition-colors hover:text-ink"
-          >
-            <ArrowLeft className="size-4" aria-hidden="true" /> All rooms
-          </Link>
-          <div className="mt-2 flex flex-wrap items-center gap-3">
-            <h1 className="font-display text-[clamp(2.25rem,4.5vw,3.5rem)] leading-[1.05] text-ink">{room.name}</h1>
-          </div>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
+      <Link
+        href="/rooms"
+        className="inline-flex h-10 items-center gap-2 rounded-full pr-3 text-sm font-semibold text-ink-muted transition-colors hover:text-ink"
+      >
+        <ArrowLeft className="size-4" aria-hidden="true" /> All rooms
+      </Link>
+
+      <section className="relative mt-2 overflow-hidden rounded-card border border-border-strong" aria-labelledby="room-title">
+        <RoomCover roomId={room.id} coverUrl={room.coverUrl} className="absolute inset-0" iconClassName="size-16 opacity-60" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/55 to-black/25" aria-hidden="true" />
+        <div className="relative flex min-h-64 flex-col justify-end gap-4 p-5 text-white sm:p-8">
+          <div className="flex flex-wrap items-center gap-2">
             <SourceBadge source={room.source} showMode />
-            <Badge tone="neutral">{room.category}</Badge>
-            <Badge tone="neutral">
+            <Badge tone="neutral" onMedia>{room.category}</Badge>
+            <Badge tone="neutral" onMedia>
               {room.isPrivate ? <Lock className="size-3" aria-hidden="true" /> : null}
               {room.isPrivate ? "Private" : "Public"}
             </Badge>
-            {liveBadge}
+            {closed ? <Badge tone="pending" onMedia><DoorClosed className="size-3" aria-hidden="true" /> Closed</Badge> : null}
           </div>
-          <p className="mt-3 text-sm text-ink-muted">
-            {isHost ? "You are hosting" : "Hosted by"}
-            {!isHost ? <span className="font-semibold text-ink"> {host?.displayName ?? "someone"}</span> : null}
-            {" · "}
-            {members.length} {members.length === 1 ? "member" : "members"}
-          </p>
+          <h1 id="room-title" className="font-display text-[clamp(2.25rem,5vw,3.75rem)] leading-[1.05] text-balance">
+            {room.name}
+          </h1>
+          {room.description ? <p className="max-w-2xl text-sm leading-6 whitespace-pre-line text-white/85 sm:text-base">{room.description}</p> : null}
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-white/85">
+            <p>
+              {isHost ? "You are hosting" : "Hosted by"}
+              {!isHost ? <span className="font-semibold text-white"> {host?.displayName ?? "someone"}</span> : null}
+            </p>
+            <div className="flex items-center gap-3">
+              <div className="flex -space-x-2.5" role="list" aria-label="People in the room">
+                {members.slice(0, SHOWN_AVATARS).map((member) => (
+                  <span key={member.userId} role="listitem">
+                    <Avatar name={member.displayName} hue={hueFromId(member.userId)} src={member.avatarUrl} size="sm" status={presenceLive ? (onlineIds.has(member.userId) ? "online" : "offline") : undefined} />
+                  </span>
+                ))}
+              </div>
+              <p>
+                <span className="font-semibold text-white">{members.length}</span> / {room.maxMembers}
+                {presenceLive ? <span> · {onlineHere} here now</span> : null}
+              </p>
+            </div>
+          </div>
         </div>
+      </section>
 
-        <div className="flex shrink-0 flex-wrap items-center gap-3">
-          {canManage && inviteCode ? (
-            <Button variant="secondary" onClick={() => void copyInvite()}>
-              <Copy className="size-4" aria-hidden="true" /> Copy invite link
-            </Button>
-          ) : null}
-          {isHost ? (
-            <Button variant="danger" onClick={() => setConfirmDelete(true)}>
-              <Trash2 className="size-4" aria-hidden="true" /> Delete room
-            </Button>
-          ) : (
-            <Button variant="danger" disabled={busy} onClick={() => void leave()}>
-              <LogOut className="size-4" aria-hidden="true" /> Leave
-            </Button>
-          )}
-        </div>
+      <div className="mt-5 flex flex-wrap items-center gap-3">
+        {mayInvite ? (
+          <Button onClick={() => setInviting(true)}>
+            <UserPlus className="size-4" aria-hidden="true" /> Invite people
+          </Button>
+        ) : null}
+        {canDo("edit_settings", viewer.role, rules) ? (
+          <Button variant="secondary" onClick={() => setSettings((current) => ({ open: true, epoch: current.epoch + 1 }))}>
+            <Settings className="size-4" aria-hidden="true" /> Settings
+          </Button>
+        ) : isHost ? (
+          <Button variant="secondary" onClick={() => setSettings((current) => ({ open: true, epoch: current.epoch + 1 }))}>
+            <Settings className="size-4" aria-hidden="true" /> Delete or manage
+          </Button>
+        ) : null}
+        {canDo("leave_room", viewer.role, rules) ? (
+          <Button variant="danger" disabled={busy} onClick={() => setConfirmLeave(true)}>
+            <LogOut className="size-4" aria-hidden="true" /> Leave room
+          </Button>
+        ) : null}
+        <span className="ml-auto">{liveBadge}</span>
+        <span className="text-sm text-ink-muted">Your role: {roleLabel(viewer.role)}</span>
       </div>
 
+      {closed ? (
+        <FormAlert tone="info" className="mt-5">
+          This room is closed. You can still read it, but no one new can join and nothing can be added or played. You can leave whenever you like.
+        </FormAlert>
+      ) : null}
       {error ? <FormAlert tone="danger" className="mt-5">{error}</FormAlert> : null}
 
       <div className="mt-8 grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
@@ -205,6 +227,18 @@ export function LiveRoomView({
         </div>
 
         <div className="min-w-0 space-y-6">
+          <MembersPanel
+            members={members}
+            viewerId={viewer.id}
+            viewerRole={viewer.role}
+            rules={rules}
+            roomId={room.id}
+            maxMembers={room.maxMembers}
+            onlineIds={onlineIds}
+            presenceLive={presenceLive}
+            onChanged={() => void refetch()}
+          />
+          <ActivityPanel events={events} viewerId={viewer.id} />
           <GlassCard as="section" aria-labelledby="source-heading" padded>
             <h2 id="source-heading" className="font-display text-2xl text-ink">
               How the music works here
@@ -216,26 +250,30 @@ export function LiveRoomView({
               ))}
             </ul>
           </GlassCard>
-          <MembersPanel members={members} viewerId={viewer.id} />
         </div>
       </div>
 
-      <Modal
-        open={confirmDelete}
-        onClose={() => setConfirmDelete(false)}
-        title="Delete this room?"
-        description="The room, its queue and its invite link are removed for everyone. This cannot be undone."
-        size="sm"
-      >
-        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-          <Button variant="ghost" onClick={() => setConfirmDelete(false)}>
-            Keep the room
-          </Button>
-          <Button variant="danger" disabled={busy} onClick={() => void remove()}>
-            {busy ? "Deleting…" : "Delete room"}
-          </Button>
-        </div>
-      </Modal>
+      <InvitePanel open={inviting} onClose={() => setInviting(false)} roomId={room.id} roomName={room.name} role={viewer.role} rules={rules} members={members} />
+      {isHost ? (
+        <RoomSettingsModal
+          key={settings.epoch}
+          open={settings.open}
+          onClose={() => setSettings((current) => ({ ...current, open: false }))}
+          room={room}
+          inviteCode={inviteCode}
+          onSaved={() => void refetch()}
+        />
+      ) : null}
+      <ConfirmDialog
+        open={confirmLeave}
+        onClose={() => setConfirmLeave(false)}
+        title={`Leave ${room.name}?`}
+        description={room.isPrivate ? "This room is private, so you will need a new invitation to come back." : "You can join again later while there is space."}
+        confirmLabel="Leave room"
+        busyLabel="Leaving…"
+        busy={busy}
+        onConfirm={() => void leave()}
+      />
     </div>
   );
 }

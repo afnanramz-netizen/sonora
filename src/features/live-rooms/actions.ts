@@ -7,7 +7,9 @@ import { checkRoomSource, getSourceCapabilities } from "@/lib/music/sources/capa
 import { resolveRoomCommand } from "@/lib/music/sources/playback-commands";
 import { parseQueueInput } from "@/lib/music/sources/queue-input";
 import { addSongsToRoomSchema, checkSongRefs, roomFit, type AddSongsResult } from "@/lib/rooms/add-songs";
-import { parseInviteCode } from "@/lib/rooms/invite";
+import { roomFailure } from "@/lib/rooms/failures";
+import { hashInviteToken } from "@/lib/rooms/invite-secret";
+import { parseInvite } from "@/lib/rooms/invite-token";
 import {
   PLAYBACK_COLUMNS,
   QUEUE_COLUMNS,
@@ -48,26 +50,6 @@ async function requireUser(): Promise<{ user: AuthUser } | { failure: ActionFail
   return { user };
 }
 
-interface DatabaseError {
-  code?: string;
-  message?: string;
-}
-
-/** Turns a database refusal into a sentence. The database says WHY with a short code. */
-function roomFailure(error: DatabaseError, fallback: string): ActionFailure {
-  const text = error.message ?? "";
-  if (text.includes("room_not_found")) return fail("not_found", "That room does not exist, or it is private.");
-  if (text.includes("invite_not_found")) return fail("not_found", "That invite is not valid. Ask the host for a new link.");
-  if (text.includes("room_full")) return fail("conflict", "That room is full (50 people).");
-  if (text.includes("too_many_rooms")) return fail("conflict", "You already host 10 rooms. Delete one to make another.");
-  if (text.includes("queue_full")) return fail("conflict", "The queue is full (100 items). Remove one first.");
-  if (error.code === "42501") return fail("forbidden", "You are not allowed to do that in this room.");
-  if (error.code === "23514" || error.code === "23503" || error.code === "22023") {
-    return fail("validation_failed", "That is not allowed. Check what you entered.");
-  }
-  return fail("internal", fallback);
-}
-
 /* ---- Rooms ---------------------------------------------------------------- */
 
 export async function createRoomAction(input: unknown): Promise<ActionResult<{ roomId: string }>> {
@@ -76,7 +58,7 @@ export async function createRoomAction(input: unknown): Promise<ActionResult<{ r
 
   const parsed = parseInput(createLiveRoomSchema, input);
   if (!parsed.ok) return parsed;
-  const { name, category, isPrivate, source } = parsed.data;
+  const { name, category, isPrivate, source, description, maxMembers, invitePolicy, linksEnabled, modsCanRemove } = parsed.data;
 
   // The same rule the database enforces, checked first so the person gets a clear sentence.
   const allowed = checkRoomSource(source, isPrivate);
@@ -85,7 +67,18 @@ export async function createRoomAction(input: unknown): Promise<ActionResult<{ r
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
     .from("rooms")
-    .insert({ host_id: auth.user.id, name, category, is_private: isPrivate, music_source: source })
+    .insert({
+      host_id: auth.user.id,
+      name,
+      category,
+      is_private: isPrivate,
+      music_source: source,
+      description: description ?? null,
+      max_members: maxMembers,
+      invite_policy: invitePolicy,
+      links_enabled: linksEnabled,
+      mods_can_remove: modsCanRemove,
+    })
     .select("id")
     .maybeSingle<{ id: string }>();
 
@@ -106,18 +99,25 @@ export async function joinRoomAction(input: unknown): Promise<ActionResult<{ roo
   return ok({ roomId: String(data) });
 }
 
-/** Accepts a whole invite link or just its code. */
+/**
+ * Accepts a whole invitation link or just its code. Two kinds exist: a link
+ * token (made by an invitation link, hashed here so the database never sees the
+ * token) and the old permanent 32-character code of rooms made before links.
+ */
 export async function joinByCodeAction(input: unknown): Promise<ActionResult<{ roomId: string }>> {
   const auth = await requireUser();
   if ("failure" in auth) return auth.failure;
   const parsed = parseInput(joinByCodeSchema, input);
   if (!parsed.ok) return parsed;
 
-  const code = parseInviteCode(parsed.data.code);
-  if (!code) return fail("validation_failed", "That does not look like an invite link or code.", { code: ["That does not look like an invite link or code."] });
+  const invite = parseInvite(parsed.data.code);
+  if (!invite) return fail("validation_failed", "That does not look like an invite link or code.", { code: ["That does not look like an invite link or code."] });
 
   const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase.rpc("join_room_by_code", { p_code: code });
+  const { data, error } =
+    invite.kind === "legacy"
+      ? await supabase.rpc("join_room_by_code", { p_code: invite.code })
+      : await supabase.rpc("join_room_by_link", { p_token_hash: hashInviteToken(invite.token) });
   if (error) return roomFailure(error, "You could not join the room. Try again in a moment.");
   return ok({ roomId: String(data) });
 }

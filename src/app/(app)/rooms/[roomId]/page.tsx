@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
+import { Users } from "lucide-react";
 import { Suspense } from "react";
 
 import { getSupabasePublicConfig, isSupabaseConfigured } from "@/config/env.public";
 import { getSpotifyConfig } from "@/config/env.server";
+import { EmptyState } from "@/components/ui/empty-state";
 import { PageSkeleton } from "@/components/ui/skeleton";
 import { JoinPublicRoom } from "@/features/live-rooms/components/join-cards";
 import { LiveRoomView } from "@/features/live-rooms/components/live-room-view";
@@ -50,6 +52,15 @@ async function RoomLoader({ params, searchParams }: RoomPageProps) {
 
   const access = await loadRoomAccess(roomId, user.id);
   if (access.kind === "none") notFound();
+  if (access.kind === "unavailable") {
+    return (
+      <EmptyState
+        icon={<Users className="size-6" />}
+        title="This room could not be loaded"
+        description="Try again in a moment. If it keeps happening, the rooms database update may not have been run yet."
+      />
+    );
+  }
   if (access.kind === "joinable") return <JoinPublicRoom room={access.room} />;
 
   const query = await searchParams;

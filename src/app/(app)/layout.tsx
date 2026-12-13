@@ -8,10 +8,12 @@ import { MusicPlayer } from "@/components/music/music-player";
 import { AuthProvider } from "@/components/providers/auth-provider";
 import { PlayerProvider } from "@/components/providers/player-provider";
 import { PageSkeleton } from "@/components/ui/skeleton";
+import { LiveConfigProvider } from "@/features/live-rooms/hooks/live-config";
 import { CatalogMarksProvider } from "@/features/library/catalog-marks-provider";
 import { LikesProvider } from "@/features/library/likes-provider";
 import { PlayerChrome } from "@/features/player/components/player-chrome";
 import { SonoraPlayerProvider } from "@/features/player/player-provider";
+import { getSupabasePublicConfig, isSupabaseConfigured } from "@/config/env.public";
 import { requireViewer } from "@/lib/auth/session";
 
 /**
@@ -28,26 +30,29 @@ import { requireViewer } from "@/lib/auth/session";
  */
 async function SignedInShell({ children }: { children: ReactNode }) {
   const viewer = await requireViewer();
+  const { url, publishableKey } = isSupabaseConfigured() ? getSupabasePublicConfig() : { url: "", publishableKey: "" };
   return (
     <AuthProvider viewer={viewer}>
-      <PlayerProvider>
-        <LikesProvider>
-          <CatalogMarksProvider>
-            <SonoraPlayerProvider>
-              <div className="clip-x min-h-dvh lg:pl-[17rem]">
-                <AppSidebar />
-                <AppTopbar />
-                <main id="main" className="mx-auto w-full max-w-[84rem] px-4 pt-6 pb-56 sm:px-8 lg:pb-36">
-                  {children}
-                </main>
-                <MusicPlayer />
-                <PlayerChrome />
-                <MobileTabBar />
-              </div>
-            </SonoraPlayerProvider>
-          </CatalogMarksProvider>
-        </LikesProvider>
-      </PlayerProvider>
+      <LiveConfigProvider config={url && publishableKey ? { supabaseUrl: url, publishableKey } : null}>
+        <PlayerProvider>
+          <LikesProvider>
+            <CatalogMarksProvider>
+              <SonoraPlayerProvider>
+                <div className="clip-x min-h-dvh lg:pl-[17rem]">
+                  <AppSidebar />
+                  <AppTopbar />
+                  <main id="main" className="mx-auto w-full max-w-[84rem] px-4 pt-6 pb-56 sm:px-8 lg:pb-36">
+                    {children}
+                  </main>
+                  <MusicPlayer />
+                  <PlayerChrome />
+                  <MobileTabBar />
+                </div>
+              </SonoraPlayerProvider>
+            </CatalogMarksProvider>
+          </LikesProvider>
+        </PlayerProvider>
+      </LiveConfigProvider>
     </AuthProvider>
   );
 }

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { mergeSnapshot, newerPlayback } from "@/lib/rooms/merge";
+import { openLiveConnection, type LiveConfig } from "./live-client";
 import { toLivePlayback, type PlaybackRow } from "@/lib/rooms/mappers";
 import type { LivePlayback, RoomSnapshot } from "@/lib/rooms/types";
 
@@ -14,15 +15,11 @@ export type LiveStatus =
   /** The live channel is not available: the page re-reads the room every few seconds instead. */
   | "polling";
 
-export interface RoomLiveConfig {
-  readonly supabaseUrl: string;
-  readonly publishableKey: string;
-}
+export type RoomLiveConfig = LiveConfig;
 
 const LIVE_SAFETY_NET_MS = 30_000;
 const POLLING_MS = 3_000;
 const REFETCH_DEBOUNCE_MS = 250;
-const TOKEN_MARGIN_MS = 5 * 60_000;
 
 function isPlaybackRecord(value: unknown): value is PlaybackRow {
   if (typeof value !== "object" || value === null) return false;
@@ -42,9 +39,15 @@ function isPlaybackRecord(value: unknown): value is PlaybackRow {
  * if the live channel is unavailable. Late, repeated or out-of-order updates
  * are harmless (src/lib/rooms/merge.ts).
  */
-export function useRoomLive(initial: RoomSnapshot, config: RoomLiveConfig | null) {
+export function useRoomLive(initial: RoomSnapshot, config: RoomLiveConfig | null, viewerId: string) {
   const roomId = initial.room.id;
   const [snapshot, setSnapshot] = useState<RoomSnapshot>(initial);
+  /**
+   * Who has the room open right now (Realtime Presence). This only DECORATES the
+   * member list: who is a member comes from the database, never from here, so a
+   * stale or forged presence entry cannot add, remove or promote anyone.
+   */
+  const [onlineIds, setOnlineIds] = useState<ReadonlySet<string>>(() => new Set());
   const [status, setStatus] = useState<LiveStatus>(config ? "connecting" : "polling");
   const [removed, setRemoved] = useState(false);
   const refetchTimer = useRef<number | undefined>(undefined);
@@ -84,34 +87,16 @@ export function useRoomLive(initial: RoomSnapshot, config: RoomLiveConfig | null
     let cleanup = () => {};
 
     (async () => {
-      let cached: { token: string; expiresAt: number } | null = null;
-      const getToken = async (): Promise<string> => {
-        if (cached && cached.expiresAt - Date.now() > TOKEN_MARGIN_MS) return cached.token;
-        const response = await fetch("/api/v1/realtime/token", { cache: "no-store" });
-        const body = (await response.json()) as
-          | { ok: true; data: { accessToken: string; expiresAt: number } }
-          | { ok: false };
-        if (!body.ok) throw new Error("no live token");
-        cached = { token: body.data.accessToken, expiresAt: body.data.expiresAt };
-        return cached.token;
-      };
-
-      const { createClient } = await import("@supabase/supabase-js");
-      if (disposed) return;
-      const client = createClient(config.supabaseUrl, config.publishableKey, {
-        accessToken: getToken,
-        realtime: { params: { eventsPerSecond: 5 } },
-      });
-
-      // Hand the token over before joining, so the private channel is authorised.
-      await client.realtime.setAuth(await getToken());
+      const connection = await openLiveConnection(config);
       if (disposed) {
-        void client.realtime.disconnect();
+        connection.close();
         return;
       }
 
-      const channel = client
-        .channel(`room:${roomId}`, { config: { private: true } })
+      // The presence key is the person's id: two tabs of one person count once,
+      // and a tab that reconnects replaces its own old entry instead of adding one.
+      const channel = connection.client
+        .channel(`room:${roomId}`, { config: { private: true, presence: { key: viewerId } } })
         .on("broadcast", { event: "*" }, (message) => {
           const payload = (message as { payload?: { table?: unknown; record?: unknown } }).payload;
           if (payload?.table === "room_playback_state" && isPlaybackRecord(payload.record)) {
@@ -120,19 +105,25 @@ export function useRoomLive(initial: RoomSnapshot, config: RoomLiveConfig | null
             scheduleRefetch();
           }
         })
+        .on("presence", { event: "sync" }, () => {
+          if (!disposed) setOnlineIds(new Set(Object.keys(channel.presenceState())));
+        })
         .subscribe((state) => {
           if (disposed) return;
           if (state === "SUBSCRIBED") {
             setStatus("live");
+            // Announce this tab each time the channel is (re)joined, so a reconnect shows us again.
+            void channel.track({ at: Date.now() });
             void refetch(); // catch up on anything missed while joining
           } else if (state === "CHANNEL_ERROR" || state === "TIMED_OUT" || state === "CLOSED") {
             setStatus("polling");
+            setOnlineIds(new Set());
           }
         });
 
       cleanup = () => {
-        void client.removeChannel(channel);
-        void client.realtime.disconnect();
+        void channel.untrack();
+        connection.close();
       };
     })().catch(() => {
       if (!disposed) setStatus("polling");
@@ -143,7 +134,7 @@ export function useRoomLive(initial: RoomSnapshot, config: RoomLiveConfig | null
       window.clearTimeout(refetchTimer.current);
       cleanup();
     };
-  }, [roomId, config, applyPlayback, scheduleRefetch, refetch]);
+  }, [roomId, config, viewerId, applyPlayback, scheduleRefetch, refetch]);
 
   // The safety net: a timer, and a re-read whenever the page comes back.
   useEffect(() => {
@@ -163,5 +154,5 @@ export function useRoomLive(initial: RoomSnapshot, config: RoomLiveConfig | null
     };
   }, [status, refetch]);
 
-  return { snapshot, status, removed, refetch, applyPlayback };
+  return { snapshot, status, removed, onlineIds, refetch, applyPlayback };
 }

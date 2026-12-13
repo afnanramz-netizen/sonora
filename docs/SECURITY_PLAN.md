@@ -274,6 +274,16 @@ Note on the Supabase **publishable** key: it is meant to be public. It is safe *
 - **Scans:** no secrets in source, YouTube key only in a header, no server settings in browser files, one fixed-text `dangerouslySetInnerHTML`, all new-tab links with `noopener noreferrer`, `npm audit` 0 vulnerabilities (production packages).
 - **Still open:** no Content-Security-Policy; production headers (HSTS) unchecked; the live two-account test has not been run (the rules are proven in the database tests; a script for you is in section 13); Server Actions were not called signed out from outside the app.
 
+### 14j. Rooms, invitations and friends (Phase 5)
+
+- **Invitation links:** 256 random bits made on the server; only the SHA-256 hash is stored, so a database leak cannot rebuild a link; shown once; always expiring (30 days at most) with an explicit use limit; revocable; the table has no grants, only functions read it. Opening a link never joins by itself (a preview and a confirm click), the page is `noindex`, and the site's Referrer-Policy keeps the address from other sites. Unknown tokens look the same as made-up addresses.
+- **Permissions live in the database** (security-definer functions and policies); the buttons mirror them (`src/lib/rooms/permissions.ts`); each side is tested on its own (unit tests for the screens' matrix, database tests for the real rules), but no single test compares the two, so a change to a rule must be made in both. No role escalation: only the host promotes, a moderator cannot touch the host or another moderator, ownership moves only by an explicit hand-over.
+- **Privacy:** private rooms never appear in discovery; discovery returns only what the card shows; members see each other's name and picture only inside a room; direct invitations go only to friends, so a stranger cannot be spammed by guessing a username.
+- **Abuse limits:** 10 friend requests a minute, 50 pending requests, 200 friends, 50 pending invitations per room, 20 active links per room, 10 rooms per host, 120 writes a minute.
+- **Covers:** public bucket, random names, host-only writes, 2 MB, type and magic bytes checked on the server, old file removed on replacement.
+- **Realtime:** private channels only; a person can receive on `user:<id>` only for their own id; Presence is limited to members of that room.
+- **Open:** the Realtime and storage policies are tested in an in-memory stand-in, not yet on the live project.
+
 ## 15. Browser security headers and CSP
 
 - Built now: `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`, `Permissions-Policy` (camera, geolocation and payment off; microphone and display capture for our own origin only).

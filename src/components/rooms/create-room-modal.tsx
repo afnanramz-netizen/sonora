@@ -1,23 +1,26 @@
 "use client";
 
-import { Lock, Radio } from "lucide-react";
+import { Radio } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState, useTransition, type FormEvent } from "react";
+import { useId, useState, useTransition, type FormEvent } from "react";
 
 import { useToast } from "@/components/providers/toast-provider";
 import { Button } from "@/components/ui/button";
 import { FilterChips } from "@/components/ui/filter-chips";
 import { FormAlert } from "@/components/ui/form-alert";
 import { Modal } from "@/components/ui/modal";
-import { Switch } from "@/components/ui/switch";
 import { TextField } from "@/components/ui/text-field";
 import { createRoomAction } from "@/features/live-rooms/actions";
+import { CoverPicker } from "@/features/live-rooms/components/cover-picker";
+import { RoomOptionsFields, type RoomOptionValues } from "@/features/live-rooms/components/room-options-fields";
 import { SourcePicker } from "@/features/live-rooms/components/source-picker";
+import { uploadRoomCover } from "@/features/live-rooms/cover-upload";
 import {
   checkRoomSource,
   getSourceCapabilities,
   type MusicSourceId,
 } from "@/lib/music/sources/capabilities";
+import { DEFAULT_INVITE_POLICY, ROOM_CAPACITY_DEFAULT } from "@/lib/rooms/settings";
 import { createLiveRoomSchema } from "@/lib/validation/rooms";
 import { firstErrors } from "@/lib/validation/forms";
 import { parseInput } from "@/lib/validation/parse";
@@ -25,9 +28,8 @@ import { ROOM_CATEGORIES, type RoomCategory } from "@/types/content";
 
 /**
  * "Create a room" dialog. This makes a REAL room in the database: the host
- * chooses its name, category, privacy and music source, and is taken into it.
- * Friends and invitations by name come later; for now people join with the
- * room's invite link.
+ * chooses its name, picture, description, size, privacy, who may invite and music
+ * source, and is taken into it. Friends are invited from inside the room.
  */
 export function CreateRoomModal({
   open,
@@ -42,24 +44,44 @@ export function CreateRoomModal({
 
   const [name, setName] = useState("");
   const [category, setCategory] = useState<RoomCategory>("Music");
-  const [isPrivate, setIsPrivate] = useState(true);
   const [source, setSource] = useState<MusicSourceId>("spotify");
+  const [options, setOptions] = useState<RoomOptionValues>({
+    description: "",
+    maxMembers: ROOM_CAPACITY_DEFAULT,
+    invitePolicy: DEFAULT_INVITE_POLICY,
+    linksEnabled: true,
+    modsCanRemove: true,
+    isPrivate: true,
+  });
+  const [cover, setCover] = useState<File | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
 
+  // A stable id for the cover preview's generated artwork before the room exists.
+  const previewId = useId();
   const mustBePrivate = getSourceCapabilities(source).roomVisibility === "private_only";
 
   function chooseSource(next: MusicSourceId) {
     setSource(next);
     // A source that is private-only switches the room to private, and says so.
-    if (getSourceCapabilities(next).roomVisibility === "private_only") setIsPrivate(true);
+    if (getSourceCapabilities(next).roomVisibility === "private_only") setOptions((current) => ({ ...current, isPrivate: true }));
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setFormError(null);
 
-    const values = { name, category, isPrivate: mustBePrivate ? true : isPrivate, source };
+    const values = {
+      name,
+      category,
+      source,
+      isPrivate: mustBePrivate ? true : options.isPrivate,
+      description: options.description,
+      maxMembers: options.maxMembers,
+      invitePolicy: options.invitePolicy,
+      linksEnabled: options.linksEnabled,
+      modsCanRemove: options.modsCanRemove,
+    };
     const parsed = parseInput(createLiveRoomSchema, values);
     if (!parsed.ok) {
       setErrors(firstErrors(parsed.error.fieldErrors));
@@ -79,10 +101,22 @@ export function CreateRoomModal({
         setFormError(result.error.message);
         return;
       }
+      const roomId = result.data.roomId;
+      let coverNote: string | null = null;
+      if (cover) {
+        // The room exists now, so its folder can take the picture. A failed upload does not undo the room.
+        const uploaded = await uploadRoomCover(roomId, cover);
+        if (!uploaded.ok) coverNote = uploaded.message;
+      }
       setName("");
+      setCover(null);
       onClose();
-      toast({ title: `“${parsed.data.name}” is ready`, description: "Share the invite link to bring people in.", tone: "success" });
-      router.push(`/rooms/${result.data.roomId}`);
+      toast(
+        coverNote
+          ? { title: `“${parsed.data.name}” is ready`, description: `The picture was not saved: ${coverNote} You can add it in the room's settings.`, tone: "warning" }
+          : { title: `“${parsed.data.name}” is ready`, description: "Invite your friends from inside the room.", tone: "success" },
+      );
+      router.push(`/rooms/${roomId}`);
     });
   }
 
@@ -91,7 +125,7 @@ export function CreateRoomModal({
       open={open}
       onClose={onClose}
       title="Create a room"
-      description="Name your room, choose where its music comes from, and invite people with a link."
+      description="Name your room, choose where its music comes from and who can join. You can change everything but the music source later."
       size="lg"
     >
       <form onSubmit={handleSubmit} noValidate className="space-y-5">
@@ -123,23 +157,9 @@ export function CreateRoomModal({
 
         <SourcePicker value={source} onChange={chooseSource} error={errors.source} />
 
-        <div className="glass rounded-control p-4">
-          <Switch
-            checked={mustBePrivate ? true : isPrivate}
-            onCheckedChange={setIsPrivate}
-            disabled={mustBePrivate}
-            label={
-              <span className="inline-flex items-center gap-2">
-                <Lock className="size-4" aria-hidden="true" /> Private room
-              </span>
-            }
-            description={
-              mustBePrivate
-                ? "YouTube rooms are always private: YouTube's terms do not allow a public streaming service built on its player."
-                : "Private rooms are only joined with the invite link. Public rooms also appear in the list of open rooms."
-            }
-          />
-        </div>
+        <CoverPicker roomId={previewId} currentUrl={null} file={cover} removing={false} onFile={setCover} onRemove={() => setCover(null)} error={errors.cover} />
+
+        <RoomOptionsFields values={options} onChange={(patch) => setOptions((current) => ({ ...current, ...patch }))} errors={errors} source={source} />
 
         <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
           <Button variant="ghost" onClick={onClose}>
