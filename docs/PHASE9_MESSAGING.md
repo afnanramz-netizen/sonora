@@ -1,6 +1,6 @@
 # SONORA Phase 9: messaging, direct messages and media sharing
 
-**Status:** built and tested as far as one person can (2026-12-14); **waiting for your approval.** **Migration 11 was run on the live project by you on 2026-12-14 and read back from the dashboard (section 5a).** Nothing is committed or published. Chat has not been tested with two real accounts, no message has been sent on the live project, and file uploads have not been tested against real Supabase Storage (sections 5 to 8 are exact about what was and was not).
+**Status:** **Approved by you on 2026-12-14**, including the emoji, stickers and GIFs addition (section 11). Published: the main build as `114d809`, the addition as `17bf0c4`. **Migrations 11 and 12 were run on the live project by you and read back from the dashboard.** **What the live database shows (read only, 2026-12-14):** 2 messages, both from your account in your room "yo. yo" (the text "YO" and an emoji-only message); 2 notifications of kind `room_message` for two other members of that room; 1 read position (yours). **No private conversations, no files, no reactions.** So a real send, the chat channel, the read position and the notifications for other members are confirmed live, and the emoji picker was used for real. **Not confirmed live: a second account sending or receiving, private messages, file uploads against real Storage, reactions, replies, edits, pins, stickers and GIFs. I have not marked those as passed (sections 5 to 8 stay exact about what was tested).**
 
 Room chat inside listening rooms, private one-to-one messages between friends, file and picture sharing, reactions, replies, pins, mentions, notifications and search. All of it real: real accounts, real database rows, real files in private storage.
 
@@ -179,11 +179,11 @@ I have not marked any of these "passed live". They are "built and tested as desc
 
 **Needs a real Storage test:** the direct browser-to-Storage upload with a signed ticket (written to match Supabase's own upload request, with a fallback to Supabase's own call if the progress request cannot be made), the first-bytes check through a range request, signed links, deleting files. One specific thing to confirm: Storage records an uploaded file's size and type in its `metadata` as `size` and `mimetype`; the database check accepts `contentLength` and `contentType` as well.
 
-**Not built, on purpose:** browser push notifications (needs your permission prompt and a service worker, which the brief said not to add without them), end-to-end encryption, link previews, GIF search, voice messages, a hide-my-online-status switch.
+**Not built, on purpose:** browser push notifications (needs your permission prompt and a service worker, which the brief said not to add without them), end-to-end encryption, link previews, voice messages, a hide-my-online-status switch. (GIF search was left out of the first build and added afterwards: section 11.)
 
 ## 8. Known limitations
 
-1. **Sending and files not run against real Supabase yet** (see sections 5a and 7). The database, bucket, policies and the open chat channel are confirmed; the first real messages and uploads may show small differences.
+1. **Files and a second account not run against real Supabase yet** (see sections 5a and 7). The database, bucket, policies, the open chat channel and a real text send are confirmed; the first real uploads, private messages and messages between two accounts may show small differences.
 2. **A message could appear twice** if the connection drops at the exact moment a message is sent and the person then presses Retry. There is no per-message "already sent" tag yet.
 3. **A removed room member's open chat channel** can keep receiving live messages until it reconnects or its login renews (up to about an hour). They are refused at once for everything else (reading, sending, files), and their notifications and place in the chat are deleted.
 4. **Files of a deleted account or room are not removed from Storage** (the database rows go; the bytes need Storage's API). Abandoned uploads are removed the next time that person uploads; a full sweep would need a scheduled job.
@@ -209,14 +209,14 @@ You need two accounts that are friends (you and your brother), in one room, on t
 9. **Read-back from the database** (I will do this from the Supabase logs and tables when you tell me you ran it): the function calls in the Edge Logs, the rows in `messages`, and that no row was written by anyone but the right sender.
 
 ## 10. What I need from you
-- Say whether Phase 9 is approved, or what to change.
+- ~~Say whether Phase 9 is approved, or what to change.~~ Approved by you on 2026-12-14.
 - ~~Run migration 11~~ Done by you, and read back (section 5a).
-- Tell me when to commit and publish. **I have not committed, pushed or deployed anything.**
+- ~~Tell me when to commit and publish.~~ Done: committed and published as `114d809` (2026-12-14).
 - Optional: `CHAT_MAX_UPLOAD_MB` in Vercel if you want a limit other than 25 MB.
 
 I have not started Phase 10.
 
-## 11. Addendum: emoji, stickers and GIFs (built 2026-12-14, after your request; **migration 12 run on the live project by you on 2026-12-14 and read back**; code not committed)
+## 11. Addendum: emoji, stickers and GIFs (built 2026-12-14, after your request; **migration 12 run on the live project by you on 2026-12-14 and read back**; committed and published as `17bf0c4`; approved with Phase 9)
 
 You asked for emoji, stickers and GIFs in the message box. They are in. A smile button next to the paperclip opens one panel with three tabs.
 
@@ -251,4 +251,4 @@ You asked for emoji, stickers and GIFs in the message box. They are in. A smile 
 ### What I need from you for this addition
 - ~~Run migration 12~~ Done by you ("Success. No rows returned"). Read back from the dashboard, read only: `send_room_message` and `send_direct_message` each exist once, with the new `p_kind`, `p_sticker_id` and `p_gif` arguments (the old four-value versions are gone); `chat_sticker_allowed`, `chat_message_preview` and `chat_media_fields` exist; `messages` now has 18 columns including `kind`, `sticker_id`, `gif_id`, `gif_width`, `gif_height`, `gif_title`. The existing room chat still loads against it (history call answered 200, the old "YO" message shows, no error). The table checks themselves were not read back (the dashboard does not list them); the tests cover them.
 - **For GIFs only:** make a free key at developers.giphy.com, put it in `.env.local` as `GIPHY_API_KEY=` and, for the live site, in Vercel as the environment variable `GIPHY_API_KEY`. Do not paste the key to me.
-- Say when to commit and publish. **I have not committed, pushed or deployed anything for this addition.**
+- ~~Say when to commit and publish.~~ Done: committed and published as `17bf0c4` (2026-12-14).
