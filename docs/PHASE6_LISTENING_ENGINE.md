@@ -1,6 +1,6 @@
 # SONORA: Phase 6, the real-time listening engine
 
-**Status:** built and tested as far as one person on one computer can test it (2026-12-14). **Waiting for your approval. Nothing is committed, pushed or published.** You ran migration 8 on the live Supabase project on 2026-12-14 ("Success. No rows returned"); afterwards I confirmed in the dashboard, read-only, that the six new functions exist and that `room_queue_items.sort_key` and `room_playback_state.repeat_mode` exist. Not checked live: function permissions, the triggers' behaviour, and anything with real rooms (the live queue table is empty, so the backfill had nothing to number). The things only a second real account (and real browsers) can prove are listed in section 5, not hidden.
+**Status:** **approved by the owner on 2026-12-14**, published as commit `aada9ed`, with a phone-menu bug fix as `2d0a12e` (section 7). Approval is the owner's decision; some live checks are still unconfirmed (section 5 and 7). You ran migration 8 on the live Supabase project on 2026-12-14 ("Success. No rows returned"); afterwards I confirmed in the dashboard, read-only, that the six new functions exist and that `room_queue_items.sort_key` and `room_playback_state.repeat_mode` exist. Not checked live: function permissions, the triggers' behaviour, and anything with real rooms (the live queue table is empty, so the backfill had nothing to number). The things only a second real account (and real browsers) can prove are listed in section 5, not hidden.
 
 **Numbering note.** In `DEVELOPMENT_PROGRESS.md` the original plan called Rooms "Phase 6" and "Licensed music and synchronized playback" "Phase 10". This brief calls the real-time listening work "Phase 6". The progress table has a new row for it; the old numbering is not rewritten.
 
@@ -142,6 +142,16 @@ The browser pane was already signed in (song details loaded, which needs a sign-
 
 ## 6. Remaining issues and what I need from you
 
-- ~~Run migration 8~~ done by you on 2026-12-14. Publishing the app code is next, on your word.
-- Your own two-account test of the 12 checks; I cannot create or sign in as a second account.
-- Still open from before: Phase 5 approval, deleting the duplicate Vercel project `sonora`, the Spotify friends list, your own sign-up and sign-in test.
+- ~~Run migration 8~~ done by you on 2026-12-14. ~~Publishing the app code~~ done (`aada9ed`, `2d0a12e`).
+- The rest of your two-account test of the 12 checks (see section 7 for what has been seen so far); I cannot create or sign in as a second account.
+- Still open from before: deleting the duplicate Vercel project `sonora`, and the Spotify friends list.
+
+---
+
+## 7. After the launch (2026-12-14)
+
+**Seen live in the database** (read-only) after you started using the YouTube room "Phase 6 test": your brother's account joined and you made it a moderator; "started a song" lines were written for three song starts; the shared playback state reached revision 13 (pause, resume from the same place, play); `repeat_mode` exists and is `off`.
+
+**A bug found by real use, and fixed (`2d0a12e`).** On a phone, the menu's "Sign in" and "Get started" loaded the next page but nothing on it could be tapped. The menu is a native modal dialog; its delayed close was cancelled when Next.js hid the page being left (`cacheComponents` keeps it mounted but pauses its effects), so the dialog stayed open in a page nobody could see, and an open modal blocks the whole document. It was reproduced on the live site, then fixed with a small guard (`use-release-dialog.ts`, used by the menu and the pop-up component) and checked old code against new code on the same server. Phones and touch devices also now keep the still headphones picture instead of loading the 3D scene (phone code 1.8 MB to 0.8 MB). The bug was not in Phase 6's own code; it was older, and Phase 6 testing is what exposed it.
+
+**Still not confirmed live:** the second account hearing the music in step (checks 3 to 5), the queue reaching the second account (6), likes and playlists after a refresh (8, 9), and a real reconnect (11). The room's shared state was playing at last look; on a phone the member must also switch "Follow the host" on and tap play inside the video once (phones will not start sound by themselves).

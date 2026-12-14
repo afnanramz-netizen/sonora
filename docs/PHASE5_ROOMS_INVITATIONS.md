@@ -1,5 +1,7 @@
 # Phase 5: Rooms and invitations (with basic real friends)
 
+**Status:** **approved by the owner on 2026-12-14** (committed as `8c2e187`, live with migrations 6 and 7). In live use since: a second account has joined a room and been made a moderator. Friend requests and invitations between two accounts were not separately confirmed.
+
 Started 2026-12-14. Written before any code, from an audit of the project as it really is. The brief called this "Phase 5"; the project plan numbers Friends as Phase 5 and Rooms and invitations as Phase 6. This work does both, in the order friends first, so the status table in [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md) marks both.
 
 ## 1. Audit: what exists, what is only a picture
