@@ -16,6 +16,7 @@ export const PROTECTED_PREFIXES = [
   "/albums",
   "/artists",
   "/profile",
+  "/u",
   "/settings",
 ] as const;
 

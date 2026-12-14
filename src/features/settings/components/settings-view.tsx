@@ -26,6 +26,8 @@ import { useDemoSettings } from "../settings-store";
 import type { SettingsTab } from "../tabs";
 import { ChatNotificationSettings } from "@/features/messaging/components/chat-notification-settings";
 import { ChangePasswordForm } from "./change-password-form";
+import { BlockedList, PrivacyPanel } from "@/features/social/components/privacy-panel";
+import type { BlockedPerson, PrivacySettings } from "@/lib/social/types";
 
 const tabs = [
   { id: "account", label: "Account" },
@@ -53,7 +55,17 @@ const divider = "border-t border-border pt-5";
  * The theme is saved in this browser. The notification, audio and privacy
  * switches are saved in this browser only and do nothing yet: they say so.
  */
-export function SettingsView({ initialTab = "account" }: { initialTab?: SettingsTab }) {
+export function SettingsView({
+  initialTab = "account",
+  privacy = null,
+  blocks = null,
+}: {
+  initialTab?: SettingsTab;
+  /** Your saved privacy choices, or null when the server has not had the social update yet. */
+  privacy?: PrivacySettings | null;
+  /** The people you blocked, or null when the server has not had the social update yet. */
+  blocks?: BlockedPerson[] | null;
+}) {
   const toast = useToast();
   const reduceMotion = useReducedMotion();
   const { preference, theme, setPreference } = useTheme();
@@ -67,7 +79,7 @@ export function SettingsView({ initialTab = "account" }: { initialTab?: Settings
     <div>
       <PageHeader
         title="Settings"
-        description="Your account, profile and chat notifications are real. Theme, other notification, audio and privacy choices are saved on this device only, and the last three do not change anything yet."
+        description="Your account, profile, privacy and chat notifications are real and saved to your account. Theme, other notification and audio choices are saved on this device only, and the last two do not change anything yet."
         actions={
           <Button
             variant="secondary"
@@ -226,18 +238,14 @@ export function SettingsView({ initialTab = "account" }: { initialTab?: Settings
         ) : null}
 
         {tab === "privacy" ? (
-          <Section title="Privacy" description="Decide who sees what. Saved on this device only; it does not change who can see you yet.">
-            <RadioGroup
-              legend="Who can see your profile"
-              value={settings.profileVisibility}
-              onChange={(v) => update("profileVisibility", v)}
-              options={[
-                { value: "everyone", label: "Everyone" },
-                { value: "friends", label: "Friends only" },
-                { value: "private", label: "Only me" },
-              ]}
-            />
-            <div className={divider}>
+          <>
+            <Section title="Privacy" description="Who can see your profile and what is on it. Saved to your account.">
+              <PrivacyPanel saved={privacy} />
+            </Section>
+            <Section title="Blocked people" description="They cannot find your profile, follow you or send you a friend request, and they are not told.">
+              <BlockedList blocks={blocks} />
+            </Section>
+            <Section title="Not active yet" description="These two switches are saved on this device only and change nothing yet. They will start working in a later step.">
               <RadioGroup
                 legend="Who can invite you to rooms"
                 value={settings.allowInvitesFrom}
@@ -247,14 +255,11 @@ export function SettingsView({ initialTab = "account" }: { initialTab?: Settings
                   { value: "friends", label: "Friends only" },
                 ]}
               />
-            </div>
-            <div className={divider}>
-              <Switch label="Show what I am listening to" description="Friends see your current track." checked={settings.showActivityStatus} onCheckedChange={(v) => update("showActivityStatus", v)} />
-            </div>
-            <div className={divider}>
-              <Switch label="Show my listening history" description="Lets friends browse what you played recently." checked={settings.showListeningHistory} onCheckedChange={(v) => update("showListeningHistory", v)} />
-            </div>
-          </Section>
+              <div className={divider}>
+                <Switch label="Show what I am listening to" description="Friends see your current track." checked={settings.showActivityStatus} onCheckedChange={(v) => update("showActivityStatus", v)} />
+              </div>
+            </Section>
+          </>
         ) : null}
 
         {tab === "profile" ? (

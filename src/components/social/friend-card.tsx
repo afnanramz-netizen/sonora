@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { Avatar } from "@/components/ui/avatar";
@@ -24,19 +25,30 @@ export function FriendCard({
   line,
   actions,
   className,
+  profileHref,
 }: {
   user: UserSummary & { readonly avatarUrl?: string | null };
   status?: PresenceStatus;
   line: string;
   actions: ReactNode;
   className?: string;
+  /** Where the name leads (a real person's profile). Leave out for sample people. */
+  profileHref?: string;
 }) {
   return (
     <GlassCard as="article" interactive className={cn("flex flex-col gap-4 p-4", className)}>
       <div className="flex items-center gap-3.5">
         <Avatar name={user.name} hue={user.hue} src={user.avatarUrl} size="lg" status={status} />
         <div className="min-w-0">
-          <h3 className="truncate text-base font-bold text-ink">{user.name}</h3>
+          <h3 className="truncate text-base font-bold text-ink">
+            {profileHref ? (
+              <Link href={profileHref} className="hover:text-accent-text hover:underline underline-offset-4">
+                {user.name}
+              </Link>
+            ) : (
+              user.name
+            )}
+          </h3>
           <p className="truncate text-xs text-ink-faint">@{user.username}</p>
           <p className="mt-1 flex items-center gap-1.5 truncate text-xs text-ink-muted">
             {status ? (

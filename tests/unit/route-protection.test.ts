@@ -123,8 +123,8 @@ describe("Server Actions: every action checks who is acting", () => {
   // Any source file that starts with "use server", whatever it is called.
   const files = filesUnder("src", /\.tsx?$/).filter((file) => read(file).trimStart().startsWith('"use server"'));
 
-  it("finds the action files (auth, library, catalog, rooms, room admin, invitations, friends, playlists, profiles)", () => {
-    expect(files.length).toBe(9);
+  it("finds the action files (auth, library, catalog, rooms, room admin, invitations, friends, playlists, profiles, social)", () => {
+    expect(files.length).toBe(10);
   });
 
   for (const file of files) {
@@ -138,4 +138,39 @@ describe("Server Actions: every action checks who is acting", () => {
       });
     }
   }
+});
+
+describe("social code (privacy, follows, blocks, profiles)", () => {
+  const files = filesUnder("src/lib/social", /\.ts$/).concat(filesUnder("src/features/social", /\.tsx?$/), filesUnder("src/app/api/v1/profiles", /\.ts$/), filesUnder("src/app/(app)/u", /\.tsx?$/));
+
+  it("finds the social files", () => {
+    expect(files.length).toBeGreaterThan(15);
+  });
+
+  it("never touches the Supabase secret key", () => {
+    for (const file of files) expect(read(file), file).not.toMatch(/SUPABASE_SECRET_KEY|getSupabaseAdminConfig|service_role|secretKey/);
+  });
+
+  it("never draws a person's words as HTML (names and bios are text, always)", () => {
+    for (const file of files) expect(read(file), file).not.toMatch(/dangerouslySetInnerHTML|\.innerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function\(/);
+  });
+
+  it("reads and writes social data only through database functions, never straight from the tables", () => {
+    for (const file of files) expect(read(file), file).not.toMatch(/\.from\(["'](user_privacy|user_blocks|user_follows|friendships)["']\)/);
+  });
+
+  it("keeps the cover route's checks in order: set up, same site, signed in", () => {
+    const text = read("src/app/api/v1/profiles/me/cover/route.ts");
+    const configured = text.indexOf("isSupabaseConfigured()");
+    const sameSite = text.indexOf("isSameOriginRequest(");
+    const signedIn = text.indexOf("await getAuthUser()");
+    expect(configured).toBeGreaterThan(-1);
+    expect(sameSite).toBeGreaterThan(configured);
+    expect(signedIn).toBeGreaterThan(sameSite);
+  });
+
+  it("protects the profile pages", () => {
+    expect(PROTECTED_PREFIXES).toContain("/u");
+    expect(PROTECTED_PREFIXES).toContain("/profile");
+  });
 });

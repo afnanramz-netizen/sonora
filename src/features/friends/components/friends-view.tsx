@@ -160,6 +160,7 @@ export function FriendsView({ initial }: { initial: FriendsOverview }) {
                   <li key={friend.friendshipId}>
                     <FriendCard
                       user={person(friend)}
+                      profileHref={`/u/${friend.username}`}
                       line={`Friends since ${formatDate(friend.since)}`}
                       actions={
                         confirmingRemove === friend.friendshipId ? (
@@ -213,6 +214,7 @@ export function FriendsView({ initial }: { initial: FriendsOverview }) {
                 <li key={request.requestId}>
                   <FriendCard
                     user={person(request)}
+                    profileHref={`/u/${request.username}`}
                     line={`Asked ${formatDate(request.sentAt)}`}
                     actions={
                       <>
@@ -246,6 +248,7 @@ export function FriendsView({ initial }: { initial: FriendsOverview }) {
                 <li key={request.requestId}>
                   <FriendCard
                     user={person(request)}
+                    profileHref={`/u/${request.username}`}
                     line={`Waiting since ${formatDate(request.sentAt)}`}
                     actions={
                       <Button size="sm" variant="secondary" disabled={busyId === request.requestId} onClick={() => remove(request.requestId, request.displayName, "request")}>

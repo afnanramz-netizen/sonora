@@ -333,6 +333,16 @@ Note on the Supabase **publishable** key: it is meant to be public. It is safe *
 - **Known gaps:** a removed room member's already-open channel can keep receiving until it reconnects or its login renews (reads, sends and files are refused at once); files of a deleted account or room stay in Storage until a cleanup job exists; read functions are not rate limited by SONORA; no hide-my-online-status switch; messages are not end-to-end encrypted.
 - **Verified on the live project (2026-12-14, after the owner ran migration 11):** the tables have RLS on with no policies and no Data API access; the functions, the private `chat-media` bucket with its 3 policies and the 5 chat live-channel policies are present; a real room's chat opened its private channel and loaded. **Still unproven live:** sending and receiving between two accounts, Storage uploads and signed links, and real notifications. Those are tested only in the local database with stand-ins for Realtime and Storage, and in a browser against an in-page fake server.
 
+### 14o. Privacy, blocks, follows and profiles (Phase 10A)
+
+- **Browsers cannot touch the tables.** `user_privacy`, `user_blocks` and `user_follows` have Row Level Security on, no policy and no rights; every read and write is a function that reads `auth.uid()` itself (`search_path = ''`). Helpers (`is_blocked_between`, `effective_privacy`, `friend_ids`, `rule_allows`) cannot be called by browsers. A test forbids social code from reading the tables directly or touching the secret key.
+- **One door to someone else's profile** (`get_profile`): it applies their settings, friendship and blocks in both directions. Defaults are private (friends only; artists to friends; recent songs to nobody; no following until they choose Everyone). A section is never wider than the profile. A blocked pair, and a person who does not exist, are indistinguishable ("not found"; friend requests answer `user_not_found`).
+- **Blocking is private:** only the blocker can list their blocks; the blocked person is never told. Blocking deletes the friendship or request and any follows between the two.
+- **Following** is allowed only on a profile set to Everyone; leaving Everyone removes followers who are not friends.
+- **Rate limits (per person, in the database):** 120 profile views a minute, 30 privacy changes an hour, 30 block changes an hour, 120 follow changes an hour; 500 follows and 200 blocks at most.
+- **Cover pictures:** public bucket by design (random names, no listing), 2 MB, JPEG / PNG / WebP by the file's first bytes (checked in the browser, on the server and by the bucket), written only inside the owner's folder (four storage policies plus a table check on the path shape). Names, bios and genres are drawn as text only.
+- **Known gaps:** blocks do not reach shared rooms, room chat, voice or old private conversations; a profile that is not shared still shows its name and picture to anyone who knows the username; a deleted account's picture files stay in Storage.
+
 ## 15. Browser security headers and CSP
 
 - Built now: `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`, `Permissions-Policy` (camera, geolocation and payment off; microphone and display capture for our own origin only).

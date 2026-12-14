@@ -27,6 +27,10 @@ export const MIGRATIONS = {
   screen: read("supabase/migrations/20261214210000_screen_share.sql"),
   messaging: read("supabase/migrations/20261214230000_messaging.sql"),
   stickersGifs: read("supabase/migrations/20261214240000_stickers_gifs.sql"),
+  socialFoundations: read("supabase/migrations/20261214250000_social_foundations.sql"),
+  // Library tables the profile reads (recent plays, followed artists). Not part of the older stacks.
+  library: read("supabase/migrations/20261213190000_liked_and_recent_tracks.sql"),
+  catalog: read("supabase/migrations/20261213230000_saved_albums_followed_artists.sql"),
 } as const;
 
 /** Reads a migration file that may not exist yet (so one test file can run on its own). */

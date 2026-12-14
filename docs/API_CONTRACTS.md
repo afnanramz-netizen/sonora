@@ -326,6 +326,17 @@ Database functions (browser to Supabase): `get_or_create_conversation`, `send_ro
 
 Pages: `/messages` (conversation list) and `/messages/<conversation id>`; a link to one message is `?message=<id>&seq=<n>` on a room or conversation page.
 
+## 9i. Profiles, privacy, follows and blocks (Phase 10A)
+
+One HTTP route (the cover picture); everything else is a database function called with the person's own login, through Server Actions (see [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md)). Pages: `/u/<username>` (anyone's profile, as the viewer is allowed to see it; your own redirects to `/profile`) and `/profile` (yours).
+
+| Endpoint | Auth | What it does |
+| --- | --- | --- |
+| `POST /api/v1/profiles/me/cover` | Signed in, same-site. Multipart form with one `file` field. | Checks the file's first bytes (JPEG, PNG or WebP, at most 2 MB), stores it in the person's own folder of the `profile-covers` bucket, points `profiles.cover_path` at it, removes the old file only after that. Returns `{ coverUrl }`. `503` "Cover pictures are not available yet on this server." until migration 13 runs. |
+| `DELETE /api/v1/profiles/me/cover` | Signed in, same-site. | Clears the cover and removes its file. |
+
+Server Actions (`src/features/social/actions.ts`): `followUserAction`, `unfollowUserAction`, `blockUserAction`, `unblockUserAction` (each `{ userId }`), `setPrivacyAction` (`{ profileVisibility, artistsVisibility, historyVisibility }`), `listFollowsAction` (`{ kind: "followers" | "following" }`, your own lists only). Database functions: `get_profile(username)`, `get_my_privacy()`, `set_my_privacy(...)`, `follow_user`, `unfollow_user`, `list_my_follows`, `block_user`, `unblock_user`, `list_blocks`. Their short error codes (`follow_not_allowed`, `cannot_follow_self`, `cannot_block_self`, `too_many_follows`, `too_many_blocks`, `invalid_privacy`, `user_not_found`, `rate_limited`) become plain sentences in `src/lib/social/failures.ts`. `send_friend_request` now answers a blocked pair with `user_not_found`.
+
 ## 10. Music playback synchronization (Phase 10)
 
 All routes need a configured, licensed music provider. Until then they return `503 unavailable`.
