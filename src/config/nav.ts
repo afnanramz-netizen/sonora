@@ -2,6 +2,7 @@ import {
   Compass,
   Home,
   Library,
+  MessageSquare,
   Radio,
   Settings,
   Users,
@@ -26,6 +27,7 @@ export const mainNav: readonly NavItem[] = [
 export const appNav: readonly NavItem[] = [
   { label: "Home", href: "/dashboard", icon: Home },
   ...mainNav,
+  { label: "Messages", href: "/messages", icon: MessageSquare },
   { label: "Settings", href: "/settings", icon: Settings },
 ];
 

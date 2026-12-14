@@ -75,6 +75,15 @@ describe("parseServerEnv", () => {
     ).toBe("wss://demo.livekit.cloud");
   });
 
+  it("reads the chat upload limit as whole megabytes from 1 to 50, and treats blank as not set", () => {
+    expect(parseServerEnv({ CHAT_MAX_UPLOAD_MB: "10" }).CHAT_MAX_UPLOAD_MB).toBe(10);
+    expect(parseServerEnv({ CHAT_MAX_UPLOAD_MB: "50" }).CHAT_MAX_UPLOAD_MB).toBe(50);
+    expect(parseServerEnv({ CHAT_MAX_UPLOAD_MB: "" }).CHAT_MAX_UPLOAD_MB).toBeUndefined();
+    for (const bad of ["0", "51", "-5", "abc", "2.5"]) {
+      expect(() => parseServerEnv({ CHAT_MAX_UPLOAD_MB: bad }), bad).toThrow(InvalidEnvError);
+    }
+  });
+
   it("ignores variables it does not know, so nothing unexpected is passed on", () => {
     const env = parseServerEnv({ SOMETHING_ELSE: "x", PATH: "/usr/bin" });
     expect(env).toEqual({});

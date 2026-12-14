@@ -784,6 +784,33 @@ dialog.sn-drawer[data-closing="true"] > .sn-drawer-panel {
   -webkit-backdrop-filter: blur(14px) saturate(1.2);
 }
 
+/*
+ * Messaging (Phase 9). A message that was linked to, or jumped to, glows briefly so the
+ * eye finds it. With reduced motion it simply stays softly tinted instead of fading.
+ */
+.sn-flash {
+  animation: sn-flash 2.2s ease-out 1 both;
+}
+@keyframes sn-flash {
+  from {
+    background-color: color-mix(in srgb, var(--accent) 32%, transparent);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sn-flash {
+    animation: none;
+    background-color: color-mix(in srgb, var(--accent) 16%, transparent);
+  }
+}
+/* A chat list that keeps its place while older messages are added above it. */
+.sn-chat-scroll {
+  overflow-anchor: none;
+  overscroll-behavior: contain;
+}
+
 /* A gentler version of `feather` for the large landing scene: only the outer edge fades. */
 @utility feather-soft {
   -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 80%, transparent 100%);

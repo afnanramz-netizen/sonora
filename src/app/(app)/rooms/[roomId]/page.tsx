@@ -12,6 +12,7 @@ import { LiveRoomView } from "@/features/live-rooms/components/live-room-view";
 import { RoomView } from "@/features/rooms/components/room-view";
 import { getAuthUser } from "@/lib/auth/session";
 import { loginUrlWithNext } from "@/lib/auth/redirect";
+import { parseMessageLink } from "@/lib/messaging/text";
 import { parseSpotifyStatus } from "@/lib/music/spotify/status";
 import { roomIds } from "@/lib/mock-data/rooms";
 import { isLiveRoomId } from "@/lib/rooms/invite";
@@ -66,6 +67,8 @@ async function RoomLoader({ params, searchParams }: RoomPageProps) {
   const query = await searchParams;
   const raw = query.spotify;
   const spotifyStatus = parseSpotifyStatus(Array.isArray(raw) ? raw[0] : raw);
+  const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value) ?? null;
+  const messageLink = parseMessageLink({ get: (name) => first(query[name]) });
   const { url, publishableKey } = getSupabasePublicConfig();
 
   return (
@@ -74,6 +77,7 @@ async function RoomLoader({ params, searchParams }: RoomPageProps) {
       live={{ supabaseUrl: url, publishableKey }}
       spotifyConfigured={getSpotifyConfig() !== null}
       spotifyStatus={spotifyStatus}
+      messageLink={messageLink}
     />
   );
 }

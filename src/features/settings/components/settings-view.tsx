@@ -23,9 +23,9 @@ import { THEME_LABELS } from "@/lib/theme/theme";
 import { SignOutForm } from "@/features/auth/components/sign-out-button";
 import { formatMemberSince } from "@/lib/profiles/profile";
 import { useDemoSettings } from "../settings-store";
+import type { SettingsTab } from "../tabs";
+import { ChatNotificationSettings } from "@/features/messaging/components/chat-notification-settings";
 import { ChangePasswordForm } from "./change-password-form";
-
-type SettingsTab = "account" | "appearance" | "notifications" | "audio" | "privacy" | "profile";
 
 const tabs = [
   { id: "account", label: "Account" },
@@ -53,7 +53,7 @@ const divider = "border-t border-border pt-5";
  * The theme is saved in this browser. The notification, audio and privacy
  * switches are saved in this browser only and do nothing yet: they say so.
  */
-export function SettingsView() {
+export function SettingsView({ initialTab = "account" }: { initialTab?: SettingsTab }) {
   const toast = useToast();
   const reduceMotion = useReducedMotion();
   const { preference, theme, setPreference } = useTheme();
@@ -61,13 +61,13 @@ export function SettingsView() {
   const { settings, update, reset } = useDemoSettings();
   const { viewer } = useViewer();
   const { profile } = viewer;
-  const [tab, setTab] = useState<SettingsTab>("account");
+  const [tab, setTab] = useState<SettingsTab>(initialTab);
 
   return (
     <div>
       <PageHeader
         title="Settings"
-        description="Your account and profile are real. Theme, notification, audio and privacy choices are saved on this device only, and the last three do not change anything yet."
+        description="Your account, profile and chat notifications are real. Theme, other notification, audio and privacy choices are saved on this device only, and the last three do not change anything yet."
         actions={
           <Button
             variant="secondary"
@@ -174,8 +174,10 @@ export function SettingsView() {
           </>
         ) : null}
 
+        {tab === "notifications" ? <ChatNotificationSettings /> : null}
+
         {tab === "notifications" ? (
-          <Section title="Notifications" description="Choose what is worth an alert. Saved on this device only; nothing is sent yet.">
+          <Section title="Other notifications" description="Friend requests, room invites and more. Saved on this device only; nothing is sent yet.">
             <Switch label="Friend requests" description="When someone asks to be your friend." checked={settings.notifyFriendRequests} onCheckedChange={(v) => update("notifyFriendRequests", v)} />
             <div className={divider}>
               <Switch label="Room invites" description="When a friend invites you to a room." checked={settings.notifyRoomInvites} onCheckedChange={(v) => update("notifyRoomInvites", v)} />

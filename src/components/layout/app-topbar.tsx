@@ -16,14 +16,15 @@ import { Drawer } from "@/components/ui/drawer";
 import { IconButton } from "@/components/ui/icon-button";
 import { appNav, isActivePath } from "@/config/nav";
 import { SignOutRowButton } from "@/features/auth/components/sign-out-button";
+import { MessagesLink, MessagesUnreadBadge, MessagesUnreadDot } from "@/features/messaging/components/unread-badge";
 import { hueFromId } from "@/lib/profiles/profile";
 import { cn } from "@/lib/utils/cn";
 
 import { NotificationsMenu } from "./notifications-menu";
 
 /**
- * Top bar of the signed-in area: a reminder that rooms and friends are still
- * demo content on the left, quick actions on the right. On phones it also carries the logo and the menu that
+ * Top bar of the signed-in area: a reminder that the sample rooms are
+ * demo content on the left, quick actions (messages, notifications) on the right. On phones it also carries the logo and the menu that
  * reaches Settings and Profile.
  */
 export function AppTopbar() {
@@ -40,13 +41,14 @@ export function AppTopbar() {
         <Logo />
       </div>
       <div className="hidden lg:block">
-        <Badge tone="demo">Notifications and sample rooms are demo content</Badge>
+        <Badge tone="demo">Sample rooms are demo content</Badge>
       </div>
 
       <div className="ml-auto flex items-center gap-2 sm:gap-3">
         <Button size="sm" onClick={openCreateRoom} className="max-sm:hidden">
           <Plus className="size-4" aria-hidden="true" /> Create Room
         </Button>
+        <MessagesLink />
         <NotificationsMenu />
         <ThemeToggle className="max-sm:hidden" />
         <Link
@@ -56,8 +58,9 @@ export function AppTopbar() {
         >
           <Avatar name={profile.displayName} hue={hue} src={profile.avatarUrl} size="md" status="online" />
         </Link>
-        <IconButton label="Open menu" tone="glass" className="lg:hidden" onClick={() => setMenuOpen(true)}>
+        <IconButton label="Open menu" tone="glass" className="relative lg:hidden" onClick={() => setMenuOpen(true)}>
           <Menu className="size-5" aria-hidden="true" />
+          <MessagesUnreadDot />
         </IconButton>
       </div>
 
@@ -89,6 +92,7 @@ export function AppTopbar() {
               >
                 <item.icon className="size-5" aria-hidden="true" />
                 {item.label}
+                {item.href === "/messages" ? <MessagesUnreadBadge className="ml-auto" /> : null}
               </Link>
             );
           })}

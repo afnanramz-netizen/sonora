@@ -307,6 +307,22 @@ No new HTTP route. Screen sharing reuses `GET /api/v1/voice/ice?roomId=<uuid>` a
 
 Database functions (browser to Supabase, no HTTP route of ours): `start_screen_share`, `stop_screen_share`, `screen_share_heartbeat`, `get_screen_share`, `end_screen_share`, `send_screen_signal`. Their short error codes (`someone_is_presenting`, `room_closed`, `not_allowed`, `nobody_presenting`, `too_many_signals`, `signal_too_large`, `invalid_signal`) are turned into plain sentences by `src/lib/screen/errors.ts`. Details in [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md).
 
+## 9h. Messaging (Phase 9)
+
+Three HTTP routes (for files); everything else is a database function called with the member's own login (see [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md)) and three kinds of private live channel. All three routes check, in this order: the server is set up, the request comes from a SONORA page (writes), the person is signed in. Answers are never cached.
+
+| Endpoint | Auth | What it does |
+| --- | --- | --- |
+| `POST /api/v1/chat/attachments` | Signed in, same-site. Body `{ roomId \| conversationId, fileName, size }`. | Checks the file (allowlist, extension, size against `CHAT_MAX_UPLOAD_MB`), removes this person's abandoned uploads, asks the database to approve it (membership, friendship, rate, pending cap), and returns `{ attachmentId, path, uploadUrl, fileName, mimeType, kind }`. The upload URL is a short-lived Storage ticket for that ONE path. `400` input, `401`, `403`, `404`, `409` room closed, `429`, `503` not set up. |
+| `POST /api/v1/chat/attachments/<id>` | Signed in, same-site, the uploader. | Step 2: reads the file's first bytes through a range request and refuses a file that is not what its type says (it is deleted), then asks the database to compare Storage's own record (size, type) with what was approved, and marks the file ready. |
+| `GET /api/v1/chat/attachments/<id>` | Signed in; the person must be able to read the message (or be the uploader before sending). | Returns `{ url, expiresAt, fileName, mimeType, sizeBytes, kind }`: a signed link that lasts 5 minutes (documents download under their own name). |
+| `DELETE /api/v1/chat/attachments/<id>` | Signed in, same-site, the uploader. | Cancels or discards a file that is not in a message, and removes its bytes. |
+| `DELETE /api/v1/chat/messages/<id>` | Signed in, same-site. The database decides who may (the author; in a room also the host or a Moderator). | Deletes the message (the text, reactions and mentions go; a "deleted" marker stays) and removes its files from Storage with the same person's login. Returns `{ files, filesRemoved }`. |
+
+Database functions (browser to Supabase): `get_or_create_conversation`, `send_room_message`, `send_direct_message`, `edit_message`, `toggle_reaction`, `pin_message`, `list_room_messages`, `list_direct_messages`, `list_pinned_messages`, `list_conversations`, `get_conversation`, `get_message`, `search_messages`, `list_shared_files`, `mark_room_read`, `mark_conversation_read`, `set_room_chat_muted`, `set_conversation_muted`, `get_chat_summary`, `list_notifications`, `mark_notifications_read`, `get_notification_preferences`, `set_notification_preferences`, `touch_presence`. Their short error codes (`not_allowed`, `not_friends`, `room_closed`, `rate_limited`, `too_long`, `empty_message`, `invalid_reply`, `invalid_attachment`, `too_many_attachments`, `file_type_not_allowed`, `file_too_large`, `too_many_pending`, `too_many_pins`, `not_found`, `upload_missing`, `upload_mismatch`, `invalid_emoji`, `invalid_query`) are turned into plain sentences by `src/lib/messaging/errors.ts`.
+
+Pages: `/messages` (conversation list) and `/messages/<conversation id>`; a link to one message is `?message=<id>&seq=<n>` on a room or conversation page.
+
 ## 10. Music playback synchronization (Phase 10)
 
 All routes need a configured, licensed music provider. Until then they return `503 unavailable`.

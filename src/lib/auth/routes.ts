@@ -10,6 +10,7 @@ export const PROTECTED_PREFIXES = [
   "/discover",
   "/rooms",
   "/friends",
+  "/messages",
   "/library",
   "/playlists",
   "/albums",

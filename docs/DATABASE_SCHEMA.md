@@ -512,3 +512,33 @@ File: `supabase/migrations/20261214210000_screen_share.sql`. Safe to run twice; 
 
 **Live channels (private):** `screen:<room id>` (members receive "who is presenting changed") and `screen-signal:<room id>:<user id>` (only that user, and only while a member). There is no insert policy for broadcast messages, so a browser cannot send on either.
 
+## Phase 9 additions (migration 11, built 2026-12-14, **run on the live project by the owner on 2026-12-14**; tables, functions, bucket and policies confirmed present)
+
+File: `supabase/migrations/20261214230000_messaging.sql`. Safe to run twice; it only adds. Full reasoning in [PHASE9_MESSAGING.md](PHASE9_MESSAGING.md). Before it ran, every chat part said "not available yet" and the rest of the app was unaffected.
+
+**The older plan in sections 3.7, 3.8 and 3.12 above (`messages`, `message_attachments`, `notifications`) is replaced by the tables below.** The shapes differ (one table for room and private messages, files that are checked before use, rolled-up notifications).
+
+**All 11 tables have Row Level Security on, no policy and no table rights for browsers.** Everything is read and written through functions.
+
+| Table | What it holds |
+| --- | --- |
+| `conversations` | One private conversation per pair of friends: `user_a < user_b` (unique pair), `last_message_at` (null until the first message, so the other person does not see an empty conversation). |
+| `conversation_participants` | `(conversation_id, user_id)`: `last_read_seq`, `last_read_at`, `viewing_until` (looking at it now: no notification), `muted`. |
+| `chat_room_state` | `(room_id, user_id)`: the same read and mute state for a room's chat. Deleted when the person leaves the room. |
+| `messages` | `id`, `seq` (one increasing number: stable order and paging cursor), exactly one of `room_id` / `conversation_id`, `sender_id`, `body` (plain text, at most 4,000 characters), `reply_to`, `created_at`, `edited_at`, `deleted_at` (a deleted message stays as a marker with no text), `pinned_at`, `pinned_by` (rooms only). |
+| `message_reactions` | `(message_id, user_id, emoji)` is the primary key: one reaction per person and emoji; emoji limited to 👍 ❤️ 😂 🎉 😮 😢 🔥 👀 by a check. |
+| `message_mentions` | `(message_id, user_id)`: people @-mentioned who can read the message, never the sender. |
+| `message_attachments` | A file: `storage_path` (unique), `file_name`, `mime_type`, `size_bytes` (1 byte to 50 MB), `uploader_id`, room or conversation, `status` `pending` then `ready` (with `verified_at`), `message_id` once sent. |
+| `notifications` | `kind` (`direct_message`, `room_message`, `mention`, `reaction`), `group_key` (a partial unique index allows one UNREAD row per person and group, so many messages roll into one line with a `count`), `actor_id`, where it points, a short `preview`, `read_at`. |
+| `notification_preferences` | One row per person: four on/off switches. No row means all on. |
+| `user_presence` | `last_seen_at` for the online dot. Only friends can see it, through a function. |
+| `chat_budget` | `(user_id, bucket)`: the per-person rate-limit counters. |
+
+**Functions** (all `security definer`, empty `search_path`, signed-in only, none callable by `anon`): `get_or_create_conversation`, `touch_presence`, `send_room_message`, `send_direct_message`, `edit_message`, `delete_message` (returns the storage paths of its files), `toggle_reaction`, `pin_message`, `list_room_messages`, `list_pinned_messages`, `list_direct_messages`, `get_conversation`, `list_conversations`, `get_message`, `search_messages`, `list_shared_files`, `mark_room_read`, `mark_conversation_read`, `set_room_chat_muted`, `set_conversation_muted`, `get_chat_summary`, `list_notifications`, `mark_notifications_read`, `get/set_notification_preferences`, and for files `prepare_attachment`, `get_pending_attachment`, `complete_attachment`, `discard_attachment`, `take_stale_attachments`, `get_attachment_access`. Internal helpers (rate limits, cleaning the text, building a message, announcing) cannot be called by browsers.
+
+**Storage:** a private bucket `chat-media` (50 MB, 16 allowed types) with insert, select and delete policies tied to the database's approvals; see the migration and the report. Paths: `room/<room id>/<uploader id>/<uuid>.<ext>` and `dm/<conversation id>/<uploader id>/<uuid>.<ext>`.
+
+**Triggers:** removing a `room_members` row deletes that person's `chat_room_state` and the room's notifications for them.
+
+**Live channels (private):** `chat:room:<room id>` (members), `chat:conv:<conversation id>` (the two people), `inbox:<user id>` (that person only). Messages, edits, deletes, pins, reactions and read receipts are sent by the database functions with `realtime.send`; a browser can only send presence ("is typing") on a chat channel it may join.
+

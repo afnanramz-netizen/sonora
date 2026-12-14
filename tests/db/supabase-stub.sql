@@ -29,7 +29,9 @@ create table storage.objects (
   id uuid primary key default gen_random_uuid(),
   bucket_id text references storage.buckets (id),
   name text not null,
-  owner_id text
+  owner_id text,
+  -- Real Storage records the object's size and type here ({"size": 1234, "mimetype": "image/png"}).
+  metadata jsonb
 );
 alter table storage.objects enable row level security;
 -- storage.foldername('a/b/c.png') = {a,b}

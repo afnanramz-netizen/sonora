@@ -17,6 +17,7 @@ import { leaveRoomAction } from "@/features/live-rooms/actions";
 import type { RoomLiveConfig } from "@/features/live-rooms/hooks/use-room-live";
 import { useRoomItemDetails } from "@/features/live-rooms/hooks/use-room-item-details";
 import { useRoomSessionStore } from "@/features/room-session/room-session-provider";
+import { RoomChatCard } from "@/features/messaging/components/room-chat-card";
 import { useRoomSession } from "@/features/room-session/use-room-session";
 import { ScreenPanel } from "@/features/screen/components/screen-panel";
 import { VoicePanel } from "@/features/voice/components/voice-panel";
@@ -61,11 +62,14 @@ export function LiveRoomView({
   live,
   spotifyConfigured,
   spotifyStatus,
+  messageLink = null,
 }: {
   initial: RoomSnapshot;
   live: RoomLiveConfig | null;
   spotifyConfigured: boolean;
   spotifyStatus: SpotifyStatus | null;
+  /** A message this page was opened to (from a "copy link" or a search result). */
+  messageLink?: { id: string; seq: number } | null;
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -294,6 +298,14 @@ export function LiveRoomView({
             onlineIds={onlineIds}
             presenceLive={presenceLive}
             onChanged={() => void refetch()}
+          />
+          <RoomChatCard
+            roomId={room.id}
+            roomName={room.name}
+            members={members}
+            canModerate={viewer.role === "host" || viewer.role === "co_host"}
+            closed={closed}
+            jumpTo={messageLink}
           />
           <ActivityPanel events={events} viewerId={viewer.id} titleOf={room.source === "youtube" ? titleOfSong : undefined} />
           <GlassCard as="section" aria-labelledby="source-heading" padded>

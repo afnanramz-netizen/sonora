@@ -8,6 +8,7 @@ import { useViewer } from "@/components/providers/auth-provider";
 import { Avatar } from "@/components/ui/avatar";
 import { appNav, isActivePath } from "@/config/nav";
 import { SignOutRowButton } from "@/features/auth/components/sign-out-button";
+import { MessagesUnreadBadge } from "@/features/messaging/components/unread-badge";
 import { hueFromId } from "@/lib/profiles/profile";
 import { cn } from "@/lib/utils/cn";
 
@@ -53,6 +54,7 @@ export function AppSidebar() {
                   aria-hidden="true"
                 />
                 {item.label}
+                {item.href === "/messages" ? <MessagesUnreadBadge className="ml-auto" /> : null}
               </Link>
             );
           })}

@@ -45,7 +45,7 @@ describe("pages: the signed-in area is closed to visitors", () => {
 describe("API routes: every route checks who is asking", () => {
   /** Public on purpose: nothing personal in the answer. Adding to this list needs a reason. */
   const PUBLIC_ROUTES = new Set(["src/app/api/health/route.ts", "src/app/api/v1/playback/clock/route.ts"]);
-  const GUARDED = /guardLibraryRequest|guardMusicRequest|guardSpotifyRequest|getAuthUser|handleCatalog(List|Status|Resolve)|handleArtist|handleArtistAlbums|handleAlbum/;
+  const GUARDED = /guardLibraryRequest|guardMusicRequest|guardSpotifyRequest|guardChatRequest|getAuthUser|handleCatalog(List|Status|Resolve)|handleArtist|handleArtistAlbums|handleAlbum/;
   const routes = filesUnder("src/app/api", /^route\.ts$/);
 
   it("finds the routes", () => {
@@ -67,9 +67,33 @@ describe("API routes: every route checks who is asking", () => {
     it(`${label} refuses cross-site writes if it changes anything`, () => {
       const text = read(route);
       const writes = /export async function (POST|PUT|PATCH|DELETE)/.test(text);
-      if (writes) expect(text).toMatch(/isSameOriginRequest|guardLibraryRequest|guardMusicRequest|guardSpotifyRequest/);
+      if (writes) expect(text).toMatch(/isSameOriginRequest|guardLibraryRequest|guardMusicRequest|guardSpotifyRequest|guardChatRequest/);
     });
   }
+
+  it("keeps the chat routes' own guard strict: set up, same site for writes, signed in, in that order", () => {
+    const text = read("src/lib/messaging/route-support.ts");
+    const configured = text.indexOf("isSupabaseConfigured()");
+    const sameSite = text.indexOf("isSameOriginRequest(");
+    const signedIn = text.indexOf("await getAuthUser()");
+    expect(configured).toBeGreaterThan(-1);
+    expect(sameSite).toBeGreaterThan(configured);
+    expect(signedIn).toBeGreaterThan(sameSite);
+    // The secret key is never used by chat.
+    expect(text).not.toMatch(/SUPABASE_SECRET_KEY|getSupabaseAdminConfig|service_role/);
+  });
+
+  it("never draws chat content as HTML (messages are text, always)", () => {
+    for (const file of filesUnder("src/lib/messaging", /\.ts$/).concat(filesUnder("src/features/messaging", /\.tsx?$/), ["src/components/layout/notifications-menu.tsx"])) {
+      expect(read(file), file).not.toMatch(/dangerouslySetInnerHTML|\.innerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function\(/);
+    }
+  });
+
+  it("never lets any chat code touch the Supabase secret key", () => {
+    for (const file of filesUnder("src/lib/messaging", /\.ts$/).concat(filesUnder("src/features/messaging", /\.tsx?$/), filesUnder("src/app/api/v1/chat", /\.ts$/))) {
+      expect(read(file), file).not.toMatch(/SUPABASE_SECRET_KEY|getSupabaseAdminConfig|service_role|secretKey/);
+    }
+  });
 
   it("keeps the shared catalog handlers behind the library guard, one guard per handler", () => {
     const text = read("src/lib/library/catalog-handlers.ts");

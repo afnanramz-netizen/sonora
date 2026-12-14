@@ -16,6 +16,7 @@ import { hueFromId } from "@/lib/profiles/profile";
 import { formatDate } from "@/lib/format";
 import type { Friend, FriendRequest, FriendsOverview } from "@/types/friends";
 import { removeFriendshipAction, respondFriendRequestAction } from "@/features/friends/actions";
+import { MessageFriendButton } from "@/features/messaging/components/message-friend-button";
 
 import { AddFriendModal } from "./add-friend-modal";
 import { useFriends } from "../use-friends";
@@ -171,10 +172,13 @@ export function FriendsView({ initial }: { initial: FriendsOverview }) {
                             </Button>
                           </>
                         ) : (
-                          <Button size="sm" variant="ghost" onClick={() => setConfirmingRemove(friend.friendshipId)} className="text-ink-faint hover:text-danger">
-                            <UserMinus className="size-4" aria-hidden="true" /> Remove
-                            <span className="sr-only"> {friend.displayName}</span>
-                          </Button>
+                          <>
+                            <MessageFriendButton friendId={friend.userId} name={friend.displayName} />
+                            <Button size="sm" variant="ghost" onClick={() => setConfirmingRemove(friend.friendshipId)} className="text-ink-faint hover:text-danger">
+                              <UserMinus className="size-4" aria-hidden="true" /> Remove
+                              <span className="sr-only"> {friend.displayName}</span>
+                            </Button>
+                          </>
                         )
                       }
                     />

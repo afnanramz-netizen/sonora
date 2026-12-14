@@ -25,6 +25,7 @@ export const MIGRATIONS = {
   listening: read("supabase/migrations/20261214180000_listening_engine.sql"),
   voice: read("supabase/migrations/20261214200000_voice_chat.sql"),
   screen: read("supabase/migrations/20261214210000_screen_share.sql"),
+  messaging: read("supabase/migrations/20261214230000_messaging.sql"),
 } as const;
 
 /** Reads a migration file that may not exist yet (so one test file can run on its own). */

@@ -8,6 +8,7 @@
  */
 import "server-only";
 
+import { maxUploadBytes } from "@/lib/messaging/files";
 import { readVoiceIceConfig, type VoiceIceConfig } from "@/lib/voice/ice-config";
 
 import { publicEnv } from "./env.public";
@@ -83,6 +84,11 @@ export function getVoiceIceConfig(): VoiceIceConfig {
     VOICE_TURN_SECRET: env.VOICE_TURN_SECRET,
     VOICE_TURN_TTL_SECONDS: env.VOICE_TURN_TTL_SECONDS,
   });
+}
+
+/** Chat file uploads: the largest file allowed, in bytes (25 MB unless CHAT_MAX_UPLOAD_MB says otherwise; never above 50 MB). */
+export function getChatConfig(): { maxUploadBytes: number } {
+  return { maxUploadBytes: maxUploadBytes(serverEnv().CHAT_MAX_UPLOAD_MB) };
 }
 
 /**
