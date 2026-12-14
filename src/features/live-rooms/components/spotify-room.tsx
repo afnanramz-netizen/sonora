@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { FormAlert } from "@/components/ui/form-alert";
 import { GlassCard } from "@/components/ui/glass-card";
+import { useListeningBeat } from "@/features/insights/use-listening-beat";
 import { recordPlay } from "@/features/library/record-play";
 import {
   loadSpotifySdk,
@@ -15,6 +16,7 @@ import {
   type SpotifyPlayerState,
   type SpotifyWebPlayer,
 } from "@/features/live-rooms/spotify-sdk";
+import { spotifyTrackIdFromUri } from "@/lib/insights/parse";
 import { externalItemUrl } from "@/lib/music/sources/queue-input";
 import { spotifyStatusMessage, type SpotifyStatus } from "@/lib/music/spotify/status";
 import type { SpotifyTrackView } from "@/lib/music/spotify/api";
@@ -62,6 +64,9 @@ export function SpotifyRoom({
     return { tone: message.tone === "error" ? "danger" : message.tone, text: message.text };
   });
   const [tracks, setTracks] = useState<Readonly<Record<string, SpotifyTrackView | "unavailable">>>({});
+
+  // Listening time: only while this member's own Spotify player says it is playing, and the song must be one in the room's queue (the database checks that too).
+  useListeningBeat({ roomId, active: now !== null && !now.paused, trackId: spotifyTrackIdFromUri(now?.track_window?.current_track?.uri) });
 
   const playerRef = useRef<SpotifyWebPlayer | null>(null);
   const tokenRef = useRef<{ token: string; expiresAt: number } | null>(null);

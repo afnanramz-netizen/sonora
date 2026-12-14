@@ -337,6 +337,16 @@ One HTTP route (the cover picture); everything else is a database function calle
 
 Server Actions (`src/features/social/actions.ts`): `followUserAction`, `unfollowUserAction`, `blockUserAction`, `unblockUserAction` (each `{ userId }`), `setPrivacyAction` (`{ profileVisibility, artistsVisibility, historyVisibility }`), `listFollowsAction` (`{ kind: "followers" | "following" }`, your own lists only). Database functions: `get_profile(username)`, `get_my_privacy()`, `set_my_privacy(...)`, `follow_user`, `unfollow_user`, `list_my_follows`, `block_user`, `unblock_user`, `list_blocks`. Their short error codes (`follow_not_allowed`, `cannot_follow_self`, `cannot_block_self`, `too_many_follows`, `too_many_blocks`, `invalid_privacy`, `user_not_found`, `rate_limited`) become plain sentences in `src/lib/social/failures.ts`. `send_friend_request` now answers a blocked pair with `user_not_found`.
 
+## 9j. The listening record and Insights (Phase 10B)
+
+One HTTP route (genres); everything else is a database function called with the person's own login (the heartbeat directly from the browser, the rest through Server Actions and server pages). Page: `/insights` (your own record only; the address takes `?range=7d|30d|month|lastmonth|year` or `?from=YYYY-MM-DD&to=YYYY-MM-DD`, anything else becomes the last 7 days).
+
+| Endpoint | Auth | What it does |
+| --- | --- | --- |
+| `GET /api/v1/insights/genres?from=&to=` | Signed in (the library guard), same-site. Dates must be real, in order, at most 366 days. | Reads the person's own 40 most-listened Spotify songs in the range from the database, then asks Spotify NOW, with the person's own connection, for those songs and their artists, and returns `{ status, message, genres[{genre, seconds}], songs, coveredSongs, coveredSeconds, totalSeconds }`. Nothing from Spotify is stored. `status` is `ok`, `empty`, `not_connected`, `reconnect`, `not_allowed`, `rate_limited` or `unavailable`, each with a plain sentence. |
+
+Database functions: `listening_heartbeat(room, page id, playing, visible, song)` returns `counted` or `replaced` (it takes no minutes or totals from anyone; see the rules in [PHASE10B_LISTENING_RECORD.md](PHASE10B_LISTENING_RECORD.md)), `get_listening_summary(from, to)`, `get_listening_top_tracks(from, to, limit)`, `clear_my_listening_history()`, `get_my_time_zone()`, `set_my_time_zone(zone)`. Server Actions (`src/features/insights/actions.ts`): `setTimeZoneAction`, `clearListeningHistoryAction`. Short error codes (`not_member`, `room_closed`, `invalid_range`, `invalid_time_zone`, `rate_limited`) become plain sentences.
+
 ## 10. Music playback synchronization (Phase 10)
 
 All routes need a configured, licensed music provider. Until then they return `503 unavailable`.

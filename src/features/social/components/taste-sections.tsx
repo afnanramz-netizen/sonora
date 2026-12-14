@@ -12,10 +12,10 @@ import type { ResolvedTrack } from "@/lib/music/library/types";
 import type { ArtistResult } from "@/lib/music/search/types";
 import type { RecentPlay } from "@/lib/social/types";
 
-type Loaded<T> = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; items: T[] };
+export type Loaded<T> = { state: "loading" } | { state: "error"; message: string } | { state: "ready"; items: T[] };
 
 /** Reads details for a list of ids from SONORA's own read routes, with the viewer's own connection. Cleans up if the page is left. */
-function useResolved<T>(url: string | null): Loaded<T> {
+export function useResolved<T>(url: string | null): Loaded<T> {
   const [result, setResult] = useState<{ url: string; value: Loaded<T> } | null>(null);
 
   useEffect(() => {

@@ -343,6 +343,16 @@ Note on the Supabase **publishable** key: it is meant to be public. It is safe *
 - **Cover pictures:** public bucket by design (random names, no listing), 2 MB, JPEG / PNG / WebP by the file's first bytes (checked in the browser, on the server and by the bucket), written only inside the owner's folder (four storage policies plus a table check on the path shape). Names, bios and genres are drawn as text only.
 - **Known gaps:** blocks do not reach shared rooms, room chat, voice or old private conversations; a profile that is not shared still shows its name and picture to anyone who knows the username; a deleted account's picture files stay in Storage.
 
+### 14p. The listening record (Phase 10B)
+
+- **Browsers cannot touch the tables.** `listening_sessions`, `listening_days`, `listening_tracks` and `listening_companions` have Row Level Security on, no policy and no rights; every read and write is a function that reads `auth.uid()` itself (`search_path = ''`). A test forbids code from reading them directly or touching the secret key.
+- **Nobody can submit minutes.** The only write path is `listening_heartbeat`, which accepts presence (room, page id, playing, visible, song) and credits only the real time since the person's previous heartbeat, at most 45 seconds, only if both were good, one session at a time, rate limited, and serialised per person. A test forbids the browser code from ever sending seconds, totals or progress. The record cannot exceed one second per real second.
+- **A claimed song only counts if it belongs:** YouTube songs come from the room's own saved state; a Spotify song must be in that room's queue. The page cannot name any other song.
+- **Membership and room state are re-checked on every heartbeat** (member, open room, YouTube playing state), so a removed member or a closed room earns nothing.
+- **Privacy:** only the person can read their record; companions never include blocked people either way; nothing is shown to anyone else in this step. Genres are looked up fresh with the person's own Spotify connection and never stored, so a genre cannot be planted. A person can erase their whole record at any time.
+- **Rate limits (per person, in the database):** heartbeat 8 a minute, summary reads 60 a minute, time zone 20 an hour, clear 5 an hour.
+- **Known gaps:** Spotify time is the player's word only (labelled so); a determined person can send false "playing" heartbeats, bounded to real time, one place at a time, in a room they belong to.
+
 ## 15. Browser security headers and CSP
 
 - Built now: `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`, `Permissions-Policy` (camera, geolocation and payment off; microphone and display capture for our own origin only).

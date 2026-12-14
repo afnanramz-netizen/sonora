@@ -123,8 +123,8 @@ describe("Server Actions: every action checks who is acting", () => {
   // Any source file that starts with "use server", whatever it is called.
   const files = filesUnder("src", /\.tsx?$/).filter((file) => read(file).trimStart().startsWith('"use server"'));
 
-  it("finds the action files (auth, library, catalog, rooms, room admin, invitations, friends, playlists, profiles, social)", () => {
-    expect(files.length).toBe(10);
+  it("finds the action files (auth, library, catalog, rooms, room admin, invitations, friends, playlists, profiles, social, insights)", () => {
+    expect(files.length).toBe(11);
   });
 
   for (const file of files) {
@@ -172,5 +172,44 @@ describe("social code (privacy, follows, blocks, profiles)", () => {
   it("protects the profile pages", () => {
     expect(PROTECTED_PREFIXES).toContain("/u");
     expect(PROTECTED_PREFIXES).toContain("/profile");
+  });
+});
+
+describe("insights code (the listening record and its page)", () => {
+  const files = filesUnder("src/lib/insights", /\.ts$/).concat(filesUnder("src/features/insights", /\.tsx?$/), filesUnder("src/app/api/v1/insights", /\.ts$/), filesUnder("src/app/(app)/insights", /\.tsx?$/));
+
+  it("finds the insights files", () => {
+    expect(files.length).toBeGreaterThan(12);
+  });
+
+  it("never touches the Supabase secret key", () => {
+    for (const file of files) expect(read(file), file).not.toMatch(/SUPABASE_SECRET_KEY|getSupabaseAdminConfig|service_role|secretKey/);
+  });
+
+  it("never draws anything as HTML", () => {
+    for (const file of files) expect(read(file), file).not.toMatch(/dangerouslySetInnerHTML|\.innerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function\(/);
+  });
+
+  it("never reads or writes the listening tables directly: only through database functions", () => {
+    for (const file of files) expect(read(file), file).not.toMatch(/\.from\(["'](listening_sessions|listening_days|listening_tracks|listening_companions|user_privacy)["']\)/);
+  });
+
+  it("never sends minutes, totals or progress to the database: the heartbeat carries only presence", () => {
+    const text = read("src/features/insights/use-listening-beat.ts");
+    const call = text.slice(text.indexOf('rpc("listening_heartbeat"'), text.indexOf("});", text.indexOf('rpc("listening_heartbeat"')));
+    expect(call).toContain("p_room_id");
+    expect(call).toContain("p_session_id");
+    expect(call).toContain("p_playing");
+    expect(call).toContain("p_visible");
+    expect(call).toContain("p_track");
+    expect(call).not.toMatch(/seconds|minutes|total|credit|progress|duration/i);
+  });
+
+  it("guards the genre route first, and protects the page", () => {
+    const route = read("src/app/api/v1/insights/genres/route.ts");
+    expect(route.indexOf("guardLibraryRequest(request)")).toBeGreaterThan(-1);
+    expect(route.indexOf("guardLibraryRequest(request)")).toBeLessThan(route.indexOf("resolveSpotifyAccess("));
+    expect(route.indexOf("guardLibraryRequest(request)")).toBeLessThan(route.indexOf("createSupabaseServerClient()"));
+    expect(PROTECTED_PREFIXES).toContain("/insights");
   });
 });

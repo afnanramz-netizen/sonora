@@ -559,3 +559,11 @@ File: `supabase/migrations/20261214250000_social_foundations.sql`. Safe to run t
 - **Storage:** bucket `profile-covers` (public by address, 2 MB, JPEG / PNG / WebP) with insert, select, update and delete policies tied to the person's own folder.
 - **Functions** (all `security definer`, empty `search_path`; signed-in only): `get_profile`, `get_my_privacy`, `set_my_privacy`, `follow_user`, `unfollow_user`, `list_my_follows`, `block_user`, `unblock_user`, `list_blocks`. **Helpers** (browsers cannot call them): `is_blocked_between`, `effective_privacy`, `friend_ids`, `rule_allows`.
 - **Replaced:** `send_friend_request(text)` (same name and arguments; a blocked pair is answered with `user_not_found`).
+
+## Phase 10B additions (migration 14, built 2026-12-15, **run on the live project by the owner on 2026-12-15**; tables, column and functions confirmed present)
+
+File: `supabase/migrations/20261214260000_listening_record.sql`. Safe to run twice; run it after migrations 1 to 13. Full reasoning and the counting rules in [PHASE10B_LISTENING_RECORD.md](PHASE10B_LISTENING_RECORD.md).
+
+- **New column:** `user_privacy.time_zone` (null = UTC; shape check plus a function that asks the database whether it knows the zone).
+- **New tables (RLS on, no policy, no browser rights):** `listening_sessions` (page id, room kept as null if deleted, source youtube/spotify, `last_beat_at`, `last_ok`, credited / shared / night seconds, `qualified_at`), `listening_days` (`user_id`, `day`, `source` primary key; seconds, shared, night, qualifying sessions), `listening_tracks` (`user_id`, `day`, `provider`, `track_id`; id format checked), `listening_companions` (`user_id`, `day`, `other_user_id`; not self). All delete with the account.
+- **Functions** (all `security definer`, empty `search_path`; signed-in only): `listening_heartbeat`, `get_listening_summary`, `get_listening_top_tracks`, `clear_my_listening_history`, `get_my_time_zone`, `set_my_time_zone`. **Helper** (browsers cannot call it): `valid_time_zone`.

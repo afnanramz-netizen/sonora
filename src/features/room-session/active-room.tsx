@@ -16,6 +16,7 @@ import { chooseVideoMode, dockSide, floatingVoiceVisible, isRoomPage, nextSlotIn
 import { RoomVideoWindow } from "./room-video-window";
 import { NO_COVER, type RoomLiveView, type RoomSessionEntry, type RoomSessionStore } from "./store";
 import { useMediaQuery } from "./use-media-query";
+import { useListeningBeat } from "@/features/insights/use-listening-beat";
 import { useRoomYouTube } from "./use-room-youtube";
 
 /** Fine steps, so the on-screen test hears about every change near its two marks. */
@@ -114,6 +115,9 @@ export function ActiveRoom({
     // The browser's full screen shows nothing but the shared screen: the video must not play unseen.
     suspended: cover.fullscreen,
   });
+
+  /* ---- Listening time: only while this member's own player is really playing and following the room ---- */
+  useListeningBeat({ roomId, enabled: source === "youtube" && !closed, active: video.state.following && video.state.playerStatus === "playing" });
 
   /* ---- Where things go ---- */
   const onRoomPage = isRoomPage(pathname, roomId);

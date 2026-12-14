@@ -6,8 +6,8 @@ import { usePathname } from "next/navigation";
 import { appNav, isActivePath } from "@/config/nav";
 import { cn } from "@/lib/utils/cn";
 
-/** Bottom navigation on phones and tablets. Settings and Messages live in the top bar and menu there. */
-const items = appNav.filter((item) => item.href !== "/settings" && item.href !== "/messages");
+/** Bottom navigation on phones and tablets. Settings, Messages and Insights live in the top bar and menu there. */
+const items = appNav.filter((item) => item.href !== "/settings" && item.href !== "/messages" && item.href !== "/insights");
 
 export function MobileTabBar() {
   const pathname = usePathname();

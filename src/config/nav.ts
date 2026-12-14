@@ -1,4 +1,5 @@
 import {
+  ChartColumn,
   Compass,
   Home,
   Library,
@@ -27,6 +28,7 @@ export const mainNav: readonly NavItem[] = [
 export const appNav: readonly NavItem[] = [
   { label: "Home", href: "/dashboard", icon: Home },
   ...mainNav,
+  { label: "Insights", href: "/insights", icon: ChartColumn },
   { label: "Messages", href: "/messages", icon: MessageSquare },
   { label: "Settings", href: "/settings", icon: Settings },
 ];
