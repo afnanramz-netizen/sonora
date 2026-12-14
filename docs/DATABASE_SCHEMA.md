@@ -473,3 +473,22 @@ File: `supabase/migrations/20261214180000_listening_engine.sql`. Safe to run twi
 - `apply_queue_order(uuid[])` and `notify_queue_changed(room)`: internal; not callable by the browser roles.
 
 **Realtime:** `notify_queue_changed` sends one message (`event queue_changed`, topic `room:<id>`, private) with `realtime.send`, only when an order really changed. Errors there never undo the change.
+
+
+## Phase 7 additions (migration 9, built 2026-12-14, **not yet run on the live project**)
+
+File: `supabase/migrations/20261214200000_voice_chat.sql`. Safe to run twice; it only adds. Full reasoning in [PHASE7_VOICE_CHAT.md](PHASE7_VOICE_CHAT.md). The app does not depend on it except for the voice panel, which says "not available yet" until it has run.
+
+**`voice_sessions`** (one row per person per room, primary key `(room_id, user_id)`): `session_id` (one per browser tab; a second tab replaces the first), `muted`, `listen_only`, `joined_at`, `last_seen_at`, and a private per-person signal budget (`signal_window_start`, `signal_count`). Row level security: members of the room may read `room_id, user_id, session_id, muted, listen_only, joined_at` (the budget and `last_seen_at` are not readable). Browsers have no insert, update or delete permission; everything goes through the functions.
+
+**Functions** (all `security definer`, empty `search_path`, signed-in only, none callable by `anon`):
+
+- `join_voice(room, session, muted, listen_only)`: members of an open room; 8 at most; a second tab takes over; stale sessions are removed first.
+- `leave_voice(room, session)`, `voice_heartbeat(room, session)` (returns false when the session was replaced, removed or never existed), `update_voice_state(...)`, `list_voice_participants(room)` (members only).
+- `send_voice_signal(room, to_user, kind, data)`: `kind` is `offer`, `answer`, `candidates` (an array of at most 25) or `hangup`; both people must be in voice in the same open room; at most 16 KB; at most 600 a minute per person. The sender and both session ids are added by the database and sent with `realtime.send`.
+- Internal, not callable by browsers: `notify_voice_changed`, `voice_prune` (drops sessions with no heartbeat for 45 s), the two triggers below, and the topic helpers.
+
+**Triggers:** deleting a `room_members` row (leaving, removal) removes that person's voice session; a room becoming `closed` removes all of its sessions. Each announces the change.
+
+**Live channels (private):** `voice:<room id>` (members receive "the list changed") and `voice-signal:<room id>:<user id>` (only that user, and only while a member). There is no insert policy for broadcast messages, so a browser cannot send on either.
+

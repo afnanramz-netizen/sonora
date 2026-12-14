@@ -726,6 +726,34 @@ dialog.sn-drawer[data-closing="true"] > .sn-drawer-panel {
   }
 }
 
+/*
+ * Voice chat (Phase 7). --voice-level (0 to 1) is set many times a second by a script
+ * that reads the REAL audio level of each person, straight onto the element, without
+ * going through React. Only transform and box-shadow change, so it stays on the
+ * graphics chip. With reduced motion the script never sets it and the glow stays off.
+ */
+.sn-voice-glow {
+  --voice-level: 0;
+  display: inline-flex;
+  border-radius: 9999px;
+  box-shadow: 0 0 calc(var(--voice-level) * 16px) calc(var(--voice-level) * 2px)
+    color-mix(in srgb, var(--accent-hi) calc(var(--voice-level) * 75%), transparent);
+  transform: scale(calc(1 + var(--voice-level) * 0.08));
+}
+.sn-voice-rise {
+  animation: sn-voice-rise 260ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@keyframes sn-voice-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 /* A gentler version of `feather` for the large landing scene: only the outer edge fades. */
 @utility feather-soft {
   -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 80%, transparent 100%);

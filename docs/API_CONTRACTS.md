@@ -291,6 +291,16 @@ Server Actions (`src/features/library/catalog-actions.ts`; each re-checks sign-i
 
 Server Action (`src/features/live-rooms/actions.ts`): `addSongsToRoomAction({ roomId, refs: [{ provider, providerId }, ...] })` with 1 to 50 refs, all from one provider (`spotify` or `youtube`), extra fields refused. It re-checks sign-in, the write allowance, that the member is in the room and that the room's source matches, skips songs already on the queue, and adds the rest **one at a time in the order given**. It returns `{ added, alreadyThere, notAdded, stoppedBy }` where `stoppedBy` is `null`, `"queue_full"` or `"error"`. If nothing could be added at all, the usual failure comes back instead (`not_found`, `forbidden`, `conflict` for a full queue, `validation_failed` for a wrong source). Only the provider and the song's id are saved; the label is always empty.
 
+## 9c. Voice chat (Phase 7)
+
+One HTTP route; everything else is a database function called with the member's own login (see [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md)) and two private live channels.
+
+| Endpoint | Auth | Response |
+| --- | --- | --- |
+| `GET /api/v1/voice/ice?roomId=<uuid>` | Signed in, same-site, member of that room, room open. 30 a minute per person. | `{ iceServers: [{ urls, username?, credential? }], relayAvailable, expiresAt }`. STUN servers always; a TURN entry only when the server has TURN configured (`relayAvailable: true`). TURN credentials made from a shared secret expire (`expiresAt`, default one hour). `400` bad id, `401`, `403` not same-site, `404` not a member, `409` room closed, `429`. Never cached. |
+
+Database functions (browser to Supabase, no HTTP route of ours): `join_voice`, `leave_voice`, `voice_heartbeat`, `update_voice_state`, `list_voice_participants`, `send_voice_signal`. Their short error codes (`voice_full`, `room_closed`, `not_allowed`, `not_in_voice`, `peer_not_in_voice`, `too_many_signals`, `signal_too_large`, `invalid_signal`) are turned into plain sentences by `src/lib/voice/errors.ts`.
+
 ## 10. Music playback synchronization (Phase 10)
 
 All routes need a configured, licensed music provider. Until then they return `503 unavailable`.

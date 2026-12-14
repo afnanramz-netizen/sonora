@@ -17,6 +17,7 @@ import { leaveRoomAction } from "@/features/live-rooms/actions";
 import { useRoomLive, type RoomLiveConfig } from "@/features/live-rooms/hooks/use-room-live";
 import { useRoomItemDetails } from "@/features/live-rooms/hooks/use-room-item-details";
 import { useServerClock } from "@/features/live-rooms/hooks/use-server-clock";
+import { VoicePanel } from "@/features/voice/components/voice-panel";
 import { getSourceCapabilities } from "@/lib/music/sources/capabilities";
 import type { SpotifyStatus } from "@/lib/music/spotify/status";
 import { hueFromId } from "@/lib/profiles/profile";
@@ -272,6 +273,9 @@ export function LiveRoomView({
           </GlassCard>
         </div>
       </div>
+
+      {/* Voice chat: floats above the music bar. Starts nothing until someone presses Join. */}
+      <VoicePanel key={room.id} roomId={room.id} viewerId={viewer.id} members={members} roomClosed={closed} />
 
       <InvitePanel open={inviting} onClose={() => setInviting(false)} roomId={room.id} roomName={room.name} role={viewer.role} rules={rules} members={members} />
       {isHost ? (

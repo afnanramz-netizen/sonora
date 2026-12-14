@@ -9,6 +9,8 @@ const TOKEN_MARGIN_MS = 5 * 60_000;
 
 export interface LiveConnection {
   readonly client: SupabaseClient;
+  /** The member's current access token if one is held in memory (used to end voice as a page closes). */
+  currentToken(): string | null;
   /** Leaves every channel and closes the connection. Safe to call more than once. */
   close(): void;
 }
@@ -43,6 +45,7 @@ export async function openLiveConnection(config: LiveConfig): Promise<LiveConnec
   let closed = false;
   return {
     client,
+    currentToken: () => (cached && cached.expiresAt > Date.now() ? cached.token : null),
     close() {
       if (closed) return;
       closed = true;

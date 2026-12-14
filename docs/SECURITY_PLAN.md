@@ -294,6 +294,17 @@ Note on the Supabase **publishable** key: it is meant to be public. It is safe *
 - **Volume, mute and the visualizer are local to the browser** and carry no data to the server. The visualizer is decorative.
 - Tested in the local database (`tests/db/listening-engine-migration.test.ts`). The migration was run on the live project on 2026-12-14 and the new columns and functions were confirmed to exist; **the permissions and behaviour on the live project have not been tried** (needs a real room and a second account).
 
+### 14l. Voice chat (Phase 7)
+
+- **No identity is taken from a browser.** Who is in voice comes from `auth.uid()` inside database functions, not from presence keys or message bodies. Every signal is stamped with the real sender and both session ids by `send_voice_signal`; the receiving browser still validates the content (kind, shape, size, ids) before it reaches a peer connection, and ignores messages for an older session.
+- **Only two people can exchange signals:** both must be members, in voice, in the same open room. A person can receive only the topic that ends in their own user id, and only while they are a member. No policy lets a browser send on a voice channel.
+- **Limits:** 8 people per room, 16 KB and 25 candidates per signal, 600 signals a minute per person, 30 requests a minute to the ICE route. A peer that sends an offer it is not allowed to send (only the smaller user id offers) is ignored without disturbing a working connection.
+- **Stale sessions** disappear after 45 seconds without a heartbeat, and at once when someone leaves or is removed from the room or the room closes. A second tab takes over from the first.
+- **TURN credentials stay on the server** (environment, no `NEXT_PUBLIC_`), are only given to signed-in members of an open room, are made fresh and short-lived when a shared secret is used, and the secret itself never reaches the browser. No Supabase secret key is used anywhere in voice.
+- **Microphone:** requested only when someone presses Join, never on page load; every track is stopped on leave, when the page goes away, and when a join is abandoned. The site's `Permissions-Policy` already allowed the microphone for the site itself only.
+- **Privacy:** audio is peer to peer and encrypted by WebRTC (DTLS-SRTP), and is never recorded or stored by SONORA. Peer-to-peer means the other people in voice can see your IP address; public STUN servers (Google's by default, configurable) also see it. A TURN-only mode that hides it is not built.
+- **Not verified on the live project:** migration 9 has not been run there, so the live policies and the real Realtime delivery of voice messages are unproven. They are tested only in the local database with a stand-in for Realtime.
+
 ## 15. Browser security headers and CSP
 
 - Built now: `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`, `Permissions-Policy` (camera, geolocation and payment off; microphone and display capture for our own origin only).

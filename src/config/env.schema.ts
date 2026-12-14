@@ -54,6 +54,14 @@ export const serverEnvSchema = z.object({
   // YouTube Data API v3 key for music search (server only, never sent to the browser),
   // and the country whose "most popular music" chart the Discover page shows.
   YOUTUBE_API_KEY: optionalSecret,
+  // Voice chat (Phase 7). All optional: without them voice uses public STUN servers
+  // only. TURN (a relay for strict networks) is configured here and nowhere else.
+  VOICE_STUN_URLS: optionalSecret,
+  VOICE_TURN_URLS: optionalSecret,
+  VOICE_TURN_USERNAME: optionalSecret,
+  VOICE_TURN_CREDENTIAL: optionalSecret,
+  VOICE_TURN_SECRET: optionalSecret,
+  VOICE_TURN_TTL_SECONDS: z.preprocess(blankToUndefined, z.coerce.number().int().min(300).max(86_400).optional()),
   YOUTUBE_REGION_CODE: z.preprocess(
     blankToUndefined,
     z

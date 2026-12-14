@@ -8,6 +8,8 @@
  */
 import "server-only";
 
+import { readVoiceIceConfig, type VoiceIceConfig } from "@/lib/voice/ice-config";
+
 import { publicEnv } from "./env.public";
 import { parseServerEnv, requireEnv, type ServerEnv } from "./env.schema";
 
@@ -65,6 +67,22 @@ export function getSpotifyConfig(): { clientId: string; redirectUri: string } | 
   const { SPOTIFY_CLIENT_ID, SPOTIFY_REDIRECT_URI } = serverEnv();
   if (!SPOTIFY_CLIENT_ID || !SPOTIFY_REDIRECT_URI) return null;
   return { clientId: SPOTIFY_CLIENT_ID, redirectUri: SPOTIFY_REDIRECT_URI };
+}
+
+/**
+ * Voice chat: STUN servers (public ones by default) and an optional TURN relay.
+ * Never fails: with nothing set, voice simply has no relay.
+ */
+export function getVoiceIceConfig(): VoiceIceConfig {
+  const env = serverEnv();
+  return readVoiceIceConfig({
+    VOICE_STUN_URLS: env.VOICE_STUN_URLS,
+    VOICE_TURN_URLS: env.VOICE_TURN_URLS,
+    VOICE_TURN_USERNAME: env.VOICE_TURN_USERNAME,
+    VOICE_TURN_CREDENTIAL: env.VOICE_TURN_CREDENTIAL,
+    VOICE_TURN_SECRET: env.VOICE_TURN_SECRET,
+    VOICE_TURN_TTL_SECONDS: env.VOICE_TURN_TTL_SECONDS,
+  });
 }
 
 /**
