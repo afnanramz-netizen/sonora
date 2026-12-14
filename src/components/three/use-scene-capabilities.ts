@@ -4,6 +4,8 @@ import { useEffect, useState, useSyncExternalStore, type RefObject } from "react
 
 import { useMediaQuery } from "@/hooks/use-media-query";
 
+import { isSlowConnection } from "./scene-policy";
+
 /**
  * What this device can reasonably do for the 3D scenes. The scenes are an
  * enhancement: every page must look finished without them, so any "no" here
@@ -18,7 +20,7 @@ export interface SceneCapabilities {
   mobile: boolean;
   /** A mouse or trackpad is the main pointer (pointer parallax makes sense). */
   finePointer: boolean;
-  /** The visitor asked the browser to save data. */
+  /** The visitor asked the browser to save data, or the connection is slow. */
   saveData: boolean;
 }
 
@@ -43,12 +45,13 @@ function detectWebGL(): boolean {
 
 interface NetworkInformationLike {
   saveData?: boolean;
+  effectiveType?: string;
 }
 
 function detectSaveData(): boolean {
   const connection = (navigator as Navigator & { connection?: NetworkInformationLike })
     .connection;
-  return connection?.saveData === true;
+  return connection?.saveData === true || isSlowConnection(connection?.effectiveType);
 }
 
 const noopSubscribe = () => () => {};
@@ -60,6 +63,33 @@ export function useSceneCapabilities(): SceneCapabilities {
   const mobile = useMediaQuery("(max-width: 767px)");
   const finePointer = useMediaQuery("(pointer: fine)");
   return { webgl, saveData, reducedMotion, mobile, finePointer };
+}
+
+/**
+ * True once the element has been on screen at least once. A scene that is never
+ * scrolled to (or sits in a hidden panel) is never loaded.
+ */
+export function useEverInView(ref: RefObject<Element | null>, rootMargin = "200px"): boolean {
+  const unsupported = typeof IntersectionObserver === "undefined";
+  const [seen, setSeen] = useState(false);
+
+  useEffect(() => {
+    const element = ref.current;
+    if (!element || unsupported) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry?.isIntersecting) {
+          setSeen(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin },
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [ref, rootMargin, unsupported]);
+
+  return seen || unsupported;
 }
 
 /** True while the element is on screen, so off-screen scenes can stop rendering. */

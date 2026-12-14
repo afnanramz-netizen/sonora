@@ -9,7 +9,8 @@ import { cn } from "@/lib/utils/cn";
 import type { AccentVariant } from "./accent-scene";
 import { HeadphonesPoster } from "./headphones-poster";
 import { SceneErrorBoundary } from "./scene-error-boundary";
-import { useInView, useSceneCapabilities } from "./use-scene-capabilities";
+import { shouldLoad3D } from "./scene-policy";
+import { useEverInView, useInView, useSceneCapabilities } from "./use-scene-capabilities";
 
 /**
  * The 3D scenes are loaded only in the browser, only when it is worth it, and
@@ -42,10 +43,12 @@ function SceneFrame({
   const capabilities = useSceneCapabilities();
   const containerRef = useRef<HTMLDivElement>(null);
   const inView = useInView(containerRef);
+  const everInView = useEverInView(containerRef);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
 
-  const canRender3D = capabilities.webgl && !capabilities.saveData && !failed;
+  // Phones, tablets and slow connections keep the still picture (see scene-policy.ts).
+  const canRender3D = shouldLoad3D(capabilities) && !failed;
 
   const sceneProps = {
     theme,
@@ -72,7 +75,7 @@ function SceneFrame({
       >
         {poster}
       </div>
-      {canRender3D ? (
+      {canRender3D && everInView ? (
         <SceneErrorBoundary onError={() => setFailed(true)}>
           <div
             className={cn(

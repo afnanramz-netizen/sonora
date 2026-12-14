@@ -5,6 +5,8 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { cn } from "@/lib/utils/cn";
 
+import { useReleaseDialog } from "./use-release-dialog";
+
 /**
  * A dialog built on the browser's own <dialog>. The browser provides the parts
  * that are easy to get wrong: focus moves into the dialog, Tab stays inside it,
@@ -30,6 +32,8 @@ export function Modal({
   const [closing, setClosing] = useState(false);
   const titleId = useId();
   const descriptionId = useId();
+  // Never leave a pop-up open as a modal when the page is left (see the hook).
+  useReleaseDialog(dialogRef);
 
   useEffect(() => {
     const dialog = dialogRef.current;

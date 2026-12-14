@@ -5,6 +5,8 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { cn } from "@/lib/utils/cn";
 
+import { useReleaseDialog } from "./use-release-dialog";
+
 /**
  * A full-height panel that slides in from the right (the mobile menu). Built
  * on <dialog>, like Modal, so focus handling, Escape and the inert background
@@ -26,6 +28,8 @@ export function Drawer({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [closing, setClosing] = useState(false);
   const titleId = useId();
+  // Never leave the menu open as a modal when the page is left (see the hook).
+  useReleaseDialog(dialogRef);
 
   useEffect(() => {
     const dialog = dialogRef.current;
