@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { useToast } from "@/components/providers/toast-provider";
+import type { ScreenControllerOverrides } from "@/features/screen/screen-controller";
 import type { VoiceControllerOverrides } from "@/features/voice/voice-controller";
 
 import { ActiveRoom } from "./active-room";
@@ -15,7 +16,7 @@ const SessionContext = createContext<RoomSessionStore | null>(null);
  * area. It sits above the pages, in the app shell, so it is not thrown away when
  * a page is. It does nothing until a room's page is opened.
  */
-export function RoomSessionProvider({ children, voiceOverrides }: { children: ReactNode; voiceOverrides?: VoiceControllerOverrides }) {
+export function RoomSessionProvider({ children, voiceOverrides, screenOverrides }: { children: ReactNode; voiceOverrides?: VoiceControllerOverrides; screenOverrides?: ScreenControllerOverrides }) {
   const [store] = useState(() => new RoomSessionStore());
   const toast = useToast();
 
@@ -29,7 +30,7 @@ export function RoomSessionProvider({ children, voiceOverrides }: { children: Re
   return (
     <SessionContext.Provider value={store}>
       {children}
-      {entry ? <ActiveRoom key={entry.roomId} store={store} entry={entry} voiceOverrides={voiceOverrides} /> : null}
+      {entry ? <ActiveRoom key={entry.roomId} store={store} entry={entry} voiceOverrides={voiceOverrides} screenOverrides={screenOverrides} /> : null}
     </SessionContext.Provider>
   );
 }

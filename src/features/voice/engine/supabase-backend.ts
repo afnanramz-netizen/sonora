@@ -69,7 +69,7 @@ export class SupabaseVoiceBackend implements VoiceBackend {
         if (signal) handlers.onSignal(signal);
       });
     this.channels = [list, signals];
-    await Promise.all(this.channels.map((channel) => subscribe(channel, handlers)));
+    await Promise.all(this.channels.map((channel) => subscribeChannel(channel, handlers)));
   }
 
   async join(sessionId: string, state: { muted: boolean; listenOnly: boolean }): Promise<void> {
@@ -128,7 +128,7 @@ export class SupabaseVoiceBackend implements VoiceBackend {
 }
 
 /** Resolves once the channel is joined; later re-joins (after a dropped connection) are reported. */
-function subscribe(channel: RealtimeChannel, handlers: VoiceBackendHandlers): Promise<void> {
+export function subscribeChannel(channel: RealtimeChannel, handlers: { onReconnected(): void }): Promise<void> {
   return new Promise<void>((resolve, reject) => {
     let first = true;
     const timer = setTimeout(() => {

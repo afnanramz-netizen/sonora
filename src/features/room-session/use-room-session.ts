@@ -4,6 +4,7 @@ import { useEffect, useSyncExternalStore } from "react";
 
 import type { LiveStatus } from "@/features/live-rooms/hooks/live-status";
 import type { RoomLiveConfig } from "@/features/live-rooms/hooks/use-room-live";
+import type { ScreenController } from "@/features/screen/screen-controller";
 import type { VoiceController } from "@/features/voice/voice-controller";
 import type { LivePlayback, RoomSnapshot } from "@/lib/rooms/types";
 
@@ -26,6 +27,8 @@ export interface RoomSessionHandle {
   readonly video: RoomVideoView | null;
   /** The room's voice controller; null until the session has started. */
   readonly voice: VoiceController | null;
+  /** The room's screen sharing; null until the session has started. */
+  readonly screen: ScreenController | null;
   /** Hands the session the empty box the video should sit over. */
   readonly registerSlot: (element: HTMLElement | null) => void;
   /** False for the first moment after the page opens, while the shell starts the session. */
@@ -59,6 +62,7 @@ export function useRoomSession(initial: RoomSnapshot, live: RoomLiveConfig | nul
       clock: published.view.clock,
       video: published.video,
       voice: published.voice,
+      screen: published.screen,
       registerSlot: store.registerSlot,
       attached: true,
     };
@@ -74,6 +78,7 @@ export function useRoomSession(initial: RoomSnapshot, live: RoomLiveConfig | nul
     clock: { ready: false, serverNow: Date.now },
     video: null,
     voice: null,
+    screen: null,
     registerSlot: store.registerSlot,
     attached: false,
   };

@@ -1,5 +1,6 @@
 import type { LiveStatus } from "@/features/live-rooms/hooks/live-status";
 import type { RoomLiveConfig } from "@/features/live-rooms/hooks/use-room-live";
+import type { ScreenController } from "@/features/screen/screen-controller";
 import type { VoiceController } from "@/features/voice/voice-controller";
 import type { PlayerStatus } from "@/lib/music/sources/follow";
 import type { RoomCommand } from "@/lib/music/sources/playback-commands";
@@ -65,7 +66,21 @@ export interface PublishedSession {
   /** Null for rooms without a YouTube player (Spotify rooms). */
   readonly video: RoomVideoView | null;
   readonly voice: VoiceController;
+  /** Screen sharing for this room (Phase 8). */
+  readonly screen: ScreenController;
 }
+
+/**
+ * Something in the room page is covering the page. While it is, the room's YouTube video cannot
+ * sit under it: YouTube only allows its player while it is visible and uncovered.
+ * - theatre: the shared screen fills the browser window (the video floats ABOVE it).
+ * - fullscreen: the browser's own full screen, which shows nothing but the shared screen (the video is paused).
+ */
+export interface ScreenCover {
+  readonly theatre: boolean;
+  readonly fullscreen: boolean;
+}
+export const NO_COVER: ScreenCover = { theatre: false, fullscreen: false };
 
 /**
  * Remembers which room the person is in, for the whole signed-in area. The room
@@ -78,6 +93,7 @@ export class RoomSessionStore {
   private entry: RoomSessionEntry | null = null;
   private published: PublishedSession | null = null;
   private slot: HTMLElement | null = null;
+  private cover: ScreenCover = NO_COVER;
   private notifier: ((title: string, description?: string) => void) | null = null;
   private readonly listeners = new Set<() => void>();
 
@@ -91,6 +107,7 @@ export class RoomSessionStore {
   readonly getEntry = (): RoomSessionEntry | null => this.entry;
   readonly getPublished = (): PublishedSession | null => this.published;
   readonly getSlot = (): HTMLElement | null => this.slot;
+  readonly getCover = (): ScreenCover => this.cover;
 
   private emit(): void {
     for (const listener of [...this.listeners]) listener();
@@ -129,6 +146,7 @@ export class RoomSessionStore {
     if (this.entry === null && this.published === null) return;
     this.entry = null;
     this.published = null;
+    this.cover = NO_COVER;
     this.emit();
   }
 
@@ -143,6 +161,15 @@ export class RoomSessionStore {
   unpublish(roomId: string): void {
     if (this.published?.roomId !== roomId) return;
     this.published = null;
+    this.cover = NO_COVER;
+    this.emit();
+  }
+
+  /** The room page says its shared-screen view now covers (or no longer covers) the page. */
+  setCover(patch: Partial<ScreenCover>): void {
+    const next = { ...this.cover, ...patch };
+    if (next.theatre === this.cover.theatre && next.fullscreen === this.cover.fullscreen) return;
+    this.cover = next;
     this.emit();
   }
 
@@ -157,9 +184,11 @@ export class RoomSessionStore {
   inUse(): boolean {
     const published = this.published;
     if (!published) return false;
+    const screen = published.screen.getSnapshot().screen;
     return sessionInUse({
       voicePhase: published.voice.getSnapshot().voice.phase,
       hasVideo: published.video?.state.hasVideo ?? false,
+      screenActive: screen.presenter.phase !== "idle" || screen.viewer.wanted,
     });
   }
 

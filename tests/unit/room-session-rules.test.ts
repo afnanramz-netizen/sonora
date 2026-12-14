@@ -150,6 +150,11 @@ describe("whether the session has anything the person would lose", () => {
     expect(sessionInUse({ voicePhase: "idle", hasVideo: true })).toBe(true);
   });
 
+  it("counts a screen share that is running or being watched", () => {
+    expect(sessionInUse({ voicePhase: "idle", hasVideo: false, screenActive: true })).toBe(true);
+    expect(sessionInUse({ voicePhase: "idle", hasVideo: false, screenActive: false })).toBe(false);
+  });
+
   it("does not count a room that is only being looked at", () => {
     expect(sessionInUse({ voicePhase: "idle", hasVideo: false })).toBe(false);
   });

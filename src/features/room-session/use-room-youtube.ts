@@ -46,6 +46,8 @@ export interface RoomYouTubeInput {
   serverNow: () => number;
   applyPlayback: (playback: LivePlayback) => void;
   refetch: () => Promise<boolean>;
+  /** Something covers the player (the shared screen in the browser's full screen): it must not play unseen. */
+  suspended?: boolean;
 }
 
 /**
@@ -59,7 +61,7 @@ export interface RoomYouTubeInput {
  * time this pauses a video for visibility is when the whole browser tab is hidden.
  */
 export function useRoomYouTube(input: RoomYouTubeInput): RoomVideoView {
-  const { roomId, enabled, box, playback, canControl, clockReady, serverNow, applyPlayback, refetch } = input;
+  const { roomId, enabled, box, playback, canControl, clockReady, serverNow, applyPlayback, refetch, suspended = false } = input;
 
   const playerRef = useRef<YouTubePlayer | null>(null);
   const readyRef = useRef(false);
@@ -68,7 +70,9 @@ export function useRoomYouTube(input: RoomYouTubeInput): RoomVideoView {
   const waitingSinceRef = useRef<number | null>(null);
 
   const [following, setFollowing] = useState(false);
-  const [visible, setVisible] = useState(true);
+  const [tabVisible, setTabVisible] = useState(true);
+  // Not playing unseen: the browser tab is hidden, or something covers the whole page.
+  const visible = tabVisible && !suspended;
   const [playerReady, setPlayerReady] = useState(false);
   const [playerStatus, setPlayerStatus] = useState<PlayerStatus>("unstarted");
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -261,7 +265,7 @@ export function useRoomYouTube(input: RoomYouTubeInput): RoomVideoView {
   /* ---- Only a hidden browser tab pauses the video: the window is always on screen otherwise ---- */
 
   useEffect(() => {
-    const onVisibility = () => setVisible(document.visibilityState === "visible");
+    const onVisibility = () => setTabVisible(document.visibilityState === "visible");
     document.addEventListener("visibilitychange", onVisibility);
     return () => document.removeEventListener("visibilitychange", onVisibility);
   }, []);

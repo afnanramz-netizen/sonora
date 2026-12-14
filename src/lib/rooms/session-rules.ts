@@ -78,8 +78,8 @@ export function isUsableBox(box: Box): boolean {
 }
 
 /** What the person would lose if the session ended now. Used only to say so when it ends. */
-export function sessionInUse(input: { voicePhase: "idle" | "joining" | "active" | "leaving"; hasVideo: boolean }): boolean {
-  return input.voicePhase === "joining" || input.voicePhase === "active" || input.hasVideo;
+export function sessionInUse(input: { voicePhase: "idle" | "joining" | "active" | "leaving"; hasVideo: boolean; screenActive?: boolean }): boolean {
+  return input.voicePhase === "joining" || input.voicePhase === "active" || input.hasVideo || input.screenActive === true;
 }
 
 /**

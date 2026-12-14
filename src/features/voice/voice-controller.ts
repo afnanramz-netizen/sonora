@@ -248,7 +248,7 @@ export class VoiceController {
  * be reached, public STUN is used and NO relay is claimed, so the panel never says a
  * relay exists when it does not.
  */
-async function fetchIceServers(roomId: string): Promise<{ iceServers: RTCIceServer[]; relayAvailable: boolean }> {
+export async function fetchIceServers(roomId: string): Promise<{ iceServers: RTCIceServer[]; relayAvailable: boolean }> {
   try {
     const response = await fetch(`/api/v1/voice/ice?roomId=${encodeURIComponent(roomId)}`, { cache: "no-store" });
     const body = (await response.json()) as { ok: true; data: { iceServers: RTCIceServer[]; relayAvailable: boolean } } | { ok: false };

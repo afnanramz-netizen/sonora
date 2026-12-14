@@ -18,6 +18,7 @@ import type { RoomLiveConfig } from "@/features/live-rooms/hooks/use-room-live";
 import { useRoomItemDetails } from "@/features/live-rooms/hooks/use-room-item-details";
 import { useRoomSessionStore } from "@/features/room-session/room-session-provider";
 import { useRoomSession } from "@/features/room-session/use-room-session";
+import { ScreenPanel } from "@/features/screen/components/screen-panel";
 import { VoicePanel } from "@/features/voice/components/voice-panel";
 import { getSourceCapabilities } from "@/lib/music/sources/capabilities";
 import type { SpotifyStatus } from "@/lib/music/spotify/status";
@@ -227,6 +228,21 @@ export function LiveRoomView({
           members={members}
           roomClosed={closed}
           placement="page"
+        />
+      ) : null}
+
+      {/* Screen sharing: one quiet row until someone shares. It uses its own connections, so music and voice are untouched. */}
+      {session.screen && session.voice ? (
+        <ScreenPanel
+          controller={session.screen}
+          voice={session.voice}
+          roomName={room.name}
+          viewerId={viewer.id}
+          members={members}
+          onlineIds={onlineIds}
+          presenceLive={presenceLive}
+          canModerate={canManage}
+          roomClosed={closed}
         />
       ) : null}
 

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { RoomSessionStore, type PublishedSession, type RoomLiveView, type RoomSessionEntry, type RoomVideoView } from "@/features/room-session/store";
+import { IDLE_SCREEN, type ScreenController } from "@/features/screen/screen-controller";
 import type { VoiceController } from "@/features/voice/voice-controller";
 import type { RoomSnapshot } from "@/lib/rooms/types";
 
@@ -18,6 +19,15 @@ function fakeVoice(phase: "idle" | "joining" | "active" | "leaving" = "idle") {
     getSnapshot: () => ({ voice: { phase: state.phase }, peek: null, availability: "ok" }),
   } as unknown as VoiceController;
   return { controller, state };
+}
+
+function fakeScreen(options: { presenting?: boolean; watching?: boolean } = {}) {
+  const screen = {
+    ...IDLE_SCREEN,
+    presenter: { ...IDLE_SCREEN.presenter, phase: options.presenting ? ("sharing" as const) : ("idle" as const) },
+    viewer: { ...IDLE_SCREEN.viewer, wanted: options.watching ?? false },
+  };
+  return { getSnapshot: () => ({ screen, availability: "ok" as const }) } as unknown as ScreenController;
 }
 
 function fakeVideo(hasVideo: boolean) {
@@ -38,12 +48,13 @@ function view(roomId: string, name: string, refetch = vi.fn(async () => true)): 
   };
 }
 
-function published(roomId: string, options: { voice?: ReturnType<typeof fakeVoice>; video?: RoomVideoView | null; refetch?: () => Promise<boolean>; name?: string } = {}): PublishedSession {
+function published(roomId: string, options: { voice?: ReturnType<typeof fakeVoice>; video?: RoomVideoView | null; refetch?: () => Promise<boolean>; name?: string; screen?: ScreenController } = {}): PublishedSession {
   return {
     roomId,
     view: view(roomId, options.name ?? `Room ${roomId}`, options.refetch as never),
     video: options.video ?? null,
     voice: (options.voice ?? fakeVoice()).controller,
+    screen: options.screen ?? fakeScreen(),
   };
 }
 
@@ -248,5 +259,65 @@ describe("closing the video when something else starts to play", () => {
     store.publish(published("a", { voice, video }));
     store.stopVideo("x");
     expect(voice.state.phase).toBe("active");
+  });
+});
+
+describe("screen sharing in the session", () => {
+  it("counts presenting, or having pressed Watch, as something the person would lose", () => {
+    const store = new RoomSessionStore();
+    store.enter(entry("a"));
+    store.publish(published("a", { screen: fakeScreen({ presenting: true }) }));
+    expect(store.inUse()).toBe(true);
+    const watcher = new RoomSessionStore();
+    watcher.enter(entry("a"));
+    watcher.publish(published("a", { screen: fakeScreen({ watching: true }) }));
+    expect(watcher.inUse()).toBe(true);
+  });
+
+  it("does not count a room where nobody is sharing", () => {
+    const store = new RoomSessionStore();
+    store.enter(entry("a"));
+    store.publish(published("a", { screen: fakeScreen() }));
+    expect(store.inUse()).toBe(false);
+  });
+
+  it("says so when a room with a share running is replaced", () => {
+    const store = new RoomSessionStore();
+    const notify = vi.fn();
+    store.setNotifier(notify);
+    store.enter(entry("a", "Late night"));
+    store.publish(published("a", { screen: fakeScreen({ presenting: true }), name: "Late night" }));
+    store.enter(entry("b", "Morning"));
+    expect(notify).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("what covers the page", () => {
+  it("starts with nothing covering it", () => {
+    expect(new RoomSessionStore().getCover()).toEqual({ theatre: false, fullscreen: false });
+  });
+
+  it("remembers each cover separately and tells listeners once per change", () => {
+    const store = new RoomSessionStore();
+    const listener = vi.fn();
+    store.subscribe(listener);
+    store.setCover({ theatre: true });
+    expect(store.getCover()).toEqual({ theatre: true, fullscreen: false });
+    store.setCover({ fullscreen: true });
+    expect(store.getCover()).toEqual({ theatre: true, fullscreen: true });
+    store.setCover({ theatre: true }); // no change
+    expect(listener).toHaveBeenCalledTimes(2);
+  });
+
+  it("is cleared when the session ends or its data goes away, so a video is never left suspended", () => {
+    const store = new RoomSessionStore();
+    store.enter(entry("a"));
+    store.publish(published("a"));
+    store.setCover({ fullscreen: true, theatre: true });
+    store.unpublish("a");
+    expect(store.getCover()).toEqual({ theatre: false, fullscreen: false });
+    store.setCover({ fullscreen: true });
+    store.end();
+    expect(store.getCover()).toEqual({ theatre: false, fullscreen: false });
   });
 });

@@ -6,12 +6,15 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useLiveConfig } from "@/features/live-rooms/hooks/live-config";
 import { useRoomLive } from "@/features/live-rooms/hooks/use-room-live";
 import { useServerClock } from "@/features/live-rooms/hooks/use-server-clock";
+import { ScreenSharingPill } from "@/features/screen/components/screen-sharing-pill";
+import { useScreenToasts } from "@/features/screen/hooks/use-screen-toasts";
+import { ScreenController, type ScreenControllerOverrides } from "@/features/screen/screen-controller";
 import { VoicePanel } from "@/features/voice/components/voice-panel";
 import { VoiceController, type VoiceControllerOverrides } from "@/features/voice/voice-controller";
 import { chooseVideoMode, dockSide, floatingVoiceVisible, isRoomPage, nextSlotInView, type DockEdge } from "@/lib/rooms/session-rules";
 
 import { RoomVideoWindow } from "./room-video-window";
-import type { RoomLiveView, RoomSessionEntry, RoomSessionStore } from "./store";
+import { NO_COVER, type RoomLiveView, type RoomSessionEntry, type RoomSessionStore } from "./store";
 import { useMediaQuery } from "./use-media-query";
 import { useRoomYouTube } from "./use-room-youtube";
 
@@ -37,11 +40,13 @@ export function ActiveRoom({
   store,
   entry,
   voiceOverrides,
+  screenOverrides,
 }: {
   store: RoomSessionStore;
   entry: RoomSessionEntry;
   /** Stand-ins for tests and previews only. */
   voiceOverrides?: VoiceControllerOverrides;
+  screenOverrides?: ScreenControllerOverrides;
 }) {
   const { roomId, initial, live: liveConfig, viewerId } = entry;
   const pathname = usePathname();
@@ -64,6 +69,15 @@ export function ActiveRoom({
     () => voice.getSnapshot().voice.phase,
     () => "idle" as const,
   );
+
+  /* ---- Screen sharing: listens from the start (so the page knows when someone shares), captures nothing until asked ---- */
+  const [screen] = useState(() => new ScreenController(voiceConfig, roomId, viewerId, screenOverrides));
+  useEffect(() => {
+    screen.activate();
+    return () => screen.dispose();
+  }, [screen]);
+  useScreenToasts(screen, snapshot.members);
+  const cover = useSyncExternalStore(store.subscribe, store.getCover, () => NO_COVER);
 
   /* ---- The video box in the room page, and whether it is on screen ---- */
   const slot = useSyncExternalStore(store.subscribe, store.getSlot, () => null);
@@ -97,6 +111,8 @@ export function ActiveRoom({
     serverNow: clock.serverNow,
     applyPlayback: live.applyPlayback,
     refetch: live.refetch,
+    // The browser's full screen shows nothing but the shared screen: the video must not play unseen.
+    suspended: cover.fullscreen,
   });
 
   /* ---- Where things go ---- */
@@ -105,7 +121,8 @@ export function ActiveRoom({
   const [dockEdge, setDockEdge] = useState<DockEdge | null>(null);
   const floatingVoice = floatingVoiceVisible({ onRoomPage, voicePhase });
   const compactScreen = useMediaQuery("(max-width: 1023px)");
-  const mode = chooseVideoMode({ slotInView: slot !== null && slotInView, hasVideo: video.state.hasVideo });
+  // While the shared screen fills the window, the page behind it (and the video box in it) is covered: the video floats above.
+  const mode = chooseVideoMode({ slotInView: slot !== null && slotInView && !cover.theatre, hasVideo: video.state.hasVideo });
   const side = dockSide({ floatingVoiceOpen: floatingVoice && floatingExpanded, compactScreen });
 
   /* ---- Tell the page what is going on ---- */
@@ -123,8 +140,8 @@ export function ActiveRoom({
   );
   const publishedVideo = source === "youtube" ? video : null;
   useEffect(() => {
-    store.publish({ roomId, view, video: publishedVideo, voice });
-  }, [store, roomId, view, publishedVideo, voice]);
+    store.publish({ roomId, view, video: publishedVideo, voice, screen });
+  }, [store, roomId, view, publishedVideo, voice, screen]);
   useEffect(() => () => store.unpublish(roomId), [store, roomId]);
 
   // Removed from the room, or it was deleted: nothing here applies any more.
@@ -134,6 +151,7 @@ export function ActiveRoom({
 
   return (
     <>
+      <ScreenSharingPill controller={screen} />
       {source === "youtube" ? (
         <RoomVideoWindow
           mode={mode}

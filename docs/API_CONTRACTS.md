@@ -301,6 +301,12 @@ One HTTP route; everything else is a database function called with the member's 
 
 Database functions (browser to Supabase, no HTTP route of ours): `join_voice`, `leave_voice`, `voice_heartbeat`, `update_voice_state`, `list_voice_participants`, `send_voice_signal`. Their short error codes (`voice_full`, `room_closed`, `not_allowed`, `not_in_voice`, `peer_not_in_voice`, `too_many_signals`, `signal_too_large`, `invalid_signal`) are turned into plain sentences by `src/lib/voice/errors.ts`.
 
+## 9d. Screen sharing (Phase 8)
+
+No new HTTP route. Screen sharing reuses `GET /api/v1/voice/ice?roomId=<uuid>` as it is (members of an open room get the STUN servers, plus TURN when it is configured; never cached); the name says "voice" but it only checks room membership.
+
+Database functions (browser to Supabase, no HTTP route of ours): `start_screen_share`, `stop_screen_share`, `screen_share_heartbeat`, `get_screen_share`, `end_screen_share`, `send_screen_signal`. Their short error codes (`someone_is_presenting`, `room_closed`, `not_allowed`, `nobody_presenting`, `too_many_signals`, `signal_too_large`, `invalid_signal`) are turned into plain sentences by `src/lib/screen/errors.ts`. Details in [DATABASE_SCHEMA.md](DATABASE_SCHEMA.md).
+
 ## 10. Music playback synchronization (Phase 10)
 
 All routes need a configured, licensed music provider. Until then they return `503 unavailable`.

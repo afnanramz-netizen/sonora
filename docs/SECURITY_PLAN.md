@@ -305,6 +305,20 @@ Note on the Supabase **publishable** key: it is meant to be public. It is safe *
 - **Privacy:** audio is peer to peer and encrypted by WebRTC (DTLS-SRTP), and is never recorded or stored by SONORA. Peer-to-peer means the other people in voice can see your IP address; public STUN servers (Google's by default, configurable) also see it. A TURN-only mode that hides it is not built.
 - **Not verified on the live project:** migration 9 has not been run there, so the live policies and the real Realtime delivery of voice messages are unproven. They are tested only in the local database with a stand-in for Realtime.
 
+### 14m. Screen sharing (Phase 8)
+
+- **Nothing is captured without a press.** The browser's own picker opens only from a button press (the browser requires it too), and SONORA has no source list of its own. There is no automatic, hidden or background capture, and no recording: the picture is peer to peer, never stored and never sent through SONORA's servers.
+- **Always visible.** While a person shares, a "You are sharing your screen · Stop sharing" reminder shows on every page, besides the browser's own indicator.
+- **Always released.** Every captured track is stopped when the share ends: Stop, the browser's own Stop sharing, a moderator ending it, the same person starting in another tab, leaving or being removed from the room, the room closing, a database refusal, and the page closing.
+- **No identity is taken from a browser.** Who is presenting comes from the database; every signal is stamped with the real sender and the share's session by `send_screen_signal`; the receiving browser validates the content again and ignores anything from an older share.
+- **Only the presenter and ONE other member can exchange signals:** both must be members of an open room, exactly one the current presenter, in the allowed direction (a viewer cannot send offers; the presenter cannot send watch requests or answers; viewers cannot talk to each other). A person can receive only the topic that ends in their own user id, and only while a member. No policy lets a browser send on a screen channel.
+- **Permissions:** any member may present when nobody else is; only a host or moderator may end someone else's share, and the database enforces it.
+- **Limits:** one presenter per room, at most 6 viewers (enforced by the presenter's own browser, to protect their upload), 16 KB and 25 candidates per signal, 600 signals a minute per person per room, stale shares dropped after 20 seconds.
+- **No sound is captured:** only video is asked of the picker.
+- **No service-role key** is used in any of it; TURN credentials stay server-side exactly as for voice.
+- **Privacy:** peer to peer means each viewer can see the presenter's IP address and the presenter theirs (and the STUN servers see both). A relay-only mode is not built.
+- **Not verified on the live project:** migration 10 has not been run there, so the live policies and the real Realtime delivery of screen messages are unproven. They are tested only in the local database with a stand-in for Realtime.
+
 ## 15. Browser security headers and CSP
 
 - Built now: `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`, `Permissions-Policy` (camera, geolocation and payment off; microphone and display capture for our own origin only).

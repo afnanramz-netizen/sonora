@@ -492,3 +492,23 @@ File: `supabase/migrations/20261214200000_voice_chat.sql`. Safe to run twice; it
 
 **Live channels (private):** `voice:<room id>` (members receive "the list changed") and `voice-signal:<room id>:<user id>` (only that user, and only while a member). There is no insert policy for broadcast messages, so a browser cannot send on either.
 
+
+## Phase 8 additions (migration 10, built 2026-12-14, **not yet run on the live project**)
+
+File: `supabase/migrations/20261214210000_screen_share.sql`. Safe to run twice; it only adds. Full reasoning in [PHASE8_SCREEN_SHARING.md](PHASE8_SCREEN_SHARING.md). The app does not depend on it except for the Screen card, which says "not available yet" until it has run.
+
+**`screen_shares`** (at most one row per room, primary key `room_id`): `user_id` (the presenter), `session_id` (the browser tab that started it), `surface` (`monitor`, `window`, `browser` or `unknown`; only a label), `started_at`, `last_seen_at`. Row level security: members of the room may read `room_id, user_id, session_id, surface, started_at` (when it was last refreshed stays private). Browsers have no insert, update or delete permission.
+
+**`screen_signal_budget`** (`room_id, user_id`, `window_start`, `used`): each person's signal count. No grants and no policies: only the functions touch it.
+
+**Functions** (all `security definer`, empty `search_path`, signed-in only, none callable by `anon`):
+
+- `start_screen_share(room, session, surface)`: members of an open room; refused with `someone_is_presenting` while another person's share is fresh; the same person's other tab takes over.
+- `stop_screen_share(room, session)`, `screen_share_heartbeat(room, session)` (false when the share was replaced, ended or dropped), `get_screen_share(room)` (drops a share with no heartbeat for 20 s first), `end_screen_share(room)` (host or moderator only).
+- `send_screen_signal(room, to_user, kind, data)`: `kind` is `watch`, `unwatch`, `offer`, `answer`, `candidates` (an array of at most 25) or `hangup`; both people must be members of an open room and exactly one of them the current presenter; the presenter may send `offer`, `candidates`, `hangup`, a viewer only `watch`, `unwatch`, `answer`, `candidates`, `hangup`, and only to the presenter; at most 16 KB; at most 600 a minute per person per room. The sender and the share's session are added by the database and sent with `realtime.send`.
+- Internal, not callable by browsers: `notify_screen_changed`, `screen_prune`, the two triggers below, and the topic helpers.
+
+**Triggers:** deleting a `room_members` row (leaving, removal) removes that person's share and signal budget; a room becoming `closed` removes its share. Each announces the change.
+
+**Live channels (private):** `screen:<room id>` (members receive "who is presenting changed") and `screen-signal:<room id>:<user id>` (only that user, and only while a member). There is no insert policy for broadcast messages, so a browser cannot send on either.
+

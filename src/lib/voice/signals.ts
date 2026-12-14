@@ -14,18 +14,18 @@ export const SIGNAL_KINDS = ["offer", "answer", "candidates", "hangup"] as const
 export type SignalKind = (typeof SIGNAL_KINDS)[number];
 
 /** Names one connection attempt between two people, so late messages from an older attempt are ignored. */
-const linkSchema = z
+export const linkSchema = z
   .string()
   .min(8)
   .max(64)
   .regex(/^[A-Za-z0-9_-]+$/);
 
-const sdpSchema = z.string().min(1).max(12_000);
+export const sdpSchema = z.string().min(1).max(12_000);
 
-const sessionDescription = (type: "offer" | "answer") =>
+export const sessionDescription = (type: "offer" | "answer") =>
   z.object({ link: linkSchema, type: z.literal(type), sdp: sdpSchema });
 
-const candidateSchema = z.object({
+export const candidateSchema = z.object({
   link: linkSchema,
   candidate: z.string().max(1_000),
   sdpMid: z.string().max(64).nullable().optional(),
