@@ -60,6 +60,10 @@ export interface ScreenEngineDeps {
   readonly onOnline?: (listener: () => void) => () => void;
   /** Subscribe to "the page is closing"; returns an unsubscribe. */
   readonly onPageHide?: (listener: () => void) => () => void;
+  /** Subscribe to "the tab came back into view"; returns an unsubscribe. */
+  readonly onVisible?: (listener: () => void) => () => void;
+  /** The clock, for tests. */
+  readonly now?: () => number;
 }
 
 /** Something to tell the person, in words. */

@@ -14,7 +14,7 @@
  */
 import { canAcceptViewer } from "@/lib/screen/bitrate";
 import { classifyCaptureError, describeCaptureProblem } from "@/lib/screen/capture-errors";
-import { CAPTURE_MAX_FRAME_RATE, CAPTURE_MAX_HEIGHT, CAPTURE_MAX_WIDTH, SCREEN_HEARTBEAT_MS, SCREEN_MAX_VIEWERS, SCREEN_REFRESH_MS } from "@/lib/screen/constants";
+import { CAPTURE_MAX_FRAME_RATE, CAPTURE_MAX_HEIGHT, CAPTURE_MAX_WIDTH, SCREEN_HEARTBEAT_MS, SCREEN_MAX_VIEWERS, SCREEN_RECHECK_MIN_GAP_MS, SCREEN_REFRESH_MS } from "@/lib/screen/constants";
 import { describeScreenError } from "@/lib/screen/errors";
 import type { IncomingScreenSignal } from "@/lib/screen/signals";
 import { surfaceFromSettings } from "@/lib/screen/surface";
@@ -46,6 +46,10 @@ export class ScreenEngine {
   private share: ScreenShareView | null = null;
   private refreshTimer: ReturnType<typeof setInterval> | undefined;
   private readonly unsubscribers: (() => void)[] = [];
+  /** While the server has no screen sharing yet: what wakes us to look again (see watchForSetup). */
+  private setupWatchers: (() => void)[] = [];
+  private rechecking = false;
+  private lastProbeAt = 0;
 
   // presenter
   private session: string | null = null;
@@ -103,6 +107,23 @@ export class ScreenEngine {
   }
 
   private async doActivate(): Promise<void> {
+    const outcome = await this.tryConnect();
+    if (this.disposed) return;
+    if (outcome === "not_set_up") {
+      this.update({ notSetUp: true });
+      this.watchForSetup();
+      return;
+    }
+    if (outcome === "error") return;
+    await this.finishActivation();
+  }
+
+  /**
+   * Opens the live channels. "not_set_up" means the database part (migration 10) is not on this
+   * server. It is NOT permanent: it may be added while a page is already open, so see recheck().
+   */
+  private async tryConnect(): Promise<"ok" | "not_set_up" | "error"> {
+    this.lastProbeAt = (this.deps.now ?? Date.now)();
     try {
       await this.deps.backend.connect({
         onSignal: (signal) => this.route(signal),
@@ -112,14 +133,19 @@ export class ScreenEngine {
           void this.beat();
         },
       });
+      return "ok";
     } catch (error) {
+      this.deps.backend.close(); // a half-opened connection must not be left behind
       const failure = describeScreenError(error);
-      if (this.disposed) return;
-      if (failure.kind === "not_set_up") this.update({ notSetUp: true });
-      else this.update({ problem: { kind: failure.kind, title: failure.message, hint: null } });
-      return;
+      if (this.disposed) return "error";
+      if (failure.kind === "not_set_up") return "not_set_up";
+      this.update({ problem: { kind: failure.kind, title: failure.message, hint: null } });
+      return "error";
     }
-    if (this.disposed) return;
+  }
+
+  /** Everything that follows a successful connection. */
+  private async finishActivation(): Promise<void> {
     await this.refreshShare();
     if (this.disposed) return;
     this.update({ ready: true });
@@ -131,6 +157,49 @@ export class ScreenEngine {
     if (online) this.unsubscribers.push(online);
     const hide = this.deps.onPageHide?.(() => this.onPageHide());
     if (hide) this.unsubscribers.push(hide);
+  }
+
+  /* ================================================================ the server gaining screen sharing */
+
+  /**
+   * A page opened before the database update was run is told "not available". That must not stick:
+   * the update can arrive while the page is open. So, while it is missing, the page looks again
+   * whenever the person comes back to it (the tab is shown, or the network returns), and on request
+   * (the "Check again" button). It never looks on a timer, so a server without it is not hammered.
+   */
+  private watchForSetup(): void {
+    this.clearSetupWatchers();
+    const again = () => void this.recheck();
+    const visible = this.deps.onVisible?.(again);
+    if (visible) this.setupWatchers.push(visible);
+    const online = this.deps.onOnline?.(again);
+    if (online) this.setupWatchers.push(online);
+  }
+
+  private clearSetupWatchers(): void {
+    for (const stop of this.setupWatchers.splice(0)) stop();
+  }
+
+  /**
+   * Asks the server again whether screen sharing exists. Does nothing unless the last answer was "no",
+   * and never more than once every few seconds. If it exists now, the engine starts as it would have.
+   */
+  async recheck(): Promise<void> {
+    if (!this.snapshot.notSetUp || this.disposed || this.rechecking) return;
+    if ((this.deps.now ?? Date.now)() - this.lastProbeAt < SCREEN_RECHECK_MIN_GAP_MS) return;
+    this.rechecking = true;
+    try {
+      const outcome = await this.tryConnect();
+      if (this.disposed) return;
+      if (outcome === "ok") {
+        this.clearSetupWatchers();
+        this.update({ notSetUp: false });
+        await this.finishActivation();
+      }
+      // "not_set_up" again: still waiting, say nothing. "error": the problem is already shown.
+    } finally {
+      this.rechecking = false;
+    }
   }
 
   /** Reads who is presenting. A failed read changes nothing: the next one catches up. */
@@ -612,6 +681,7 @@ export class ScreenEngine {
     clearInterval(this.heartbeatTimer);
     this.clearRetry();
     for (const stop of this.unsubscribers.splice(0)) stop();
+    this.clearSetupWatchers();
     for (const link of this.links.values()) link.close("ended", true);
     this.links.clear();
     this.closeViewerLink(true);

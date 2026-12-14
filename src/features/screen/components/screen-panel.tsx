@@ -127,6 +127,11 @@ export function ScreenPanel({
           </Badge>
         ) : null}
         <span className="min-w-0 text-xs text-ink-muted">{status}</span>
+        {screen.notSetUp ? (
+          <button type="button" className="text-xs font-semibold text-accent-text underline underline-offset-2" onClick={() => void controller.recheck()}>
+            Check again
+          </button>
+        ) : null}
 
         <div className="ml-auto flex items-center gap-2">
           {shareButton}

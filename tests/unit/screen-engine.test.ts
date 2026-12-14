@@ -43,6 +43,10 @@ interface Person {
   readonly capture: FakeScreenCapture;
   fireOnline(): void;
   firePageHide(): void;
+  /** The tab came back into view. */
+  fireVisible(): void;
+  /** How many "tab came back" listeners are still registered. */
+  visibleListeners(): number;
 }
 
 function person(userId: string, options: { supported?: boolean; capture?: FakeScreenCapture } = {}): Person {
@@ -50,6 +54,7 @@ function person(userId: string, options: { supported?: boolean; capture?: FakeSc
   const backend = new FakeScreenBackend(server, userId);
   const online = new Set<() => void>();
   const hide = new Set<() => void>();
+  const visible = new Set<() => void>();
   const deps: ScreenEngineDeps = {
     userId,
     backend,
@@ -69,6 +74,10 @@ function person(userId: string, options: { supported?: boolean; capture?: FakeSc
       hide.add(listener);
       return () => hide.delete(listener);
     },
+    onVisible: (listener) => {
+      visible.add(listener);
+      return () => visible.delete(listener);
+    },
   };
   return {
     engine: new ScreenEngine(deps),
@@ -76,6 +85,8 @@ function person(userId: string, options: { supported?: boolean; capture?: FakeSc
     capture,
     fireOnline: () => online.forEach((listener) => listener()),
     firePageHide: () => hide.forEach((listener) => listener()),
+    fireVisible: () => visible.forEach((listener) => listener()),
+    visibleListeners: () => visible.size,
   };
 }
 
@@ -789,3 +800,148 @@ describe("coexisting with voice and music", () => {
     expect(viewer.engine.getSnapshot().viewer.phase).toBe("connected");
   });
 });
+
+describe("a server that gains screen sharing while the page is already open", () => {
+  const missing = { code: "PGRST202", message: "Could not find the function public.get_screen_share(p_room_id) in the schema cache" };
+
+  async function pageOpenedTooEarly(userId = P) {
+    const page = person(userId);
+    page.backend.failConnect = missing; // the database update has not been run yet
+    await page.engine.activate();
+    await flush();
+    return page;
+  }
+  const migrationRun = (page: Person) => {
+    page.backend.failConnect = null;
+  };
+
+  it("says 'not available' quietly, leaves no connection open, and does not keep asking by itself", async () => {
+    const page = await pageOpenedTooEarly();
+    expect(page.engine.getSnapshot().notSetUp).toBe(true);
+    expect(page.engine.getSnapshot().problem).toBeNull();
+    expect(page.backend.closed).toBe(true);
+    expect(page.backend.connectCalls).toBe(1);
+    await advance(600_000); // ten minutes: no timer asks again
+    expect(page.backend.connectCalls).toBe(1);
+  });
+
+  it("looks again when the tab comes back into view, and starts working once the server has it", async () => {
+    const page = await pageOpenedTooEarly();
+    migrationRun(page);
+    await advance(6_000);
+    page.fireVisible();
+    await flush();
+    const snap = page.engine.getSnapshot();
+    expect(snap.notSetUp).toBe(false);
+    expect(snap.ready).toBe(true);
+    expect(snap.problem).toBeNull();
+    expect(page.backend.connectCalls).toBe(2);
+    expect(page.backend.closed).toBe(false);
+  });
+
+  it("then really works: it can share, and others can see it", async () => {
+    const page = await pageOpenedTooEarly();
+    migrationRun(page);
+    await advance(6_000);
+    await page.engine.recheck();
+    await page.engine.startSharing();
+    await flush();
+    expect(page.engine.getSnapshot().presenter.phase).toBe("sharing");
+    expect(server.share?.userId).toBe(P);
+  });
+
+  it("looks again when the network returns", async () => {
+    const page = await pageOpenedTooEarly();
+    migrationRun(page);
+    await advance(6_000);
+    page.fireOnline();
+    await flush();
+    expect(page.engine.getSnapshot().ready).toBe(true);
+  });
+
+  it("stays quiet when the server still does not have it: nothing new is shown", async () => {
+    const page = await pageOpenedTooEarly();
+    await advance(6_000);
+    page.fireVisible();
+    await flush();
+    const snap = page.engine.getSnapshot();
+    expect(page.backend.connectCalls).toBe(2); // it did look
+    expect(snap.notSetUp).toBe(true);
+    expect(snap.problem).toBeNull();
+    expect(page.backend.closed).toBe(true); // and left nothing open again
+  });
+
+  it("looks at most once every few seconds, however often it is nudged", async () => {
+    const page = await pageOpenedTooEarly();
+    page.fireVisible(); // too soon after the first look
+    await flush();
+    expect(page.backend.connectCalls).toBe(1);
+    await advance(6_000);
+    page.fireVisible();
+    page.fireVisible();
+    page.fireOnline();
+    await flush();
+    expect(page.backend.connectCalls).toBe(2);
+  });
+
+  it("stops watching once it works: later nudges do not ask again", async () => {
+    const page = await pageOpenedTooEarly();
+    migrationRun(page);
+    await advance(6_000);
+    page.fireVisible();
+    await flush();
+    expect(page.visibleListeners()).toBe(0);
+    const calls = page.backend.connectCalls;
+    await advance(60_000);
+    page.fireVisible();
+    await flush();
+    expect(page.backend.connectCalls).toBe(calls);
+  });
+
+  it("answers the Check again button the same way", async () => {
+    const page = await pageOpenedTooEarly();
+    migrationRun(page);
+    await advance(6_000);
+    await page.engine.recheck();
+    expect(page.engine.getSnapshot().ready).toBe(true);
+  });
+
+  it("does nothing when the server already has it", async () => {
+    const page = person(P);
+    await page.engine.activate();
+    await flush();
+    await advance(60_000);
+    await page.engine.recheck();
+    expect(page.backend.connectCalls).toBe(1);
+    expect(page.visibleListeners()).toBe(0); // it never needed to watch
+  });
+
+  it("still refuses to open the picker while the server has nothing, and allows it afterwards", async () => {
+    const page = await pageOpenedTooEarly();
+    await page.engine.startSharing();
+    expect(page.capture.requests).toHaveLength(0);
+    migrationRun(page);
+    await advance(6_000);
+    await page.engine.recheck();
+    await page.engine.startSharing();
+    expect(page.capture.requests).toHaveLength(1);
+  });
+
+  it("does not treat any other failure as 'try again later'", async () => {
+    const page = person(P);
+    page.backend.failConnect = new TypeError("Failed to fetch");
+    await page.engine.activate();
+    await flush();
+    expect(page.engine.getSnapshot().notSetUp).toBe(false);
+    expect(page.engine.getSnapshot().problem?.kind).toBe("network");
+    expect(page.visibleListeners()).toBe(0);
+  });
+
+  it("lets go of its watchers when it is disposed", async () => {
+    const page = await pageOpenedTooEarly();
+    expect(page.visibleListeners()).toBe(1);
+    page.engine.dispose();
+    expect(page.visibleListeners()).toBe(0);
+  });
+});
+

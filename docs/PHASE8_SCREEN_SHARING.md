@@ -1,6 +1,6 @@
 # SONORA Phase 8: real-time screen sharing
 
-**Status:** built and tested as far as one person on one computer can (2026-12-14). **Not committed, not published, and migration 10 has not been run on the live project. Waiting for your approval.** What needs two real people on two real devices, and what needs the browser's own screen picker (which only a person can operate), is listed in section 6, not hidden.
+**Status:** built, published (commit `0c1fe4c`, migration 10 run live) and **confirmed working in a live test with a second person on 2026-12-14**. Supabase's logs back it: a share started, one viewer set up a connection, and heartbeats ran for about four minutes, all successful. The logs cannot show the picture itself; that rests on the testers' word. Not yet formally approved. A small follow-up (section 9) is built but not yet published. What needs two real people on two real devices, and what needs the browser's own screen picker (which only a person can operate), is listed in section 6, not hidden.
 
 Screen sharing inside a listening room: one member shares a screen, window or browser tab and the other members watch it live, while the music and voice chat carry on untouched.
 
@@ -233,3 +233,22 @@ Fake objects prove logic, not that browsers carry a picture. So a temporary page
 - Run migration 10 (I will put the SQL on your clipboard if you ask; I never run it myself), then say when to commit and publish.
 - The two-person test above, ideally with your brother on his computer (and on his phone to watch).
 - The Phase 7 voice test with him is still open.
+
+---
+
+## 9. Found in the live test: "Not available yet" that never went away
+
+**What happened:** one tester's Screen card said "Not available yet on this server" although migration 10 was in place. Supabase's logs showed why: that page had been opened before the migration was run, asked the server once, was told "no", and never asked again. Every page opened after the migration worked (the logs show successful requests from the live site from 19:07). A reload fixed it.
+
+**The trap:** the same thing would catch anyone who has the room open when a database update is run. So the card now looks again by itself, without hammering the server:
+
+- when the tab comes back into view, or the network returns, **but never more than once every 5 seconds**;
+- never on a timer (a server without it is not asked over and over);
+- when someone presses **Check again**, a small link that appears next to the "not available" words;
+- it does nothing if the server already has screen sharing, and stops watching as soon as it works;
+- the half-opened connection from a failed look is closed each time, so nothing is left behind.
+
+Voice does not have this trap: pressing Join always tries again.
+
+**Tests:** 14 more (12 for the engine, 2 for the controller); the five new behaviours were checked by breaking them on purpose (a connection left open, no pause between looks, watching forever, looking when it is not needed, never waking when the tab returns). Whole project: **68 files, 1,701 tests passing**. This follow-up is **not committed or published yet**.
+

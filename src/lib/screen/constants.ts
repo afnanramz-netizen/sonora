@@ -12,6 +12,8 @@ export const SCREEN_STALE_AFTER_MS = 20_000;
 export const SCREEN_SIGNALS_PER_MINUTE = 600;
 /** A safety re-read of who is presenting, in case a live announcement was missed. */
 export const SCREEN_REFRESH_MS = 30_000;
+/** While the server has no screen sharing yet, looking again is allowed at most this often. */
+export const SCREEN_RECHECK_MIN_GAP_MS = 5_000;
 
 /**
  * The most people who can watch one share at once. Peer to peer means the

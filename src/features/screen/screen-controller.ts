@@ -116,6 +116,13 @@ export class ScreenController {
         window.addEventListener("pagehide", listener);
         return () => window.removeEventListener("pagehide", listener);
       },
+      onVisible: (listener) => {
+        const onChange = () => {
+          if (document.visibilityState === "visible") listener();
+        };
+        document.addEventListener("visibilitychange", onChange);
+        return () => document.removeEventListener("visibilitychange", onChange);
+      },
       ...this.overrides.deps,
     };
     const engine = new ScreenEngine(deps);
@@ -152,6 +159,10 @@ export class ScreenController {
   }
   setPageVisible(visible: boolean): void {
     this.engine?.setPageVisible(visible);
+  }
+  /** "Check again": the server may have gained screen sharing since this page opened. */
+  recheck(): Promise<void> {
+    return this.engine?.recheck() ?? Promise.resolve();
   }
   dismissProblem(): void {
     this.engine?.dismissProblem();

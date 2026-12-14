@@ -1,6 +1,6 @@
 # SONORA: Phase 7, real-time voice chat
 
-**Status:** built and tested as far as one person on one computer can (2026-12-14). Migration 9 is run on the live project; the first version (commit `e5c7322`) is published. **The addition in section 9 ("Keeping the room going while you browse") is built and tested but NOT committed or published. Waiting for your approval.** What needs two real people on two real devices is listed in section 6, not hidden.
+**Status:** built and published (commit `e5c7322`, migration 9 run live), with the "keep the room going" addition (section 9, commit `d3953bf`). **Confirmed working in a live test with a second person on 2026-12-14.** Supabase's logs back it: two people joined voice (19:08:25 and 19:08:47) and exchanged connection messages (19:08:48 to 19:09:13), and the other person stayed in with steady heartbeats, all successful. The logs cannot show whether anyone could be heard; that rests on the testers' word. Not yet formally approved. What needs two real people on two real devices is listed in section 6, not hidden.
 
 **Numbering note.** `DEVELOPMENT_PROGRESS.md` called "Voice chat" Phase 8 and assumed a paid LiveKit service. Your Phase 7 brief asks for direct peer-to-peer WebRTC with Supabase signaling, ready for a later SFU. The brief's numbering is used here; the progress table gets a new row at the end and the old numbering is not rewritten.
 

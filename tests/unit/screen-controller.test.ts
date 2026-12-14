@@ -27,6 +27,7 @@ function supportedBrowser(options: { canShare?: boolean } = {}) {
   vi.stubGlobal("RTCPeerConnection", class {});
   vi.stubGlobal("navigator", { mediaDevices: options.canShare === false ? {} : { getDisplayMedia: async () => ({}) } });
   vi.stubGlobal("window", { ...target, isSecureContext: true });
+  vi.stubGlobal("document", { ...target, visibilityState: "visible" });
 }
 
 function setup(userId = P, options: { config?: typeof CONFIG | null } = {}) {
@@ -161,6 +162,29 @@ describe("presenting and watching through the controller", () => {
     viewer.controller.setPageVisible(false);
     expect(viewer.controller.getSnapshot().screen.viewer.phase).toBe("idle");
     expect(viewer.controller.getSnapshot().screen.viewer.wanted).toBe(true);
+  });
+});
+
+describe("a server that gains screen sharing after the page opened", () => {
+  it("answers Check again by looking once more and starting to work", async () => {
+    supportedBrowser();
+    const { controller, backend } = setup();
+    backend.failConnect = { code: "PGRST202", message: "Could not find the function public.get_screen_share" };
+    controller.activate();
+    await flush();
+    expect(controller.getSnapshot().screen.notSetUp).toBe(true);
+    backend.failConnect = null; // the database update has now been run
+    await vi.advanceTimersByTimeAsync(6_000);
+    await controller.recheck();
+    await flush();
+    expect(controller.getSnapshot().screen.notSetUp).toBe(false);
+    expect(controller.getSnapshot().screen.ready).toBe(true);
+  });
+
+  it("is harmless to ask before anything has started", async () => {
+    supportedBrowser();
+    const { controller } = setup();
+    await expect(controller.recheck()).resolves.toBeUndefined();
   });
 });
 
