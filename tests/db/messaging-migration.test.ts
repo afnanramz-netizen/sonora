@@ -38,6 +38,7 @@ beforeAll(async () => {
     MIGRATIONS.voice,
     MIGRATIONS.screen,
     MIGRATIONS.messaging,
+    MIGRATIONS.stickersGifs, // the finished schema: migration 11 plus 12 (the upgrade itself is tested in stickers-gifs-migration.test.ts)
   ]);
 });
 beforeEach(async () => {
@@ -149,7 +150,9 @@ const events = async (topic: string) =>
 // ---------------------------------------------------------------------------
 describe("migration", () => {
   it("can be run again without errors or duplicate objects (idempotent)", async () => {
-    await expect(db.exec(MIGRATIONS.messaging)).resolves.toBeDefined();
+    // Migration 12 is the last one applied; running it again must change nothing. (Migration 11 is never run again
+    // after 12: it would bring back the old four-value send functions. Its own idempotency is tested in stickers-gifs-migration.test.ts.)
+    await expect(db.exec(MIGRATIONS.stickersGifs)).resolves.toBeDefined();
     const policies = await db.query<{ n: number }>(`select count(*)::int as n from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname like 'chat_media_%'`);
     expect(policies.rows[0]?.n).toBe(3);
     const realtime = await db.query<{ n: number }>(`select count(*)::int as n from pg_policies where schemaname = 'realtime' and policyname like 'chat_%'`);
@@ -175,8 +178,8 @@ describe("migration", () => {
 
   it("lets signed-in people call the public functions, and nobody else", async () => {
     const publicFunctions = [
-      "get_or_create_conversation(uuid)", "touch_presence()", "send_room_message(uuid, text, uuid, uuid[])",
-      "send_direct_message(uuid, text, uuid, uuid[])", "edit_message(uuid, text)", "delete_message(uuid)",
+      "get_or_create_conversation(uuid)", "touch_presence()", "send_room_message(uuid, text, uuid, uuid[], text, text, jsonb)",
+      "send_direct_message(uuid, text, uuid, uuid[], text, text, jsonb)", "edit_message(uuid, text)", "delete_message(uuid)",
       "toggle_reaction(uuid, text)", "pin_message(uuid, boolean)", "list_room_messages(uuid, bigint, integer)",
       "list_pinned_messages(uuid)", "list_direct_messages(uuid, bigint, integer)", "get_conversation(uuid)",
       "list_conversations(text, integer)", "search_messages(text, uuid, uuid, bigint, integer)",

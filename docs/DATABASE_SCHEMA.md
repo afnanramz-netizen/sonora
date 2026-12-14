@@ -542,3 +542,10 @@ File: `supabase/migrations/20261214230000_messaging.sql`. Safe to run twice; it 
 
 **Live channels (private):** `chat:room:<room id>` (members), `chat:conv:<conversation id>` (the two people), `inbox:<user id>` (that person only). Messages, edits, deletes, pins, reactions and read receipts are sent by the database functions with `realtime.send`; a browser can only send presence ("is typing") on a chat channel it may join.
 
+## Phase 9 addition: stickers and GIFs (migration 12, built 2026-12-14, **run on the live project by the owner on 2026-12-14**; columns and functions confirmed present)
+
+File: `supabase/migrations/20261214240000_stickers_gifs.sql`. Run once, after migration 11; safe to run twice; **never run migration 11 again afterwards** (it would recreate the old four-value send functions). Full reasoning in [PHASE9_MESSAGING.md](PHASE9_MESSAGING.md) section 11. No new tables.
+
+- **New columns on `messages`:** `kind` (`text` default, `sticker`, `gif`), `sticker_id`, `gif_id`, `gif_width`, `gif_height`, `gif_title`. Checks: a sticker needs a `sticker_id` on the list and an empty body; a GIF needs a `gif_id` matching `^[A-Za-z0-9]{5,40}$`, a width and height from 1 to 2,000, a title of 100 characters or less, and an empty body; text messages carry none of these. Deleted messages are exempt (their content is removed).
+- **New helpers** (not callable by browsers): `chat_sticker_allowed(text)` (the 20 names, kept in step with `src/lib/messaging/stickers.ts` by a test), `chat_message_preview(kind, body, has_files)` ("Sent a sticker", "Sent a GIF"), `chat_media_fields(kind, sticker, gif)` (validates and cleans; raises `invalid_media`).
+- **Replaced functions:** `chat_message_view` (adds `kind`, `sticker`, `gif`; hidden once deleted), `chat_conversation_row` (last-message preview knows the kinds), `send_room_message` and `send_direct_message` (new optional `p_kind`, `p_sticker_id`, `p_gif`; the old four-argument versions are dropped), `edit_message` (refuses non-text with `not_editable`), `delete_message` (also clears the sticker and GIF columns).

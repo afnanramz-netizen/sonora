@@ -360,6 +360,94 @@ describe("sending", () => {
   });
 });
 
+describe("stickers and GIFs", () => {
+  const gif = { id: "aaaaa11111", width: 200, height: 120, title: "Dancing cat" };
+
+  it("sends a sticker at once as its own message, without touching what is typed or attached", async () => {
+    const s = await ready();
+    const gate = deferred<ReturnType<typeof mine>>();
+    s.backend.sendImpl = () => gate.promise;
+    s.controller.addFiles([new File(["x"], "a.png", { type: "image/png" })]);
+    await flush();
+    expect(s.controller.sendMedia({ kind: "sticker", stickerId: "yo" })).toEqual({ ok: true });
+    expect(s.snap().outbox).toMatchObject([{ body: "", media: { kind: "sticker", stickerId: "yo" }, status: "sending", attachments: [] }]);
+    expect(s.snap().scrollToEnd).toBe(1);
+    expect(s.snap().drafts).toHaveLength(1); // the picture waiting to be sent is still waiting
+    await flush();
+    expect(s.backend.sends).toEqual([{ body: "", replyTo: null, attachmentIds: [], media: { kind: "sticker", stickerId: "yo" } }]);
+    const real = mine(30, { kind: "sticker", sticker: "yo" });
+    gate.resolve(real);
+    await flush();
+    expect(s.snap().outbox).toEqual([]);
+    expect(s.snap().messages).toEqual([real]);
+  });
+
+  it("sends a GIF with its id, size and title, and answers a message when replying", async () => {
+    const original = message(1, { body: "look at this" });
+    const s = await ready(setup(), emptyPage({ messages: [original] }));
+    s.controller.setReplyTo(original);
+    s.controller.sendMedia({ kind: "gif", gif });
+    expect(s.snap().replyTo).toBeNull();
+    expect(s.snap().outbox[0]!.replyTo).toMatchObject({ id: original.id, preview: "look at this" });
+    await flush();
+    expect(s.backend.sends[0]).toEqual({ body: "", replyTo: original.id, attachmentIds: [], media: { kind: "gif", gif } });
+  });
+
+  it("names a sticker or GIF being replied to by what it is", async () => {
+    const sticker = message(1, { kind: "sticker", sticker: "fire", body: "" });
+    const s = await ready(setup(), emptyPage({ messages: [sticker] }));
+    s.controller.setReplyTo(sticker);
+    s.controller.send("nice");
+    expect(s.snap().outbox[0]!.replyTo).toMatchObject({ preview: "Sticker" });
+  });
+
+  it("will not send before the chat is ready", () => {
+    const s = setup();
+    expect(s.controller.sendMedia({ kind: "sticker", stickerId: "yo" })).toMatchObject({ ok: false });
+    expect(s.snap().outbox).toEqual([]);
+  });
+
+  it("keeps a failed sticker visible with Retry, and says plainly when the server has no stickers yet", async () => {
+    const s = await ready();
+    s.backend.sendImpl = async () => {
+      throw { code: "PGRST202", message: "Could not find the function public.send_room_message(p_attachment_ids, p_body, p_kind, p_reply_to, p_room_id, p_sticker_id) in the schema cache" };
+    };
+    s.controller.sendMedia({ kind: "sticker", stickerId: "yo" });
+    await flush();
+    expect(s.snap().outbox[0]).toMatchObject({ status: "failed", error: "Stickers and GIFs are not available yet on this server." });
+    s.backend.sendImpl = async () => mine(40, { kind: "sticker", sticker: "yo" });
+    s.controller.retry(s.snap().outbox[0]!.clientId);
+    await flush();
+    expect(s.snap().outbox).toEqual([]);
+    expect(s.backend.sends.at(-1)).toMatchObject({ media: { kind: "sticker", stickerId: "yo" } }); // retried as a sticker
+  });
+
+  it("does not use the 'stickers' wording for a plain text message that fails the same way", async () => {
+    const s = await ready();
+    s.backend.sendImpl = async () => {
+      throw { code: "PGRST202", message: "Could not find the function" };
+    };
+    s.controller.send("hello");
+    await flush();
+    expect(s.snap().outbox[0]!.error).toMatch(/Chat is not available/);
+  });
+
+  it("will not edit a sticker or a GIF", async () => {
+    const sticker = mine(1, { kind: "sticker", sticker: "yo", body: "" });
+    const s = await ready(setup(), emptyPage({ messages: [sticker] }));
+    s.controller.startEdit(sticker.id);
+    expect(s.snap().editingId).toBeNull();
+    let asked = 0;
+    s.backend.editImpl = async (id, body) => {
+      asked += 1;
+      return { ...sticker, id, body };
+    };
+    expect((await s.controller.saveEdit(sticker.id, "words")).ok).toBe(false);
+    expect(asked).toBe(0);
+    expect(s.snap().messages[0]).toMatchObject({ kind: "sticker", body: "" }); // nothing was changed, or asked of the server
+  });
+});
+
 describe("edit, delete, react, pin", () => {
   it("edits my own message at once and puts it back with a notice if the server refuses", async () => {
     const original = mine(1, { body: "typo" });

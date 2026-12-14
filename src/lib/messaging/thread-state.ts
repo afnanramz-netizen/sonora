@@ -72,9 +72,16 @@ export function reactedByMe(reaction: ChatReaction, userId: string): boolean {
 // ---------------------------------------------------------------------------
 // Sending
 // ---------------------------------------------------------------------------
+/** A sticker or a GIF being sent as a message of its own. */
+export type OutgoingMedia =
+  | { readonly kind: "sticker"; readonly stickerId: string }
+  | { readonly kind: "gif"; readonly gif: { readonly id: string; readonly width: number; readonly height: number; readonly title: string | null } };
+
 export interface OutboxItem {
   readonly clientId: string;
   readonly body: string;
+  /** Set when this is a sticker or a GIF rather than text. */
+  readonly media?: OutgoingMedia | null;
   readonly replyTo: { id: string; senderName: string; preview: string } | null;
   readonly attachments: readonly ChatAttachment[];
   readonly createdAt: number;
@@ -173,4 +180,12 @@ export function isNearBottom(scrollHeight: number, scrollTop: number, clientHeig
 export function shorten(text: string, max: number): string {
   const flat = text.replace(/\s+/g, " ").trim();
   return flat.length <= max ? flat : `${flat.slice(0, Math.max(0, max - 1)).trimEnd()}…`;
+}
+
+/** What to call a message in a short line (a reply bar, a pinned list): its text, or what it is. */
+export function messageSummary(message: Pick<ChatMessage, "body" | "kind" | "attachments">): string {
+  if (message.body) return message.body;
+  if (message.kind === "sticker") return "Sticker";
+  if (message.kind === "gif") return "GIF";
+  return message.attachments.length > 0 ? "Attachment" : "";
 }

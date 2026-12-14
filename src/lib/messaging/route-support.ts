@@ -30,6 +30,8 @@ const CODE_FOR_KIND: Record<ChatFailureKind, ErrorCode> = {
   file_type: "validation_failed",
   file_too_large: "validation_failed",
   too_many_pins: "conflict",
+  invalid_media: "validation_failed",
+  not_editable: "validation_failed",
   not_found: "not_found",
   not_signed_in: "unauthenticated",
   upload_failed: "conflict",

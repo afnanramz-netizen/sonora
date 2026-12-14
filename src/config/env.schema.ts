@@ -62,6 +62,8 @@ export const serverEnvSchema = z.object({
   VOICE_TURN_CREDENTIAL: optionalSecret,
   VOICE_TURN_SECRET: optionalSecret,
   VOICE_TURN_TTL_SECONDS: z.preprocess(blankToUndefined, z.coerce.number().int().min(300).max(86_400).optional()),
+  // GIF search in chat (Phase 9): a free GIPHY API key from developers.giphy.com. Server only.
+  GIPHY_API_KEY: optionalSecret,
   // Chat file uploads (Phase 9): the largest file in megabytes, 1 to 50 (the Storage
   // bucket's own ceiling is 50). Empty = 25.
   CHAT_MAX_UPLOAD_MB: z.preprocess(blankToUndefined, z.coerce.number().int().min(1).max(50).optional()),

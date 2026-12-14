@@ -29,12 +29,26 @@ export const attachmentSchema = z.object({
 });
 export type ChatAttachment = z.infer<typeof attachmentSchema>;
 
+export const MESSAGE_KINDS = ["text", "sticker", "gif"] as const;
+export type MessageKind = (typeof MESSAGE_KINDS)[number];
+
+export const gifSchema = z.object({
+  id: z.string().regex(/^[A-Za-z0-9]{5,40}$/),
+  width: z.number(),
+  height: z.number(),
+  title: z.string().nullable().optional().transform((value) => value ?? null),
+});
+
 export const messageSchema = z.object({
   id: uuid,
   seq: z.number(),
   roomId: uuid.nullable(),
   conversationId: uuid.nullable(),
   sender: personSchema,
+  // Messages written before stickers and GIFs existed (or by a server without them) are plain text.
+  kind: z.enum(MESSAGE_KINDS).optional().transform((value) => value ?? "text"),
+  sticker: z.string().nullable().optional().transform((value) => value ?? null),
+  gif: gifSchema.nullable().optional().transform((value) => value ?? null),
   body: z.string(),
   createdAt: z.string(),
   editedAt: z.string().nullable(),

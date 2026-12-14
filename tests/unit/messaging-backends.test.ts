@@ -189,6 +189,24 @@ describe("a room's chat connection", () => {
     });
   });
 
+  it("sends a sticker or a GIF with its kind and details, and plain text with only the usual four values", async () => {
+    const s = room();
+    await s.backend.connect(events());
+    s.results["send_room_message"] = message(1);
+    const args = () => s.rpc.mock.calls.filter(([name]) => name === "send_room_message").map(([, a]) => a!);
+    await s.backend.send({ body: "hi", replyTo: null, attachmentIds: [] });
+    await s.backend.send({ body: "", replyTo: null, attachmentIds: [], media: { kind: "sticker", stickerId: "yo" } });
+    await s.backend.send({ body: "", replyTo: "r1", attachmentIds: [], media: { kind: "gif", gif: { id: "aaaaa11111", width: 200, height: 120, title: "Cat" } } });
+    const [text, sticker, gif] = args();
+    expect(Object.keys(text!).sort()).toEqual(["p_attachment_ids", "p_body", "p_reply_to", "p_room_id"]);
+    expect(sticker).toMatchObject({ p_kind: "sticker", p_sticker_id: "yo", p_body: "" });
+    expect(Object.keys(sticker!)).not.toContain("p_gif");
+    expect(gif).toMatchObject({ p_kind: "gif", p_reply_to: "r1", p_gif: { id: "aaaaa11111", width: 200, height: 120, title: "Cat" } });
+    expect(Object.keys(gif!)).not.toContain("p_sticker_id");
+    // nothing but the id, size and title of a GIF is passed on
+    expect(Object.keys((gif as { p_gif: object }).p_gif).sort()).toEqual(["height", "id", "title", "width"]);
+  });
+
   it("sends the sender nowhere: no function takes a sender id", async () => {
     const s = room();
     await s.backend.connect(events());

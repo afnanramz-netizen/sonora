@@ -19,6 +19,8 @@ export type ChatFailureKind =
   | "file_type"
   | "file_too_large"
   | "too_many_pins"
+  | "invalid_media"
+  | "not_editable"
   | "not_found"
   | "not_signed_in"
   | "upload_failed"
@@ -56,6 +58,8 @@ const KNOWN: readonly { match: string; kind: ChatFailureKind; message: string; r
   { match: "file_type_not_allowed", kind: "file_type", message: "That kind of file can't be shared.", retryable: false },
   { match: "file_too_large", kind: "file_too_large", message: "That file is too large.", retryable: false },
   { match: "too_many_pending", kind: "rate_limited", message: "Too many uploads in progress. Wait for them to finish.", retryable: true },
+  { match: "invalid_media", kind: "invalid_media", message: "That sticker or GIF can't be sent.", retryable: false },
+  { match: "not_editable", kind: "not_editable", message: "Stickers and GIFs can't be edited.", retryable: false },
   { match: "too_many_pins", kind: "too_many_pins", message: "A room can have up to 10 pinned messages. Unpin one first.", retryable: false },
   { match: "not_found", kind: "not_found", message: "That message is no longer available.", retryable: false },
   { match: "invalid_emoji", kind: "other", message: "That reaction isn't available.", retryable: false },

@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useToast } from "@/components/providers/toast-provider";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { messagePath } from "@/lib/messaging/text";
-import { shorten } from "@/lib/messaging/thread-state";
+import { messageSummary, shorten } from "@/lib/messaging/thread-state";
 import type { ChatMessage, SharedFile, ThreadScope } from "@/lib/messaging/types";
 import { cn } from "@/lib/utils/cn";
 
@@ -228,7 +228,7 @@ function ChatPanelInner({ scope, people, viewerUsername, variant, canModerate, f
                     <Pin className="mt-0.5 size-3.5 shrink-0 text-accent-text" aria-hidden="true" />
                     <span className="min-w-0 flex-1">
                       <span className="block text-xs font-semibold text-ink">{message.sender.displayName}</span>
-                      <span className="block truncate text-xs text-ink-muted">{shorten(message.body || "Attachment", 120)}</span>
+                      <span className="block truncate text-xs text-ink-muted">{shorten(messageSummary(message), 120)}</span>
                     </span>
                   </button>
                 </li>
@@ -272,7 +272,7 @@ function ChatPanelInner({ scope, people, viewerUsername, variant, canModerate, f
         busy={deleteBusy}
         onConfirm={() => void confirmDelete()}
       >
-        {deleting ? <p className="line-clamp-3 rounded-control border border-border bg-ink/5 px-3 py-2 text-sm text-ink-muted">{shorten(deleting.body || "Attachment", 200)}</p> : null}
+        {deleting ? <p className="line-clamp-3 rounded-control border border-border bg-ink/5 px-3 py-2 text-sm text-ink-muted">{shorten(messageSummary(deleting), 200)}</p> : null}
       </ConfirmDialog>
     </div>
   );

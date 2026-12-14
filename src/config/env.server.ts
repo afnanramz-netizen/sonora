@@ -86,6 +86,15 @@ export function getVoiceIceConfig(): VoiceIceConfig {
   });
 }
 
+/**
+ * GIF search in chat uses GIPHY. The key stays on the server (a browser only ever talks to SONORA's own
+ * route). Returns null when no key is set, so the GIF tab can say so instead of failing.
+ */
+export function getGiphyConfig(): { apiKey: string } | null {
+  const { GIPHY_API_KEY } = serverEnv();
+  return GIPHY_API_KEY ? { apiKey: GIPHY_API_KEY } : null;
+}
+
 /** Chat file uploads: the largest file allowed, in bytes (25 MB unless CHAT_MAX_UPLOAD_MB says otherwise; never above 50 MB). */
 export function getChatConfig(): { maxUploadBytes: number } {
   return { maxUploadBytes: maxUploadBytes(serverEnv().CHAT_MAX_UPLOAD_MB) };

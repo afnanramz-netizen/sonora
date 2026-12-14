@@ -1,16 +1,21 @@
 "use client";
 
-import { AlertCircle, FileText, Loader2, Paperclip, RotateCcw, SendHorizontal, X } from "lucide-react";
-import { useId, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent } from "react";
+import { AlertCircle, FileText, Loader2, Paperclip, RotateCcw, SendHorizontal, Smile, X } from "lucide-react";
+import { useEffect, useId, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent } from "react";
 
 import { Avatar } from "@/components/ui/avatar";
 import type { DraftFile } from "@/features/messaging/engine/types";
 import type { ThreadController, ThreadSnapshot } from "@/features/messaging/engine/thread-controller";
+import { insertAtCaret } from "@/lib/messaging/emoji-data";
 import { FILE_ACCEPT, formatFileSize } from "@/lib/messaging/files";
+import type { GifRef } from "@/lib/messaging/gifs";
 import { MESSAGE_MAX_LENGTH } from "@/lib/messaging/limits";
 import { activeMentionQuery, insertMention } from "@/lib/messaging/text";
+import { messageSummary } from "@/lib/messaging/thread-state";
 import { avatarPublicUrl, hueFromId } from "@/lib/profiles/profile";
 import { cn } from "@/lib/utils/cn";
+
+import { ComposerPicker } from "./composer-picker";
 
 export interface MentionCandidate {
   readonly id: string;
@@ -92,10 +97,23 @@ export function Composer({
   const [dragging, setDragging] = useState(false);
   const [mention, setMention] = useState<{ start: number; query: string } | null>(null);
   const [mentionIndex, setMentionIndex] = useState(0);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const fieldRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const pickerButtonRef = useRef<HTMLButtonElement>(null);
   const listId = useId();
   const hintId = useId();
+
+  // The picker closes when you press outside the box that holds it.
+  useEffect(() => {
+    if (!pickerOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setPickerOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [pickerOpen]);
 
   const busyFiles = snapshot.drafts.some((draft) => draft.status === "preparing" || draft.status === "uploading" || draft.status === "verifying");
   const anyFile = snapshot.drafts.length > 0;
@@ -188,6 +206,31 @@ export function Composer({
     }
   };
 
+  // An emoji goes into the text where the caret is (the picker stays open for more).
+  const addEmoji = (emoji: string) => {
+    const field = fieldRef.current;
+    const start = field?.selectionStart ?? text.length;
+    const end = field?.selectionEnd ?? start;
+    const next = insertAtCaret(text, start, end, emoji);
+    setText(next.text);
+    setProblem(null);
+    controller.noteTyping(true);
+    requestAnimationFrame(() => field?.setSelectionRange(next.caret, next.caret));
+  };
+  // A sticker or a GIF is a message of its own: it goes at once, and the box (and anything typed in it) stays as it was.
+  const closePicker = () => {
+    setPickerOpen(false);
+    fieldRef.current?.focus();
+  };
+  const sendSticker = (stickerId: string) => {
+    controller.sendMedia({ kind: "sticker", stickerId });
+    closePicker();
+  };
+  const sendGif = (gif: GifRef) => {
+    controller.sendMedia({ kind: "gif", gif: { id: gif.id, width: gif.width, height: gif.height, title: gif.title } });
+    closePicker();
+  };
+
   const used = text.length;
   const replyTo = snapshot.replyTo;
 
@@ -203,15 +246,17 @@ export function Composer({
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false);
       }}
       onDrop={onDrop}
+      ref={rootRef}
       className={cn("relative rounded-card border bg-ink/[0.04] p-2 transition-colors", dragging ? "border-accent bg-accent/10" : "border-border")}
     >
+      {pickerOpen ? <ComposerPicker onEmoji={addEmoji} onSticker={sendSticker} onGif={sendGif} onClose={() => { setPickerOpen(false); pickerButtonRef.current?.focus(); }} mediaDisabled={snapshot.status !== "ready"} /> : null}
       {dragging ? <p className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-card bg-canvas/70 text-sm font-semibold text-ink">Drop files to attach them</p> : null}
 
       {replyTo ? (
         <div className="mb-2 flex items-start gap-2 rounded-control border-l-2 border-accent/60 bg-ink/5 px-3 py-1.5 text-xs">
           <span className="min-w-0 flex-1">
             <span className="block font-semibold text-accent-text">Replying to {replyTo.sender.displayName}</span>
-            <span className="block truncate text-ink-muted">{replyTo.body || "Attachment"}</span>
+            <span className="block truncate text-ink-muted">{messageSummary(replyTo)}</span>
           </span>
           <button type="button" onClick={() => controller.setReplyTo(null)} aria-label="Cancel reply" className="inline-flex size-6 items-center justify-center rounded-full text-ink-muted hover:bg-ink/10 hover:text-ink">
             <X className="size-3.5" aria-hidden="true" />
@@ -234,6 +279,10 @@ export function Composer({
         }} />
         <button type="button" onClick={() => fileRef.current?.click()} aria-label="Attach files" title="Attach files" className="inline-flex size-10 shrink-0 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-ink/10 hover:text-ink">
           <Paperclip className="size-5" aria-hidden="true" />
+        </button>
+
+        <button ref={pickerButtonRef} type="button" onClick={() => setPickerOpen((open) => !open)} aria-label="Emoji, stickers and GIFs" aria-expanded={pickerOpen} title="Emoji, stickers and GIFs" className={cn("inline-flex size-10 shrink-0 items-center justify-center rounded-full transition-colors hover:bg-ink/10 hover:text-ink", pickerOpen ? "bg-accent/20 text-accent-text" : "text-ink-muted")}>
+          <Smile className="size-5" aria-hidden="true" />
         </button>
 
         <div className="relative min-w-0 flex-1">

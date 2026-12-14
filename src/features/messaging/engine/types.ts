@@ -3,7 +3,7 @@
  * real ones talk to Supabase and the app's own routes; tests use fakes.
  */
 import type { FileKind } from "@/lib/messaging/files";
-import type { OutboxItem } from "@/lib/messaging/thread-state";
+import type { OutboxItem, OutgoingMedia } from "@/lib/messaging/thread-state";
 import type {
   ChatAttachment,
   ChatConversation,
@@ -44,6 +44,8 @@ export interface SendInput {
   readonly body: string;
   readonly replyTo: string | null;
   readonly attachmentIds: readonly string[];
+  /** A sticker or a GIF sent as a message of its own (then there is no text and no files). */
+  readonly media?: OutgoingMedia | null;
 }
 
 export interface ThreadBackend {

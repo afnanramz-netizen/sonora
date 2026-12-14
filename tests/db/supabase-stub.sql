@@ -52,3 +52,8 @@ grant execute on function storage.foldername(text) to anon, authenticated, servi
 -- Row Level Security to restrict them; the stub does the same.
 grant select, insert, update, delete on storage.objects to anon, authenticated, service_role;
 grant select on storage.buckets to anon, authenticated, service_role;
+
+-- Supabase gives anon, authenticated and service_role EXECUTE on every new function in "public" by default.
+-- The stand-in does the same, so a migration that forgets to take a function away from browsers is caught
+-- by the tests (it would be callable on the live project).
+alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;

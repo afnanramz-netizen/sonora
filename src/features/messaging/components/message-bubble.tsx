@@ -11,9 +11,12 @@ import { reactedByMe, timeLabel, type Delivery, type OutboxItem } from "@/lib/me
 import type { ChatMessage } from "@/lib/messaging/types";
 import { cn } from "@/lib/utils/cn";
 
+import { gifImageUrl, gifPageUrl } from "@/lib/messaging/gifs";
+
 import { AttachmentView } from "./attachment-view";
 import { MessageText } from "./message-text";
 import { ReactionPicker } from "./reaction-picker";
+import { StickerArt } from "./sticker-art";
 
 /** Everything a message can do. One stable object, so a long list does not redraw for nothing. */
 export interface MessageActions {
@@ -37,6 +40,28 @@ function ToolButton({ label, onClick, children, disabled }: { label: string; onC
     <button type="button" aria-label={label} title={label} onClick={onClick} disabled={disabled} className={tool}>
       {children}
     </button>
+  );
+}
+
+/**
+ * A GIF from GIPHY: a small copy shown at its own shape (so the list does not jump while it loads), a link to
+ * its page on GIPHY, and the "GIF" and "via GIPHY" marks. The picture address is built here from the GIPHY id the
+ * message carries; the browser is told not to send this page's address along (it names the room).
+ */
+export function GifView({ gif }: { gif: { id: string; width: number; height: number; title: string | null } }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) {
+    return <p className="rounded-control border border-border bg-ink/5 px-3 py-2 text-xs text-ink-muted">This GIF could not be loaded.</p>;
+  }
+  return (
+    <figure className="m-0 w-[min(14rem,100%)]">
+      <a href={gifPageUrl(gif.id)} target="_blank" rel="noopener noreferrer" aria-label={`Open this GIF on GIPHY${gif.title ? `: ${gif.title}` : ""}`} className="relative block overflow-hidden rounded-xl bg-ink/10">
+        {/* eslint-disable-next-line @next/next/no-img-element -- a small GIF hosted by GIPHY, which Next's image optimizer should not copy */}
+        <img src={gifImageUrl(gif.id)} alt={gif.title ?? "GIF"} width={gif.width} height={gif.height} loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} className="block h-auto w-full" style={{ aspectRatio: `${gif.width} / ${gif.height}` }} />
+        <span className="absolute top-1.5 left-1.5 rounded-md bg-black/60 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-white">GIF</span>
+      </a>
+      <figcaption className="mt-1 px-0.5 text-[10px] text-ink-faint">via GIPHY</figcaption>
+    </figure>
   );
 }
 
@@ -121,6 +146,8 @@ export const MessageBubble = memo(function MessageBubble({ message, viewerId, vi
   const [tapped, setTapped] = useState(false);
   const mine = message.sender.id === viewerId;
   const deleted = message.deletedAt !== null;
+  const sticker = message.kind === "sticker" && message.sticker !== null && message.deletedAt === null;
+  const gifMessage = message.kind === "gif" && message.gif !== null && message.deletedAt === null;
   const pinned = message.pinnedAt !== null;
   const name = message.sender.displayName;
   const avatar = (
@@ -147,7 +174,15 @@ export const MessageBubble = memo(function MessageBubble({ message, viewerId, vi
           </p>
         ) : null}
 
-        <div className={cn("relative rounded-2xl border px-3.5 py-2", mine ? "rounded-tr-md border-accent/40 bg-accent/15 text-ink" : "rounded-tl-md border-border bg-ink/[0.06] text-ink", deleted && "border-dashed bg-transparent")}>
+        <div
+          className={cn(
+            "relative rounded-2xl border",
+            // A sticker stands on its own, with no bubble behind it; a GIF sits in a snug bubble.
+            sticker ? "border-transparent px-0.5 py-0.5" : gifMessage ? "p-1.5" : "px-3.5 py-2",
+            !sticker && (mine ? "rounded-tr-md border-accent/40 bg-accent/15 text-ink" : "rounded-tl-md border-border bg-ink/[0.06] text-ink"),
+            deleted && "border-dashed bg-transparent px-3.5 py-2",
+          )}
+        >
           {pinned && !deleted ? (
             <p className="mb-1 flex items-center gap-1 text-[11px] font-semibold text-accent-text">
               <Pin className="size-3" aria-hidden="true" /> Pinned
@@ -176,6 +211,8 @@ export const MessageBubble = memo(function MessageBubble({ message, viewerId, vi
             <EditBox message={message} actions={actions} />
           ) : (
             <>
+              {sticker ? <StickerArt id={message.sticker!} size={136} /> : null}
+              {gifMessage ? <GifView gif={message.gif!} /> : null}
               {message.body ? <MessageText body={message.body} mentions={message.mentions} viewerUsername={viewerUsername} /> : null}
               {message.attachments.length > 0 ? (
                 <div className={cn("flex flex-col gap-2", message.body && "mt-2")}>
@@ -247,7 +284,7 @@ export const MessageBubble = memo(function MessageBubble({ message, viewerId, vi
           <ToolButton label="Copy link to this message" onClick={() => actions.copyLink(message)}>
             <Link2 className="size-4" aria-hidden="true" />
           </ToolButton>
-          {mine && !frozen ? (
+          {mine && !frozen && message.kind === "text" ? (
             <ToolButton label="Edit message" onClick={() => actions.startEdit(message.id)}>
               <Pencil className="size-4" aria-hidden="true" />
             </ToolButton>
@@ -281,6 +318,8 @@ export function OutboxBubble({ item, actions }: { item: OutboxItem; actions: Mes
               <span className="font-semibold text-accent-text">{item.replyTo.senderName}</span> {item.replyTo.preview}
             </p>
           ) : null}
+          {item.media?.kind === "sticker" ? <StickerArt id={item.media.stickerId} size={112} /> : null}
+          {item.media?.kind === "gif" ? <GifView gif={item.media.gif} /> : null}
           {item.body ? <p className="text-[15px] leading-6 break-words whitespace-pre-wrap text-ink">{item.body}</p> : null}
           {item.attachments.length > 0 ? (
             <ul className="mt-1 space-y-0.5 text-xs text-ink-muted">

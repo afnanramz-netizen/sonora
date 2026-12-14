@@ -26,6 +26,7 @@ import {
   firstUnreadSeq,
   markOutboxFailed,
   markOutboxSending,
+  messageSummary,
   newestSeq,
   removeOutbox,
   replaceReactions,
@@ -34,6 +35,7 @@ import {
   type OutboxItem,
 } from "@/lib/messaging/thread-state";
 import type { ChatMessage, ThreadScope } from "@/lib/messaging/types";
+import type { OutgoingMedia } from "@/lib/messaging/thread-state";
 
 import type { DraftFile, ThreadBackend, ThreadEvents, UploadTransport } from "./types";
 
@@ -379,7 +381,7 @@ export class ThreadController {
     const item: OutboxItem = {
       clientId: this.deps.newId(),
       body,
-      replyTo: replyTo ? { id: replyTo.id, senderName: replyTo.sender.displayName, preview: replyTo.body } : null,
+      replyTo: replyTo ? { id: replyTo.id, senderName: replyTo.sender.displayName, preview: messageSummary(replyTo) } : null,
       attachments,
       createdAt: this.deps.now(),
       status: "sending",
@@ -392,6 +394,33 @@ export class ThreadController {
       outbox: addOutbox(this.snapshot.outbox, item),
       replyTo: null,
       drafts: [],
+      unreadFromSeq: null,
+      scrollToEnd: this.snapshot.scrollToEnd + 1,
+    });
+    this.enqueueDispatch(item);
+    return { ok: true };
+  }
+
+  /**
+   * Sends a sticker or a GIF as a message of its own. Anything typed in the box and any files waiting
+   * stay where they are; a reply being written is used (and cleared), like for any message.
+   */
+  sendMedia(media: OutgoingMedia): SendOutcome {
+    if (this.snapshot.status !== "ready") return { ok: false, reason: "The chat is not ready yet." };
+    const replyTo = this.snapshot.replyTo;
+    const item: OutboxItem = {
+      clientId: this.deps.newId(),
+      body: "",
+      media,
+      replyTo: replyTo ? { id: replyTo.id, senderName: replyTo.sender.displayName, preview: messageSummary(replyTo) } : null,
+      attachments: [],
+      createdAt: this.deps.now(),
+      status: "sending",
+      error: null,
+    };
+    this.update({
+      outbox: addOutbox(this.snapshot.outbox, item),
+      replyTo: null,
       unreadFromSeq: null,
       scrollToEnd: this.snapshot.scrollToEnd + 1,
     });
@@ -412,7 +441,7 @@ export class ThreadController {
     }
     const epoch = this.epoch;
     try {
-      const message = await backend.send({ body: item.body, replyTo: item.replyTo?.id ?? null, attachmentIds: item.attachments.map((file) => file.id) });
+      const message = await backend.send({ body: item.body, replyTo: item.replyTo?.id ?? null, attachmentIds: item.attachments.map((file) => file.id), ...(item.media ? { media: item.media } : {}) });
       if (epoch !== this.epoch) return;
       this.update({
         outbox: removeOutbox(this.snapshot.outbox, item.clientId),
@@ -421,7 +450,10 @@ export class ThreadController {
       });
     } catch (error) {
       if (epoch !== this.epoch) return;
-      this.update({ outbox: markOutboxFailed(this.snapshot.outbox, item.clientId, describeChatError(error).message) });
+      const failure = describeChatError(error);
+      // A server that has not been updated for stickers and GIFs says "not found" for them only: chat itself works.
+      const message = item.media && failure.kind === "not_set_up" ? "Stickers and GIFs are not available yet on this server." : failure.message;
+      this.update({ outbox: markOutboxFailed(this.snapshot.outbox, item.clientId, message) });
     }
   }
 
@@ -447,7 +479,8 @@ export class ThreadController {
   // -------------------------------------------------------------------------
   startEdit(messageId: string): void {
     const message = this.snapshot.messages.find((item) => item.id === messageId);
-    if (!message || message.sender.id !== this.userId || message.deletedAt) return;
+    // Only the author's own text can be edited: a sticker or a GIF cannot.
+    if (!message || message.sender.id !== this.userId || message.deletedAt || message.kind !== "text") return;
     this.update({ editingId: messageId, replyTo: null });
   }
 
@@ -459,7 +492,7 @@ export class ThreadController {
     const backend = this.backend;
     const message = this.snapshot.messages.find((item) => item.id === messageId);
     const body = text.trim();
-    if (!backend || !message || message.deletedAt || message.sender.id !== this.userId) return { ok: false, reason: "That message can no longer be edited." };
+    if (!backend || !message || message.deletedAt || message.sender.id !== this.userId || message.kind !== "text") return { ok: false, reason: "That message can no longer be edited." };
     if (body === message.body) {
       this.cancelEdit();
       return { ok: true };

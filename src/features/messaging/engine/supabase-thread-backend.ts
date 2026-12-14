@@ -117,10 +117,21 @@ export class SupabaseThreadBackend implements ThreadBackend {
   }
 
   async send(input: SendInput): Promise<ChatMessage> {
+    // A plain text call has the same four values it always had (so it works whether or not the server has
+    // stickers and GIFs). A sticker or a GIF adds three more: its kind, and the sticker's id or the GIF's id and size.
+    const extra: Record<string, unknown> = {};
+    if (input.media?.kind === "sticker") {
+      extra.p_kind = "sticker";
+      extra.p_sticker_id = input.media.stickerId;
+    } else if (input.media?.kind === "gif") {
+      extra.p_kind = "gif";
+      extra.p_gif = { id: input.media.gif.id, width: input.media.gif.width, height: input.media.gif.height, title: input.media.gif.title };
+    }
+    const common = { p_body: input.body, p_reply_to: input.replyTo, p_attachment_ids: [...input.attachmentIds], ...extra };
     const data =
       this.scope.kind === "room"
-        ? await this.rpc("send_room_message", { p_room_id: this.scope.roomId, p_body: input.body, p_reply_to: input.replyTo, p_attachment_ids: [...input.attachmentIds] })
-        : await this.rpc("send_direct_message", { p_conversation_id: this.scope.conversationId, p_body: input.body, p_reply_to: input.replyTo, p_attachment_ids: [...input.attachmentIds] });
+        ? await this.rpc("send_room_message", { p_room_id: this.scope.roomId, ...common })
+        : await this.rpc("send_direct_message", { p_conversation_id: this.scope.conversationId, ...common });
     const message = parseMessage(data);
     if (!message) throw new Error(UNEXPECTED);
     return message;
