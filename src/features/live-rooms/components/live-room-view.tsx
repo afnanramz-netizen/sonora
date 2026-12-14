@@ -14,9 +14,10 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { FormAlert } from "@/components/ui/form-alert";
 import { GlassCard } from "@/components/ui/glass-card";
 import { leaveRoomAction } from "@/features/live-rooms/actions";
-import { useRoomLive, type RoomLiveConfig } from "@/features/live-rooms/hooks/use-room-live";
+import type { RoomLiveConfig } from "@/features/live-rooms/hooks/use-room-live";
 import { useRoomItemDetails } from "@/features/live-rooms/hooks/use-room-item-details";
-import { useServerClock } from "@/features/live-rooms/hooks/use-server-clock";
+import { useRoomSessionStore } from "@/features/room-session/room-session-provider";
+import { useRoomSession } from "@/features/room-session/use-room-session";
 import { VoicePanel } from "@/features/voice/components/voice-panel";
 import { getSourceCapabilities } from "@/lib/music/sources/capabilities";
 import type { SpotifyStatus } from "@/lib/music/spotify/status";
@@ -67,8 +68,11 @@ export function LiveRoomView({
 }) {
   const router = useRouter();
   const toast = useToast();
-  const { snapshot, status, removed, onlineIds, refetch, applyPlayback } = useRoomLive(initial, live, initial.viewer.id);
-  const clock = useServerClock(snapshot.room.source === "youtube");
+  // The live connection, the YouTube player and voice run in the app shell, not in this page, so they
+  // keep going when this page is left. This page shows them and steers them.
+  const session = useRoomSession(initial, live, initial.viewer.id);
+  const sessionStore = useRoomSessionStore();
+  const { snapshot, status, removed, onlineIds, refetch, clock } = session;
   const [inviting, setInviting] = useState(false);
   const [settings, setSettings] = useState({ open: false, epoch: 0 });
   const [confirmLeave, setConfirmLeave] = useState(false);
@@ -117,6 +121,7 @@ export function LiveRoomView({
       return;
     }
     toast({ title: `You left ${room.name}`, tone: "info" });
+    sessionStore.end(); // voice, video and the live connection for this room stop
     router.push("/rooms");
     router.refresh();
   }
@@ -211,6 +216,20 @@ export function LiveRoomView({
       ) : null}
       {error ? <FormAlert tone="danger" className="mt-5">{error}</FormAlert> : null}
 
+      {/* Voice chat is part of the page here, so it can never cover the video (YouTube's rules). On
+          other pages the shell shows a floating version while you are in voice. */}
+      {session.voice ? (
+        <VoicePanel
+          controller={session.voice}
+          roomId={room.id}
+          roomName={room.name}
+          viewerId={viewer.id}
+          members={members}
+          roomClosed={closed}
+          placement="page"
+        />
+      ) : null}
+
       <div className="mt-8 grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0">
           {room.source === "youtube" ? (
@@ -224,8 +243,9 @@ export function LiveRoomView({
               canControl={canManage}
               clockReady={clock.ready}
               serverNow={clock.serverNow}
-              applyPlayback={applyPlayback}
               refetch={refetch}
+              video={session.video}
+              registerSlot={session.registerSlot}
             />
           ) : room.source === "spotify" ? (
             <SpotifyRoom
@@ -273,9 +293,6 @@ export function LiveRoomView({
           </GlassCard>
         </div>
       </div>
-
-      {/* Voice chat: floats above the music bar. Starts nothing until someone presses Join. */}
-      <VoicePanel key={room.id} roomId={room.id} viewerId={viewer.id} members={members} roomClosed={closed} />
 
       <InvitePanel open={inviting} onClose={() => setInviting(false)} roomId={room.id} roomName={room.name} role={viewer.role} rules={rules} members={members} />
       {isHost ? (

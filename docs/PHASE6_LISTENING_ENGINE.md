@@ -134,7 +134,7 @@ The browser pane was already signed in (song details loaded, which needs a sign-
 - **No real-world sync proof.** The simulation proves the logic; how well two real YouTube players on real networks stay together has not been measured. A gap under about a second is left alone by design (YouTube cannot change speed, so small drift is not "nudged").
 - **A finished song only moves the room on if a host or moderator has the room open and is following.** If none does, it waits until one comes back or someone presses next.
 - **Browsers that block autoplay** need the member to press play once inside the player; the page says so.
-- **The player must stay on screen** (YouTube's rule): scrolling away pauses it.
+- **The player must stay on screen** (YouTube's rule). Since the Phase 7 addition "keeping the room going", scrolling away no longer pauses it: the video moves into a small floating window that is always on screen. Only a hidden browser tab pauses it. See `PHASE7_VOICE_CHAT.md`, section 9.
 - **The visualizer is decorative**, not an analysis of the sound.
 - **Each keyboard step on the seek slider is one command** to the room (as in the personal player); holding a key sends several.
 - **Spotify rooms never synchronize.** By Spotify's rules.

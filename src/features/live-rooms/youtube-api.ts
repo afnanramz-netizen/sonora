@@ -11,6 +11,7 @@ export interface YouTubePlayer {
   cueVideoById(options: { videoId: string; startSeconds?: number }): void;
   playVideo(): void;
   pauseVideo(): void;
+  stopVideo(): void;
   seekTo(seconds: number, allowSeekAhead: boolean): void;
   /** 0 to 100. */
   setVolume(volume: number): void;

@@ -1,6 +1,6 @@
 # SONORA: Phase 7, real-time voice chat
 
-**Status:** built and tested as far as one person on one computer can (2026-12-14). **Waiting for your approval. Nothing is committed, pushed or published, and migration 9 has not been run on the live project.** What needs two real people on two real devices is listed in section 6, not hidden.
+**Status:** built and tested as far as one person on one computer can (2026-12-14). Migration 9 is run on the live project; the first version (commit `e5c7322`) is published. **The addition in section 9 ("Keeping the room going while you browse") is built and tested but NOT committed or published. Waiting for your approval.** What needs two real people on two real devices is listed in section 6, not hidden.
 
 **Numbering note.** `DEVELOPMENT_PROGRESS.md` called "Voice chat" Phase 8 and assumed a paid LiveKit service. Your Phase 7 brief asks for direct peer-to-peer WebRTC with Supabase signaling, ready for a later SFU. The brief's numbering is used here; the progress table gets a new row at the end and the old numbering is not rewritten.
 
@@ -101,7 +101,7 @@ One shared `AudioContext` with one `AnalyserNode` per stream (your microphone an
 
 ### Files modified
 
-`src/features/live-rooms/components/live-room-view.tsx` (the panel is mounted, 4 lines), `src/features/live-rooms/hooks/live-client.ts` (exposes the in-memory token for the page-close request, 3 lines), `src/config/env.schema.ts`, `src/config/env.server.ts`, `.env.example`, `src/app/globals.css` (the glow and entrance), `tests/db/harness.ts`, and the docs `DATABASE_SCHEMA.md`, `API_CONTRACTS.md`, `SECURITY_PLAN.md`, `DEVELOPMENT_PROGRESS.md`.
+`src/features/live-rooms/components/live-room-view.tsx` (the panel is mounted; changed again in section 9), `src/features/live-rooms/hooks/live-client.ts` (exposes the in-memory token for the page-close request, 3 lines), `src/config/env.schema.ts`, `src/config/env.server.ts`, `.env.example`, `src/app/globals.css` (the glow and entrance), `tests/db/harness.ts`, and the docs `DATABASE_SCHEMA.md`, `API_CONTRACTS.md`, `SECURITY_PLAN.md`, `DEVELOPMENT_PROGRESS.md`.
 
 The older LiveKit helpers (`src/lib/livekit/`) and everything from Phases 1 to 6 are untouched. A temporary harness page used for the browser checks was **deleted**.
 
@@ -191,7 +191,7 @@ Fake objects prove logic, not that browsers connect. So a temporary page (since 
 
 1. In the Supabase SQL Editor, run `supabase/migrations/20261214200000_voice_chat.sql` once. Publish the app after that.
 2. Use a **YouTube or Spotify room** both of you are in (your brother is already a moderator of the YouTube room "yo. yo").
-3. **Person one** (normal browser, signed in): open the room, tap the **Voice** button at the bottom right, press **Join voice**, allow the microphone.
+3. **Person one** (normal browser, signed in): open the room, find the **Voice** row under the Invite and Settings buttons, press **Join voice**, allow the microphone.
 4. **Person two** (a different device, or a private window with the other account): do the same.
 5. Each should see the other's avatar, a green "Connected", and the rings and glow move when either of you talks. Use **headphones**: speakers will echo.
 6. Try: mute and unmute, the microphone list, **Leave voice**, and closing one tab (the other sees them go within a few seconds, at most 45).
@@ -207,7 +207,7 @@ Fake objects prove logic, not that browsers connect. So a temporary page (since 
 - **Music echo.** The room's music plays on each person's speakers, and a microphone next to speakers sends it. Echo cancellation helps but does not remove it. Headphones are recommended in the panel.
 - **Phones in the background.** Phone browsers pause or stop microphone and audio when the page is in the background or the screen is off. Voice may drop then and reconnect when the page returns.
 - **Safari and iPhone.** Safari asks for a tap before it plays someone else's sound when you joined without a microphone; the panel then shows "Tap to hear everyone". **Not tested on a real iPhone or Safari.**
-- **Voice lives on the room page.** Going to another page (Discover, Library, another room) leaves voice and stops the microphone, because that is how cleanup is guaranteed when you leave a room. A voice bar that follows you around the app would be a later change.
+- **Voice and the room video now carry on while you open other pages** (section 9). One room at a time: opening a different room replaces the first one.
 - **No moderation.** The host cannot force-mute or remove someone from voice (removing them from the room ends their voice).
 - **Not recorded, not stored.** Nothing about the audio is kept. Voice sessions exist only while people are in them.
 - **Not tested with real people, real microphones, real networks or real TURN.** See the table in section 5.
@@ -217,3 +217,59 @@ Fake objects prove logic, not that browsers connect. So a temporary page (since 
 - Run migration 9 (when you approve), then publish. Order does not matter for safety: the room page works either way.
 - Your own two-person voice test (section 6), ideally with your brother on his phone.
 - Decide whether to set up a TURN relay now or only if people report "Couldn't connect".
+
+---
+
+## 9. Keeping the room going while you browse (addition, 2026-12-14)
+
+**What was asked:** the music (a YouTube video in the room) and voice used to stop when the person scrolled down or opened Friends, Library or Discover. They should only stop when the person presses stop or leaves.
+
+### Why it stopped
+
+The room page owned three things: the live connection to the room, the YouTube player and the voice controller. Next.js keeps the page you left but switches off its effects, so all three were torn down. Scrolling stopped the video for a different reason: the player paused itself whenever it was less than half on screen.
+
+### The rule that shapes the fix
+
+YouTube allows its player only while it is visible: at least 200 by 200 pixels, nothing in front of any part of it, and never as background audio (this is already in `MUSIC_SOURCES.md`). So "keep the music going" cannot mean "hide the video and keep the sound". It means **the video is always on screen while it plays**: in the page while its box is on screen, and in a small floating window when it is not.
+
+### How it works
+
+- **A room session in the app shell** (`src/features/room-session/`). `RoomSessionProvider` sits in the signed-in layout, above the pages, so it is not thrown away when a page is. The room page tells it "this room's page is open" and the shell part (`ActiveRoom`) runs what has to keep running: the live room connection, the member's YouTube player, the voice controller and the floating voice controls. The page only shows and steers them (`useRoomSession`).
+- **One video element that never moves.** Moving an iframe in the page reloads it, so the player lives in one window (`RoomVideoWindow`) in the shell and only its position and size change. *Inline*: laid exactly over an empty box in the room page, in page coordinates, so it scrolls with the page by itself. *Floating*: fixed to the screen, clear of the music bar and tab bar, with its close button outside the video. *Hidden*: no video and the page is out of view. The box counts as "on screen" at 60 percent and stays so until it drops below 50.
+- **Voice** is drawn in one place only. On the room's own page it is a section **in the page**, under the buttons, so it can never cover the video. (My first version floated a pill over the corner of the video, which YouTube's rules do not allow. That was visible in your screenshot.) On every other page a floating pill and panel appear **only while you are in voice**. They measure the video window and sit clear of it: above it on a small screen, and the window moves to the top while the panel is open.
+- **One thing plays at a time.** Starting a song from your library closes the room video (with a note saying why). Opening a room page still pauses the library player, as before. Voice is never stopped by either.
+- **One room at a time.** Opening a different room replaces the session; if you were in voice or watching, a note says what stopped.
+- **What ends it:** Leave voice (voice only), the ✕ on the video window (video only), Leave room, being removed from the room, switching rooms, or signing out. Nothing else does.
+
+### Files
+
+Created: `src/lib/rooms/session-rules.ts` (the placement rules), `src/features/room-session/` (`store.ts`, `room-session-provider.tsx`, `active-room.tsx`, `room-video-window.tsx`, `use-room-youtube.ts`, `use-room-session.ts`, `use-media-query.ts`), `tests/unit/room-session-rules.test.ts`, `tests/unit/room-session-store.test.ts`.
+Modified: `src/app/(app)/layout.tsx` (the provider), `live-room-view.tsx` and `youtube-room.tsx` (the page now shows what the shell runs; the player code moved out), `voice-panel.tsx` (two placements, takes the controller instead of making one), `use-voice.ts` (now only reads a controller), `player-provider.tsx` (closes the room video when a library song starts), `youtube-api.ts` (the documented `stopVideo` method).
+
+### Tests and results
+
+- **51 new automated tests** (31 for the placement rules, 20 for the session store). Whole project: **62 files, 1,496 tests, all passing**, plus `tsc`, `eslint` and `npm run build`.
+- **Real browser, real app shell, real YouTube player** (a temporary preview page with a pretend room and a pretend voice server, deleted afterwards; nothing on your live project was touched):
+  - Scrolled far past the video: it kept playing in the floating window, same player, zero reloads.
+  - Opened Friends from the menu: it kept playing (the picture changed scene), same player, zero reloads.
+  - Came back: inline again, exactly over its box (within a third of a pixel), still "Playing".
+  - Joined voice, then opened Friends: voice stayed on (the server still listed the session) and the pill with its mic button appeared.
+  - **Found and fixed:** on a phone the pill was hidden *behind* the floating video window. It now sits above it. With the panel open the window moves to the top and they do not overlap.
+  - **Found and fixed:** on desktop the window overlapped the music bar by 8 px.
+  - Leave voice ended voice only (the video carried on). The ✕ stopped the video (YouTube's state became "cued"); Follow switched off.
+  - Phone size (375 by 812): the window is 351 by 234, the video 202 high (YouTube's minimum is 200), clear of the bars.
+  - On your real room page (read only): the session starts, the player is built, voice is a row in the page, no floating pill, no console errors, and going to Friends and back gave the same player with zero reloads.
+
+### What I could not check
+
+- **Pressing Play on a library song while a room video is open** (the "one thing at a time" rule): it is wired and unit-tested at the store level, but pressing it in a browser would save a play to your real history, so I did not.
+- **Two real people, two real devices**, with real YouTube playback sync between them. Voice and video persistence were proven with one browser and pretend room data.
+- **iPhone Safari.** It may refuse to play a video in a window that is not the front page, or pause everything when the screen locks. That is the browser, not the app.
+
+### Limits
+
+- **Spotify rooms:** voice now persists, but Spotify's own playback in the room still stops when you leave the page. Each person plays through their own Spotify player, built inside that page; moving it is the same kind of change and is not done.
+- **A hidden browser tab or a locked screen still pauses the video.** YouTube's rule forbids background playback, and phones suspend it anyway. Voice may also drop when a phone's page goes to the background.
+- **One room at a time.** You cannot be in two rooms' voice or video at once.
+- The floating video window takes about a third of a phone screen. YouTube's 200-pixel minimum makes that the smallest it can be.
+

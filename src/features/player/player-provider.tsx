@@ -37,6 +37,8 @@ import { parseQueue, queueStorageKey, serializeQueue } from "@/lib/music/player/
 
 import { createSpotifyEngine, createTokenSource, type SpotifyEngine } from "./engines/spotify-engine";
 import type { EngineEvents, PlaybackEngine } from "./engines/types";
+import { useOptionalRoomSessionStore } from "@/features/room-session/room-session-provider";
+
 import { createYouTubeEngine } from "./engines/youtube-engine";
 
 const VOLUME_KEY = "sonora:player:volume:v1";
@@ -116,6 +118,8 @@ export function SonoraPlayerProvider({ children }: { children: ReactNode }) {
   const toast = useToast();
   const pathname = usePathname();
   const suspended = pathname.startsWith("/rooms/");
+  // The room the person is in may have a video playing in its own window. Only one thing plays at a time.
+  const roomSession = useOptionalRoomSessionStore();
 
   const [queue, dispatchQueue] = useReducer(queueReducer, EMPTY_QUEUE);
   const [playback, dispatchPlayback] = useReducer(playbackReducer, INITIAL_PLAYBACK);
@@ -261,6 +265,7 @@ export function SonoraPlayerProvider({ children }: { children: ReactNode }) {
     const { queue: state, suspended: isSuspended } = latest.current;
     const entry = currentEntry(state);
     if (!entry || isSuspended) return;
+    roomSession?.stopVideo("You started a song from your library, and only one thing plays at a time.");
     activeProvider.current = entry.provider;
     positionRef.current = 0;
     setProgress({ positionSec: 0, durationSec: 0 });
@@ -284,7 +289,7 @@ export function SonoraPlayerProvider({ children }: { children: ReactNode }) {
         error: known && typeof known.message === "string" ? { kind: known.kind ?? "other", message: known.message } : { kind: "other", message: "That song could not be played." },
       });
     });
-  }, [queue.startToken, ensureSpotify, ensureYouTube, destroyYouTube]);
+  }, [queue.startToken, ensureSpotify, ensureYouTube, destroyYouTube, roomSession]);
 
   // Volume and mute reach whichever engine exists.
   const heard = effectiveVolume(playback);

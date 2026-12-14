@@ -9,6 +9,7 @@ import { AuthProvider } from "@/components/providers/auth-provider";
 import { PlayerProvider } from "@/components/providers/player-provider";
 import { PageSkeleton } from "@/components/ui/skeleton";
 import { LiveConfigProvider } from "@/features/live-rooms/hooks/live-config";
+import { RoomSessionProvider } from "@/features/room-session/room-session-provider";
 import { CatalogMarksProvider } from "@/features/library/catalog-marks-provider";
 import { LikesProvider } from "@/features/library/likes-provider";
 import { PlayerChrome } from "@/features/player/components/player-chrome";
@@ -22,6 +23,9 @@ import { requireViewer } from "@/lib/auth/session";
  * bar only appears when a demo song is pressed and nothing real is queued),
  * and the tab bar on phones.
  *
+ * The room the person is in (its live connection, YouTube video and voice chat) is kept
+ * going by <RoomSessionProvider>, so it carries on while they open other pages.
+ *
  * Who is signed in is decided HERE, on the server, before any of it renders.
  * (src/proxy.ts already turns visitors away at the door; this is the second
  * check, so the area stays closed even if the proxy were ever misconfigured.)
@@ -34,24 +38,26 @@ async function SignedInShell({ children }: { children: ReactNode }) {
   return (
     <AuthProvider viewer={viewer}>
       <LiveConfigProvider config={url && publishableKey ? { supabaseUrl: url, publishableKey } : null}>
-        <PlayerProvider>
-          <LikesProvider>
-            <CatalogMarksProvider>
-              <SonoraPlayerProvider>
-                <div className="clip-x min-h-dvh lg:pl-[17rem]">
-                  <AppSidebar />
-                  <AppTopbar />
-                  <main id="main" className="mx-auto w-full max-w-[84rem] px-4 pt-6 pb-56 sm:px-8 lg:pb-36">
-                    {children}
-                  </main>
-                  <MusicPlayer />
-                  <PlayerChrome />
-                  <MobileTabBar />
-                </div>
-              </SonoraPlayerProvider>
-            </CatalogMarksProvider>
-          </LikesProvider>
-        </PlayerProvider>
+        <RoomSessionProvider>
+          <PlayerProvider>
+            <LikesProvider>
+              <CatalogMarksProvider>
+                <SonoraPlayerProvider>
+                  <div className="clip-x min-h-dvh lg:pl-[17rem]">
+                    <AppSidebar />
+                    <AppTopbar />
+                    <main id="main" className="mx-auto w-full max-w-[84rem] px-4 pt-6 pb-56 sm:px-8 lg:pb-36">
+                      {children}
+                    </main>
+                    <MusicPlayer />
+                    <PlayerChrome />
+                    <MobileTabBar />
+                  </div>
+                </SonoraPlayerProvider>
+              </CatalogMarksProvider>
+            </LikesProvider>
+          </PlayerProvider>
+        </RoomSessionProvider>
       </LiveConfigProvider>
     </AuthProvider>
   );
