@@ -1,6 +1,6 @@
 # SONORA Phase 8: real-time screen sharing
 
-**Status:** built, published (commit `0c1fe4c`, migration 10 run live) and **confirmed working in a live test with a second person on 2026-12-14**. Supabase's logs back it: a share started, one viewer set up a connection, and heartbeats ran for about four minutes, all successful. The logs cannot show the picture itself; that rests on the testers' word. Not yet formally approved. A small follow-up (section 9) is built but not yet published. What needs two real people on two real devices, and what needs the browser's own screen picker (which only a person can operate), is listed in section 6, not hidden.
+**Status:** built, published (commit `0c1fe4c`, migration 10 run live) and **confirmed working in a live test with a second person on 2026-12-14**. Supabase's logs back it: a share started, one viewer set up a connection, and heartbeats ran for about four minutes, all successful. The logs cannot show the picture itself; that rests on the testers' word. **Approved by you on 2026-12-14.** The small follow-up in section 9 (the Screen card looks again by itself) is published too (commit `44199d5`). What needs two real people on two real devices, and what needs the browser's own screen picker (which only a person can operate), is listed in section 6, not hidden.
 
 Screen sharing inside a listening room: one member shares a screen, window or browser tab and the other members watch it live, while the music and voice chat carry on untouched.
 
