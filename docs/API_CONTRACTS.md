@@ -347,6 +347,14 @@ One HTTP route (genres); everything else is a database function called with the 
 
 Database functions: `listening_heartbeat(room, page id, playing, visible, song)` returns `counted` or `replaced` (it takes no minutes or totals from anyone; see the rules in [PHASE10B_LISTENING_RECORD.md](PHASE10B_LISTENING_RECORD.md)), `get_listening_summary(from, to)`, `get_listening_top_tracks(from, to, limit)`, `clear_my_listening_history()`, `get_my_time_zone()`, `set_my_time_zone(zone)`. Server Actions (`src/features/insights/actions.ts`): `setTimeZoneAction`, `clearListeningHistoryAction`. Short error codes (`not_member`, `room_closed`, `invalid_range`, `invalid_time_zone`, `rate_limited`) become plain sentences.
 
+## 9k. Achievements (Phase 10C)
+
+No HTTP route. Everything is a database function called with the person's own login, through Server Actions and server pages. Page: `/achievements` (your own collection only). The unlock reveal is mounted once in the signed-in layout.
+
+Database functions: `get_my_achievements()` (every active achievement with your own progress, already capped at the target; it also unlocks anything you have already reached, then answers), `get_unseen_achievements()` (your unlocks you have not seen, oldest first, at most five), `mark_achievements_seen(codes)` (yours only, once; at most 20 codes). Server Actions (`src/features/achievements/actions.ts`): `getUnseenAchievementsAction`, `markAchievementsSeenAction`. **Nothing callable from the app can unlock, grant or claim an achievement**: unlocking happens only inside the database (`evaluate_achievements`, run by triggers and by `get_my_achievements`), and a test fails if the achievements code ever calls anything else.
+
+Changed contracts: `get_profile` now also returns `achievements` (the newest twelve with name, rarity, category, unlock time) and `achievement_count`, both `null` when the owner does not share them, and the owner's own `privacy` now has `achievements_visibility`. `set_my_privacy(profile, artists, history, achievements)` takes an optional fourth value (null or left out keeps it); `get_my_privacy()` returns the fourth key. `voice_heartbeat` answers exactly as before.
+
 ## 10. Music playback synchronization (Phase 10)
 
 All routes need a configured, licensed music provider. Until then they return `503 unavailable`.

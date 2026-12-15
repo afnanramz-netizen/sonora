@@ -1,6 +1,6 @@
 # SONORA Phase 10: the plan (audit first, nothing built yet)
 
-**Status:** plan approved by you on 2026-12-14 (with my four recommended choices). **Step 10A is built, published and waiting for your approval** ([PHASE10A_SOCIAL_FOUNDATIONS.md](PHASE10A_SOCIAL_FOUNDATIONS.md)); **step 10B is built and waiting for your approval** ([PHASE10B_LISTENING_RECORD.md](PHASE10B_LISTENING_RECORD.md)); 10C to 10F are not started.
+**Status:** plan approved by you on 2026-12-14 (with my four recommended choices). **Step 10A is built, published and waiting for your approval** ([PHASE10A_SOCIAL_FOUNDATIONS.md](PHASE10A_SOCIAL_FOUNDATIONS.md)); **step 10B is built, published and waiting for your approval** ([PHASE10B_LISTENING_RECORD.md](PHASE10B_LISTENING_RECORD.md)); **step 10C is built, its migration 15 is run live, and it waits for your approval (not yet committed or published)** ([PHASE10C_ACHIEVEMENTS.md](PHASE10C_ACHIEVEMENTS.md); the bell entry for an unlock moved to 10F); 10D to 10F are not started.
 
 Phase 10 is as big as phases 5 to 9 put together, so I propose to build it in six steps (10A to 10F), each with its own migration, tests, report and approval, the way the music-discovery work was split. Nothing in 10B to 10F starts until the step before it is approved.
 

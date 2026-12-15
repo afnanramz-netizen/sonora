@@ -123,8 +123,8 @@ describe("Server Actions: every action checks who is acting", () => {
   // Any source file that starts with "use server", whatever it is called.
   const files = filesUnder("src", /\.tsx?$/).filter((file) => read(file).trimStart().startsWith('"use server"'));
 
-  it("finds the action files (auth, library, catalog, rooms, room admin, invitations, friends, playlists, profiles, social, insights)", () => {
-    expect(files.length).toBe(11);
+  it("finds the action files (auth, library, catalog, rooms, room admin, invitations, friends, playlists, profiles, social, insights, achievements)", () => {
+    expect(files.length).toBe(12);
   });
 
   for (const file of files) {
@@ -211,5 +211,36 @@ describe("insights code (the listening record and its page)", () => {
     expect(route.indexOf("guardLibraryRequest(request)")).toBeLessThan(route.indexOf("resolveSpotifyAccess("));
     expect(route.indexOf("guardLibraryRequest(request)")).toBeLessThan(route.indexOf("createSupabaseServerClient()"));
     expect(PROTECTED_PREFIXES).toContain("/insights");
+  });
+});
+
+describe("achievements code (the engine's screens)", () => {
+  const files = filesUnder("src/lib/achievements", /\.ts$/).concat(filesUnder("src/features/achievements", /\.tsx?$/), filesUnder("src/app/(app)/achievements", /\.tsx?$/));
+
+  it("finds the achievements files", () => {
+    expect(files.length).toBeGreaterThan(8);
+  });
+
+  it("never touches the Supabase secret key", () => {
+    for (const file of files) expect(read(file), file).not.toMatch(/SUPABASE_SECRET_KEY|getSupabaseAdminConfig|service_role|secretKey/);
+  });
+
+  it("never draws anything as HTML", () => {
+    for (const file of files) expect(read(file), file).not.toMatch(/dangerouslySetInnerHTML|\.innerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function\(/);
+  });
+
+  it("never reads or writes the achievement tables directly: only through database functions", () => {
+    for (const file of files) expect(read(file), file).not.toMatch(/\.from\(["'](achievement_definitions|user_achievements|voice_credit)["']\)/);
+  });
+
+  it("can only look and say 'seen': nothing in the app can unlock, grant or claim", () => {
+    const calls = files.flatMap((file) => [...read(file).matchAll(/\.rpc\(\s*["']([a-z_]+)["']/g)].map((match) => match[1]));
+    expect(new Set(calls)).toEqual(new Set(["get_my_achievements", "get_unseen_achievements", "mark_achievements_seen"]));
+    for (const file of files) expect(read(file), file).not.toMatch(/evaluate_achievements|achievement_progress|grant_achievement|unlock_achievement/);
+  });
+
+  it("is protected, and the reveal is part of the signed-in area", () => {
+    expect(PROTECTED_PREFIXES).toContain("/achievements");
+    expect(read("src/app/(app)/layout.tsx")).toContain("<AchievementReveal />");
   });
 });

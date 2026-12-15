@@ -9,6 +9,8 @@ export interface PrivacySettings {
   profileVisibility: ProfileVisibility;
   artistsVisibility: SectionVisibility;
   historyVisibility: SectionVisibility;
+  /** Who sees your badges. Null when the server has not had the achievements update yet. */
+  achievementsVisibility: SectionVisibility | null;
 }
 
 /** What the database says the viewer is to the person whose profile they open. */
@@ -33,6 +35,8 @@ export interface LimitedProfile {
   /** The request to answer or take back, when there is one. */
   friendshipId: string | null;
 }
+
+import type { ProfileBadge } from "@/lib/achievements/types";
 
 export interface RecentPlay {
   provider: "spotify" | "youtube" | "sonora";
@@ -62,6 +66,10 @@ export interface FullProfile {
   artistIds: string[] | null;
   /** Null when the owner does not share them with this viewer. */
   recent: RecentPlay[] | null;
+  /** The newest badges; null when the owner does not share them with this viewer (or the server has not had the update). */
+  achievements: ProfileBadge[] | null;
+  /** How many badges in all, when they are shared. */
+  achievementCount: number | null;
   /** Only ever present on your own profile. */
   privacy: PrivacySettings | null;
 }

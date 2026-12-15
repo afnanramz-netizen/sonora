@@ -18,6 +18,7 @@ export const PROTECTED_PREFIXES = [
   "/profile",
   "/u",
   "/insights",
+  "/achievements",
   "/settings",
 ] as const;
 

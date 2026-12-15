@@ -2,6 +2,8 @@ import { z } from "zod";
 
 import { avatarPublicUrl } from "@/lib/profiles/profile";
 
+import { ACHIEVEMENT_CATEGORIES, RARITIES } from "@/lib/achievements/types";
+
 import { parsePrivacy } from "./privacy";
 import { profileCoverPublicUrl } from "./profile-cover";
 import type { BlockedPerson, FollowPerson, FullProfile, LimitedProfile, PersonLite, PublicProfile, RecentPlay } from "./types";
@@ -50,6 +52,11 @@ const fullSchema = personSchema.extend({
   recent: z
     .array(z.object({ provider: z.enum(["spotify", "youtube", "sonora"]), id: z.string().min(1).max(64), played_at: z.string() }))
     .nullable(),
+  achievements: z
+    .array(z.object({ code: z.string().regex(/^[a-z][a-z0-9_]{2,40}$/), name: z.string().min(1).max(40), category: z.enum(ACHIEVEMENT_CATEGORIES), rarity: z.enum(RARITIES), unlocked_at: z.string() }))
+    .nullable()
+    .optional(),
+  achievement_count: count.nullable().optional(),
   privacy: z.unknown().nullable(),
 });
 
@@ -89,6 +96,8 @@ export function parsePublicProfile(raw: unknown, supabaseUrl: string): PublicPro
     mutual: { count: row.mutual.count, people: row.mutual.people.map((p) => person(p, supabaseUrl)) },
     artistIds: row.artists,
     recent,
+    achievements: row.achievements ? row.achievements.map((badge) => ({ code: badge.code, name: badge.name, category: badge.category, rarity: badge.rarity, unlockedAt: badge.unlocked_at })) : null,
+    achievementCount: row.achievements ? (row.achievement_count ?? row.achievements.length) : null,
     privacy: row.relationship === "self" ? parsePrivacy(row.privacy) : null,
   };
   return full;

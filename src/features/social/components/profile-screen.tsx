@@ -1,6 +1,6 @@
 "use client";
 
-import { Lock, Pencil, ShieldCheck, Users } from "lucide-react";
+import { Lock, Pencil, ShieldCheck, Trophy, Users } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -17,6 +17,10 @@ import { formatCount } from "@/lib/format";
 import { formatMemberSince, hueFromId } from "@/lib/profiles/profile";
 import { describeReach } from "@/lib/social/privacy";
 import type { FullProfile, LimitedProfile, PublicProfile } from "@/lib/social/types";
+
+import { AchievementBadge } from "@/features/achievements/components/achievement-badge";
+import { RARITY_LABEL } from "@/lib/achievements/present";
+import type { ProfileBadge } from "@/lib/achievements/types";
 
 import { ConnectionsModal } from "./connections-modal";
 import { CoverControls } from "./cover-controls";
@@ -78,6 +82,36 @@ function Stat({ label, value, onOpen }: { label: string; value: number; onOpen?:
         <div className="p-5">{body}</div>
       )}
     </li>
+  );
+}
+
+/** The newest badges, with their names. Drawn only when the owner shares them; the full list is on the Achievements page (yours only). */
+function BadgeShowcase({ badges, count, isSelf }: { badges: ProfileBadge[]; count: number; isSelf: boolean }) {
+  return (
+    <>
+      <p className="mt-3 text-sm text-ink-muted">
+        {count === 0 ? (isSelf ? "Nothing unlocked yet." : "") : `${count} ${count === 1 ? "achievement" : "achievements"} earned`}
+        {isSelf ? (
+          <>
+            {count === 0 ? " " : ". "}
+            <Link href="/achievements" className="font-semibold text-accent-text underline-offset-4 hover:underline">
+              See all and your progress
+            </Link>
+          </>
+        ) : null}
+      </p>
+      {badges.length > 0 ? (
+        <ul className="mt-4 grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 lg:grid-cols-6">
+          {badges.map((badge) => (
+            <li key={badge.code} className="flex flex-col items-center text-center">
+              <AchievementBadge code={badge.code} category={badge.category} rarity={badge.rarity} size="md" />
+              <span className="mt-2 text-xs leading-4 font-semibold text-ink">{badge.name}</span>
+              <span className="text-[11px] text-ink-faint">{RARITY_LABEL[badge.rarity]}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </>
   );
 }
 
@@ -204,6 +238,12 @@ function FullProfileView({ profile, degraded }: { profile: FullProfile; degraded
             </SectionCard>
           ) : null}
 
+          {profile.achievements !== null && profile.achievementCount !== null && (isSelf || profile.achievements.length > 0) ? (
+            <SectionCard id="badges-heading" title="Achievements" icon={<Trophy className="size-5 text-accent-text" aria-hidden="true" />}>
+              <BadgeShowcase badges={profile.achievements} count={profile.achievementCount} isSelf={isSelf} />
+            </SectionCard>
+          ) : null}
+
           {profile.recent !== null ? (
             <SectionCard id="recent-heading" title="Recently played">
               <RecentSection recent={profile.recent} />
@@ -237,7 +277,7 @@ function FullProfileView({ profile, degraded }: { profile: FullProfile; degraded
           ) : (
             <SectionCard id="reach-heading" title="Who can see this" icon={<ShieldCheck className="size-5 text-accent-text" aria-hidden="true" />}>
               <p className="mt-3 text-sm leading-6 text-ink-muted">
-                {profile.privacy ? describeReach(profile.privacy) : "Friends only"}. Your favourite artists and recent songs have their own switches.
+                {profile.privacy ? describeReach(profile.privacy) : "Friends only"}. Your favourite artists, recent songs and achievements have their own switches.
               </p>
               <Button className="mt-4" variant="secondary" size="sm" href="/settings?tab=privacy">
                 Change privacy

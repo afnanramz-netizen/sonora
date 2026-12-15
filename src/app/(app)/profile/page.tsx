@@ -53,6 +53,8 @@ async function OwnProfile() {
     mutual: { count: 0, people: [] },
     artistIds: null,
     recent: null,
+    achievements: null,
+    achievementCount: null,
     privacy: null,
   };
   return <ProfileScreen profile={own} degraded />;

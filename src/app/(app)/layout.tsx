@@ -13,6 +13,7 @@ import { ChatProvider } from "@/features/messaging/chat-provider";
 import { RoomSessionProvider } from "@/features/room-session/room-session-provider";
 import { CatalogMarksProvider } from "@/features/library/catalog-marks-provider";
 import { LikesProvider } from "@/features/library/likes-provider";
+import { AchievementReveal } from "@/features/achievements/components/achievement-reveal";
 import { PlayerChrome } from "@/features/player/components/player-chrome";
 import { SonoraPlayerProvider } from "@/features/player/player-provider";
 import { getSupabasePublicConfig, isSupabaseConfigured } from "@/config/env.public";
@@ -56,6 +57,7 @@ async function SignedInShell({ children }: { children: ReactNode }) {
                       <MusicPlayer />
                       <PlayerChrome />
                       <MobileTabBar />
+                      <AchievementReveal />
                     </div>
                   </SonoraPlayerProvider>
                 </CatalogMarksProvider>

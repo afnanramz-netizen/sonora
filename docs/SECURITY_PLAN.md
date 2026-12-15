@@ -353,6 +353,16 @@ Note on the Supabase **publishable** key: it is meant to be public. It is safe *
 - **Rate limits (per person, in the database):** heartbeat 8 a minute, summary reads 60 a minute, time zone 20 an hour, clear 5 an hour.
 - **Known gaps:** Spotify time is the player's word only (labelled so); a determined person can send false "playing" heartbeats, bounded to real time, one place at a time, in a room they belong to.
 
+### 14q. Achievements (Phase 10C)
+
+- **Browsers cannot touch the tables.** `achievement_definitions`, `user_achievements` and `voice_credit` have Row Level Security on, no policy and no rights; every read is a function that reads `auth.uid()` itself (`search_path = ''`). The measuring and unlocking functions and every trigger function cannot be called by browsers. A test forbids the app code from reading the tables, touching the secret key, or calling anything but the three allowed functions.
+- **Nobody can submit progress.** There is no input that carries a count, a total or an unlock: the database measures each rule from real records (friendships, rooms, the room join log, reactions, 10B's listening sessions, voice credit). One row per person and achievement (the key forbids a second unlock), re-asking changes nothing.
+- **Anti-abuse rules inside the measurements:** reactions count one per person per message, at most 10 per person, never your own, never blocked people, never deleted messages; voice and shared listening count only real time between two heartbeats with someone else (not blocked) present, capped per heartbeat and reset after a silence.
+- **The engine can never harm the thing it follows:** every trigger swallows its own errors, so a failure cannot undo or block a friendship, room, reaction, listening session or voice heartbeat (tested by making the engine crash). Voice counting is wrapped the same way.
+- **Privacy:** only you can read your progress; badges on a profile follow the owner's fourth privacy switch (friends by default), are never wider than the profile, and never appear on a limited card.
+- **Rate limits (per person, in the database):** reading achievements 30 a minute, marking seen 60 a minute.
+- **Known gaps:** the reveal is polled once a minute rather than pushed; reactions are the only community signal until the feed exists; the bell entry waits for 10F.
+
 ## 15. Browser security headers and CSP
 
 - Built now: `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`, `Permissions-Policy` (camera, geolocation and payment off; microphone and display capture for our own origin only).

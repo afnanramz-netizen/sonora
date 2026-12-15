@@ -98,8 +98,19 @@ describe("saving privacy", () => {
   it("sends the three choices and returns what the database now holds", async () => {
     state.answer = { data: saved, error: null };
     const result = await setPrivacyAction(input);
-    expect(result).toEqual({ ok: true, data: { profileVisibility: "everyone", artistsVisibility: "friends", historyVisibility: "nobody" } });
+    expect(result).toEqual({ ok: true, data: { profileVisibility: "everyone", artistsVisibility: "friends", historyVisibility: "nobody", achievementsVisibility: null } });
     expect(state.calls).toEqual([{ name: "set_my_privacy", args: { p_profile: "everyone", p_artists: "friends", p_history: "nobody" } }]);
+  });
+
+  it("sends the fourth choice only when it was given, and returns what the database holds", async () => {
+    state.answer = { data: { ...saved, achievements_visibility: "nobody" }, error: null };
+    const result = await setPrivacyAction({ ...input, achievementsVisibility: "nobody" });
+    expect(result).toMatchObject({ ok: true, data: { achievementsVisibility: "nobody" } });
+    expect(state.calls).toEqual([{ name: "set_my_privacy", args: { p_profile: "everyone", p_artists: "friends", p_history: "nobody", p_achievements: "nobody" } }]);
+    state.calls = [];
+    await setPrivacyAction({ ...input, achievementsVisibility: null });
+    expect(state.calls[0]!.args).not.toHaveProperty("p_achievements");
+    expect((await setPrivacyAction({ ...input, achievementsVisibility: "private" })).ok).toBe(false);
   });
 
   it("returns the database's answer, not the browser's, when they differ", async () => {

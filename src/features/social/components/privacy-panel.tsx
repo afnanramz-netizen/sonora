@@ -43,7 +43,7 @@ export function PrivacyPanel({ saved }: { saved: PrivacySettings | null }) {
     );
   }
 
-  const changed = draft.profileVisibility !== current.profileVisibility || draft.artistsVisibility !== current.artistsVisibility || draft.historyVisibility !== current.historyVisibility;
+  const changed = draft.profileVisibility !== current.profileVisibility || draft.artistsVisibility !== current.artistsVisibility || draft.historyVisibility !== current.historyVisibility || draft.achievementsVisibility !== current.achievementsVisibility;
   const profileHidden = draft.profileVisibility === "private";
 
   const save = async () => {
@@ -71,6 +71,11 @@ export function PrivacyPanel({ saved }: { saved: PrivacySettings | null }) {
       <div className={divider}>
         <RadioGroup legend="Who can see your recently played songs" value={draft.historyVisibility} onChange={(value) => setDraft({ ...draft, historyVisibility: value })} options={sectionOptions} />
       </div>
+      {draft.achievementsVisibility !== null ? (
+        <div className={divider}>
+          <RadioGroup legend="Who can see your achievements" value={draft.achievementsVisibility} onChange={(value) => setDraft({ ...draft, achievementsVisibility: value })} options={sectionOptions} />
+        </div>
+      ) : null}
       <div className={`${divider} flex flex-wrap items-center gap-3`}>
         <Button
           disabled={!changed || busy}
@@ -86,7 +91,7 @@ export function PrivacyPanel({ saved }: { saved: PrivacySettings | null }) {
             Undo changes
           </Button>
         ) : null}
-        <p className="text-xs text-ink-faint">The two lists below can never be wider than who can open your profile.</p>
+        <p className="text-xs text-ink-faint">These choices can never be wider than who can open your profile.</p>
       </div>
       <ConfirmDialog
         open={confirming}
