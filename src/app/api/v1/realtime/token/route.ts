@@ -30,7 +30,8 @@ export async function GET(request: NextRequest) {
     return respond(fail("forbidden", "This request did not come from SONORA."));
   }
   // getUser() asks Supabase's auth server, so a revoked session gets no token.
-  if (!(await getAuthUser())) return respond(fail("unauthenticated", "Your session has ended. Sign in again to continue."));
+  const user = await getAuthUser();
+  if (!user) return respond(fail("unauthenticated", "Your session has ended. Sign in again to continue."));
 
   const supabase = await createSupabaseServerClient();
   const { data } = await supabase.auth.getSession();
@@ -38,5 +39,6 @@ export async function GET(request: NextRequest) {
   if (!session?.access_token || !session.expires_at) {
     return respond(fail("unauthenticated", "Your session has ended. Sign in again to continue."));
   }
-  return respond(ok({ accessToken: session.access_token, expiresAt: session.expires_at * 1000 }));
+  // `userId` lets the page check the token belongs to the person it is signed in as (it is their own id, which the page already has).
+  return respond(ok({ accessToken: session.access_token, expiresAt: session.expires_at * 1000, userId: user.id }));
 }

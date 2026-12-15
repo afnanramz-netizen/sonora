@@ -1,6 +1,6 @@
 # SONORA Phase 11B: database performance
 
-**Status:** built 2026-12-15 and waiting for your approval. **Migration 20 was run by you on the live project on 2026-12-15 ("Success. No rows returned") and I read it back from the dashboard** (section 6). **Nothing is committed or published yet.** Second of six steps of Phase 11 (see [PHASE11_AUDIT_AND_PLAN.md](PHASE11_AUDIT_AND_PLAN.md)); 11A was approved by you on 2026-12-15.
+**Status:** **Approved by you on 2026-12-15** ("Approve 11B, start 11C"). Built 2026-12-15. **Migration 20 was run by you on the live project on 2026-12-15 ("Success. No rows returned") and I read it back from the dashboard** (section 6). **Committed as `755f533` and pushed to `main` on 2026-12-15 (you said "Commit and push"); the app code did not change, and the live site answers normally after the push.** Second of six steps of Phase 11 (see [PHASE11_AUDIT_AND_PLAN.md](PHASE11_AUDIT_AND_PLAN.md)); 11A was approved by you on 2026-12-15.
 
 ## 1. The short version
 

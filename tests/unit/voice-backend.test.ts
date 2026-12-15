@@ -39,6 +39,7 @@ function setup(options: { firstStatus?: Status | "never"; token?: string | null 
   const results: Record<string, unknown> = {};
   const errors: Record<string, unknown> = {};
   const rpc = vi.fn(async (...call: [name: string, args?: Record<string, unknown>]) => ({ data: results[call[0]] ?? null, error: errors[call[0]] ?? null }));
+  const stale: { topic: string }[] = [];
   const removeChannel = vi.fn();
   const client = {
     channel: (topic: string, channelOptions: unknown) => {
@@ -47,6 +48,7 @@ function setup(options: { firstStatus?: Status | "never"; token?: string | null 
       return channel;
     },
     removeChannel,
+    getChannels: () => [...stale],
     rpc,
   };
   const close = vi.fn();
@@ -54,7 +56,7 @@ function setup(options: { firstStatus?: Status | "never"; token?: string | null 
   const open = vi.fn(async () => connection);
   const backend = new SupabaseVoiceBackend(CONFIG, ROOM, ME, open as never);
   const handlers: VoiceBackendHandlers = { onSignal: vi.fn(), onParticipantsChanged: vi.fn(), onReconnected: vi.fn() };
-  return { backend, channels, results, errors, rpc, removeChannel, close, open, handlers };
+  return { backend, channels, stale, results, errors, rpc, removeChannel, close, open, handlers, connection };
 }
 
 beforeEach(() => {
@@ -233,5 +235,62 @@ describe("peeking at who is in voice", () => {
     s.errors["list_voice_participants"] = { message: "not_allowed" };
     await expect(peekVoiceParticipants(CONFIG, ROOM, s.open as never)).rejects.toMatchObject({ message: "not_allowed" });
     expect(s.close).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("leaving while still connecting, and joining after an earlier copy", () => {
+  it("closed while the connection is still opening: lets go of it at once and joins nothing", async () => {
+    const s = setup();
+    let open!: (value: typeof s.connection) => void;
+    s.open.mockImplementationOnce(() => new Promise((resolve) => (open = resolve as never)));
+    const attempt = s.backend.connect(s.handlers);
+    const failed = expect(attempt).rejects.toThrow(/closed while/);
+    s.backend.close();
+    open(s.connection);
+    await failed;
+    expect(s.close).toHaveBeenCalledTimes(1);
+    expect(s.channels).toHaveLength(0);
+  });
+
+  it("closed while the database check is running: joins nothing, even though the connection was already given", async () => {
+    const s = setup();
+    let answer!: (value: { data: unknown; error: unknown }) => void;
+    s.rpc.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve as never)));
+    const attempt = s.backend.connect(s.handlers);
+    const failed = expect(attempt).rejects.toThrow(/closed while/);
+    await vi.advanceTimersByTimeAsync(0);
+    s.backend.close();
+    answer({ data: [], error: null });
+    await failed;
+    expect(s.channels).toHaveLength(0);
+    expect(s.close).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits for an earlier copy of its channels to finish leaving before it joins them again", async () => {
+    const s = setup();
+    const first = { topic: `realtime:voice:${ROOM}` };
+    const second = { topic: `realtime:voice-signal:${ROOM}:${ME}` };
+    s.stale.push(first, second);
+    const resolvers: (() => void)[] = [];
+    s.removeChannel.mockImplementation(
+      (channel: { topic: string }) =>
+        new Promise<void>((resolve) => {
+          resolvers.push(() => {
+            s.stale.splice(s.stale.indexOf(channel), 1);
+            resolve();
+          });
+        }),
+    );
+    const attempt = s.backend.connect(s.handlers);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(s.channels).toHaveLength(0); // still waiting for the old copies to go
+    while (resolvers.length > 0) {
+      resolvers.shift()!();
+      await vi.advanceTimersByTimeAsync(0);
+    }
+    await attempt;
+    expect(s.removeChannel).toHaveBeenCalledWith(first);
+    expect(s.removeChannel).toHaveBeenCalledWith(second);
+    expect(s.channels.map((channel) => channel.topic)).toEqual([`voice:${ROOM}`, `voice-signal:${ROOM}:${ME}`]);
   });
 });

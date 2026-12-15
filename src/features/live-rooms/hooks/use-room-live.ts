@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { mergeSnapshot, newerPlayback } from "@/lib/rooms/merge";
-import { openLiveConnection, type LiveConfig } from "./live-client";
+import { dropChannel, openLiveConnection, type LiveConfig } from "./live-client";
 import {
   RECONNECT_GIVE_UP_MS,
   safetyNetIntervalMs,
@@ -91,7 +91,14 @@ export function useRoomLive(initial: RoomSnapshot, config: RoomLiveConfig | null
     let cleanup = () => {};
 
     (async () => {
-      const connection = await openLiveConnection(config);
+      const connection = await openLiveConnection({ ...config, viewerId });
+      if (disposed) {
+        connection.close();
+        return;
+      }
+
+      // An earlier copy of this room's channel may still be shutting down on the shared connection.
+      await dropChannel(connection.client, `room:${roomId}`);
       if (disposed) {
         connection.close();
         return;

@@ -371,7 +371,7 @@ export function SpotifyRoom({
             {track.album.images[0] ? (
               // Spotify's cover is shown as Spotify provides it, unaltered.
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={track.album.images[0].url} alt={`Cover of ${track.album.name}`} className="size-16 rounded-lg" width={64} height={64} />
+              <img src={track.album.images[0].url} alt={`Cover of ${track.album.name}`} className="size-16 rounded-lg" width={64} height={64} decoding="async" />
             ) : null}
             <div className="min-w-0">
               <p className="text-xs font-semibold tracking-[0.14em] text-accent-text uppercase">Now playing for you</p>
@@ -402,7 +402,7 @@ export function SpotifyRoom({
             <div className="flex items-center gap-3">
               {detail?.imageUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={detail.imageUrl} alt="" className="size-10 shrink-0 rounded-md" width={40} height={40} />
+                <img src={detail.imageUrl} alt="" className="size-10 shrink-0 rounded-md" width={40} height={40} loading="lazy" decoding="async" />
               ) : null}
               <div className="min-w-0">
                 <p className="truncate text-sm font-semibold text-ink">

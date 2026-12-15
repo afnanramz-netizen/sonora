@@ -1,13 +1,29 @@
 "use client";
 
+import dynamic from "next/dynamic";
+import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { useToast } from "@/components/providers/toast-provider";
 import type { ScreenControllerOverrides } from "@/features/screen/screen-controller";
 import type { VoiceControllerOverrides } from "@/features/voice/voice-controller";
 
-import { ActiveRoom } from "./active-room";
 import { RoomSessionStore } from "./store";
+
+/**
+ * Everything a room needs while it is open (its live channel, the YouTube player, voice, screen
+ * sharing) is NOT part of the first download of a page. It is fetched when it is likely to be needed:
+ * as soon as the person is on a rooms page, or points at / touches / tabs to a link to a room, and in
+ * any case when a room opens. Pages visited without ever going near a room never download it, and
+ * opening a room does not wait for it in the usual case (the pointer arrives a moment before the click).
+ */
+const ActiveRoom = dynamic(() => import("./active-room").then((module) => module.ActiveRoom), { ssr: false });
+
+/** Starts fetching the room part now (a no-op if it is already here; a failure is simply tried again when a room opens). */
+const warmUpRoomPart = () => void import("./active-room").catch(() => {});
+
+const ROOM_LINK = 'a[href^="/rooms/"]';
+const INTENT_EVENTS = ["pointerover", "touchstart", "focusin"] as const;
 
 const SessionContext = createContext<RoomSessionStore | null>(null);
 
@@ -24,6 +40,21 @@ export function RoomSessionProvider({ children, voiceOverrides, screenOverrides 
     store.setNotifier((title, description) => toast({ title, description, tone: "info" }));
     return () => store.setNotifier(null);
   }, [store, toast]);
+
+  // Get the room part ready when it is likely to be needed (see above).
+  const pathname = usePathname();
+  useEffect(() => {
+    if (pathname.startsWith("/rooms")) warmUpRoomPart();
+  }, [pathname]);
+  useEffect(() => {
+    const onIntent = (event: Event) => {
+      if (event.target instanceof Element && event.target.closest(ROOM_LINK)) warmUpRoomPart();
+    };
+    for (const name of INTENT_EVENTS) document.addEventListener(name, onIntent, { passive: true, capture: true });
+    return () => {
+      for (const name of INTENT_EVENTS) document.removeEventListener(name, onIntent, { capture: true });
+    };
+  }, []);
 
   const entry = useSyncExternalStore(store.subscribe, store.getEntry, () => null);
 

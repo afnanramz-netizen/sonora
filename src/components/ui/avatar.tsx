@@ -92,6 +92,7 @@ export function Avatar({
             alt=""
             width={256}
             height={256}
+            loading="lazy"
             decoding="async"
             referrerPolicy="no-referrer"
             onError={() => setFailedSrc(src ?? null)}

@@ -225,7 +225,7 @@ Server Actions (`src/features/live-rooms/actions.ts`; each re-checks sign-in and
 | --- | --- | --- |
 | `GET /api/v1/rooms/{roomId}/snapshot` | Member, same-site | `{ snapshot }`: room, viewer role, members, queue, playback state, invite code (managers only), `serverNowMs`. Non-members get `not_found`. |
 | `GET /api/v1/playback/clock` | None | `{ serverNowMs }`, never cached. Used to measure each device's clock offset. |
-| `GET /api/v1/realtime/token` | Signed in, same-site | `{ accessToken, expiresAt }`: the member's OWN short-lived token, for joining their rooms' private live channels. Held in memory only. |
+| `GET /api/v1/realtime/token` | Signed in, same-site | `{ accessToken, expiresAt, userId }`: the member's OWN short-lived token, for joining their rooms' private live channels. Held in memory only. `userId` (their own id) lets the page refuse a token that belongs to someone else (Phase 11C). One tab now asks about once an hour, not once per page or panel. |
 | `GET /auth/spotify/start?next=` | Signed in | Redirect to Spotify's approval page (PKCE). |
 | `GET /auth/spotify/callback` | Signed in | Exchanges the code, sets the HttpOnly connection cookie, returns to the room with `?spotify=<result>`. |
 | `GET /api/v1/music/spotify/token` | Signed in, same-site | `{ accessToken, expiresAt }` (never the refresh token). `not_found` means "not connected". |

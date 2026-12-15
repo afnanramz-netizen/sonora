@@ -152,6 +152,8 @@ function SearchBody({
                       className={source === "youtube" ? "aspect-video w-20 shrink-0 rounded-md bg-black/40" : "size-12 shrink-0 rounded-md"}
                       width={source === "youtube" ? 80 : 48}
                       height={source === "youtube" ? 45 : 48}
+                      loading="lazy"
+                      decoding="async"
                     />
                   ) : null}
                   <div className="min-w-0 flex-1">

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { useLiveConfig } from "./live-config";
-import { openLiveConnection } from "./live-client";
+import { listenToTopic } from "./live-topics";
 
 export type UserLiveStatus = "connecting" | "live" | "polling";
 
@@ -35,41 +35,30 @@ export function useUserLive(userId: string, onChange: () => void, channel: "user
 
   useEffect(() => {
     if (!config) return;
-    let disposed = false;
-    let close = () => {};
+    let active = true;
     const changed = () => {
       window.clearTimeout(timer.current);
       timer.current = window.setTimeout(() => latest.current(), DEBOUNCE_MS);
     };
 
-    openLiveConnection(config)
-      .then((connection) => {
-        if (disposed) {
-          connection.close();
-          return;
+    // Shares the channel (and this tab's one live connection) with every other part of the page that listens to it.
+    const stop = listenToTopic(config, `${channel}:${userId}`, {
+      onMessage: changed,
+      onState: (state) => {
+        if (!active) return;
+        if (state === "SUBSCRIBED") {
+          setStatus("live");
+          changed(); // catch up on anything missed while joining
+        } else if (state === "CHANNEL_ERROR" || state === "TIMED_OUT" || state === "CLOSED") {
+          setStatus("polling");
         }
-        close = connection.close;
-        connection.client
-          .channel(`${channel}:${userId}`, { config: { private: true } })
-          .on("broadcast", { event: "*" }, changed)
-          .subscribe((state) => {
-            if (disposed) return;
-            if (state === "SUBSCRIBED") {
-              setStatus("live");
-              changed(); // catch up on anything missed while joining
-            } else if (state === "CHANNEL_ERROR" || state === "TIMED_OUT" || state === "CLOSED") {
-              setStatus("polling");
-            }
-          });
-      })
-      .catch(() => {
-        if (!disposed) setStatus("polling");
-      });
+      },
+    });
 
     return () => {
-      disposed = true;
+      active = false;
       window.clearTimeout(timer.current);
-      close();
+      stop();
     };
   }, [config, userId, channel]);
 

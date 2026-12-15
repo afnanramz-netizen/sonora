@@ -41,7 +41,7 @@ async function SignedInShell({ children }: { children: ReactNode }) {
   const { maxUploadBytes } = getChatConfig();
   return (
     <AuthProvider viewer={viewer}>
-      <LiveConfigProvider config={url && publishableKey ? { supabaseUrl: url, publishableKey } : null}>
+      <LiveConfigProvider config={url && publishableKey ? { supabaseUrl: url, publishableKey, viewerId: viewer.profile.id } : null}>
         <ChatProvider maxFileBytes={maxUploadBytes}>
           <RoomSessionProvider>
             <PlayerProvider>

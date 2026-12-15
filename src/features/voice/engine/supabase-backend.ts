@@ -11,7 +11,7 @@
  */
 import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 
-import { openLiveConnection, type LiveConfig, type LiveConnection } from "@/features/live-rooms/hooks/live-client";
+import { dropChannel, openLiveConnection, type LiveConfig, type LiveConnection } from "@/features/live-rooms/hooks/live-client";
 import { parseIncomingSignal, type OutgoingSignal } from "@/lib/voice/signals";
 
 import type { VoiceBackend, VoiceBackendHandlers, VoiceParticipantRow } from "./types";
@@ -40,6 +40,7 @@ export class SupabaseVoiceBackend implements VoiceBackend {
   private connection: LiveConnection | null = null;
   private client: SupabaseClient | null = null;
   private channels: RealtimeChannel[] = [];
+  private closed = false;
 
   constructor(
     private readonly config: LiveConfig,
@@ -49,14 +50,25 @@ export class SupabaseVoiceBackend implements VoiceBackend {
   ) {}
 
   async connect(handlers: VoiceBackendHandlers): Promise<void> {
-    this.connection = await this.openConnection(this.config);
-    const client = this.connection.client;
+    const connection = await this.openConnection(this.config);
+    // Closed while the connection was still opening: let go of it at once and join nothing.
+    if (this.closed) {
+      connection.close();
+      throw new Error("voice was closed while it was connecting");
+    }
+    this.connection = connection;
+    const client = connection.client;
     this.client = client;
 
     // First, make sure the database side exists and that this person may use it. A server
     // without migration 9 (or a room they are not in) then gives a clear answer here,
     // instead of a vague "channel refused" a moment later.
     await this.call("list_voice_participants", { p_room_id: this.roomId });
+
+    // An earlier copy of these channels may still be shutting down on the shared connection.
+    await Promise.all([dropChannel(client, `voice:${this.roomId}`), dropChannel(client, `voice-signal:${this.roomId}:${this.userId}`)]);
+    // Closed while connecting: join nothing, so nothing is left behind on the shared connection.
+    if (this.closed) throw new Error("voice was closed while it was connecting");
 
     const list = client
       .channel(`voice:${this.roomId}`, { config: { private: true } })
@@ -110,6 +122,7 @@ export class SupabaseVoiceBackend implements VoiceBackend {
   }
 
   close(): void {
+    this.closed = true;
     const client = this.client;
     for (const channel of this.channels) void client?.removeChannel(channel);
     this.channels = [];

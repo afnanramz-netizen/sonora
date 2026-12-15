@@ -107,7 +107,7 @@ export function NowPlayingCard({
           {info?.artworkUrl ? (
             // YouTube's own thumbnail, shown as YouTube gives it (not cropped or recoloured).
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={info.artworkUrl} alt="" className="size-full object-contain" width={320} height={180} />
+            <img src={info.artworkUrl} alt="" className="size-full object-contain" width={320} height={180} decoding="async" />
           ) : (
             <div className="flex size-full items-center justify-center text-ink-faint">
               <Music2 className="size-10" aria-hidden="true" />

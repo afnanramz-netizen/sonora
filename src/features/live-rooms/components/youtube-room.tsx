@@ -231,7 +231,7 @@ export function YouTubeRoom({
               {detail?.artworkUrl ? (
                 // YouTube's own thumbnail, shown as YouTube gives it (not cropped or recoloured).
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={detail.artworkUrl} alt="" className="aspect-video w-28 shrink-0 rounded-md bg-black/40 sm:w-20" width={112} height={63} />
+                <img src={detail.artworkUrl} alt="" className="aspect-video w-28 shrink-0 rounded-md bg-black/40 sm:w-20" width={112} height={63} loading="lazy" decoding="async" />
               ) : null}
               <div className="min-w-0 flex-1">
                 <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-ink">
