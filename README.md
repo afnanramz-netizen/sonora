@@ -69,6 +69,11 @@ Folders without files yet are not tracked by Git (Git ignores empty folders). Th
 | [SECURITY_PLAN.md](docs/SECURITY_PLAN.md) | Security design and what is built so far |
 | [SUPABASE_SETUP.md](docs/SUPABASE_SETUP.md) | What to configure in the Supabase dashboard, and what has been checked |
 | [DEVELOPMENT_PROGRESS.md](docs/DEVELOPMENT_PROGRESS.md) | Progress through the 12 phases |
+| [PRODUCTION_READINESS.md](docs/PRODUCTION_READINESS.md) | **Is SONORA ready for real users?** Every audit finding, its status and the evidence |
+| [PHASE11_FINAL_REPORT.md](docs/PHASE11_FINAL_REPORT.md) | Phase 11 (security, performance, hardening): what was done and how it was checked |
+| [BACKUP_AND_RECOVERY.md](docs/BACKUP_AND_RECOVERY.md) | What to protect, the manual export routine, what to do if something goes wrong |
+| [MIGRATION_ROLLBACK.md](docs/MIGRATION_ROLLBACK.md) | Checklist before a migration, rollback notes for all 20, rehearsed rollbacks |
+| [ENVIRONMENT_CHECKLIST.md](docs/ENVIRONMENT_CHECKLIST.md) | Every setting the live site depends on (names only) |
 
 ## Music and licensing
 

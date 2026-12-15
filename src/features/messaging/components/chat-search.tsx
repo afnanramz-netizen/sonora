@@ -110,7 +110,7 @@ export function ChatSearch({
         <label htmlFor={inputId} className="sr-only">
           Search messages and files
         </label>
-        <div className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full border border-border bg-ink/5 px-3 focus-within:border-accent">
+        <div className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full border border-control-edge bg-ink/5 px-3 focus-within:border-accent">
           <SearchIcon className="size-4 shrink-0 text-ink-muted" aria-hidden="true" />
           <input
             id={inputId}

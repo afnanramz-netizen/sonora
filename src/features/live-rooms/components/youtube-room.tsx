@@ -248,7 +248,7 @@ export function YouTubeRoom({
                     type="button"
                     onClick={() => actions.watchOnMyOwn(item.providerItemId)}
                     disabled={!playerReady}
-                    className="text-xs font-semibold text-accent-text underline-offset-2 hover:underline disabled:opacity-50"
+                    className="inline-flex min-h-6 items-center text-xs font-semibold text-accent-text underline-offset-2 hover:underline disabled:opacity-50"
                   >
                     Watch on my own
                   </button>
@@ -257,7 +257,7 @@ export function YouTubeRoom({
                       type="button"
                       onClick={() => send({ type: "load", itemId: item.id })}
                       disabled={busy}
-                      className="text-xs font-semibold text-accent-text underline-offset-2 hover:underline disabled:opacity-50"
+                      className="inline-flex min-h-6 items-center text-xs font-semibold text-accent-text underline-offset-2 hover:underline disabled:opacity-50"
                     >
                       Play for everyone
                     </button>
@@ -266,7 +266,7 @@ export function YouTubeRoom({
                     href={externalItemUrl("youtube", item.providerItemId) ?? undefined}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-ink-muted underline-offset-2 hover:text-ink hover:underline"
+                    className="inline-flex min-h-6 items-center gap-1 text-xs font-semibold text-ink-muted underline-offset-2 hover:text-ink hover:underline"
                   >
                     Watch on YouTube <ExternalLink className="size-3" aria-hidden="true" />
                   </a>

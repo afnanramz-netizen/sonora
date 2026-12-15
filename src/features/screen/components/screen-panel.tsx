@@ -128,7 +128,7 @@ export function ScreenPanel({
         ) : null}
         <span className="min-w-0 text-xs text-ink-muted">{status}</span>
         {screen.notSetUp ? (
-          <button type="button" className="text-xs font-semibold text-accent-text underline underline-offset-2" onClick={() => void controller.recheck()}>
+          <button type="button" className="inline-flex min-h-6 items-center text-xs font-semibold text-accent-text underline underline-offset-2" onClick={() => void controller.recheck()}>
             Check again
           </button>
         ) : null}

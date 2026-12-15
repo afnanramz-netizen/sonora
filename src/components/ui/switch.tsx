@@ -51,7 +51,7 @@ export function Switch({
           "relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition-colors duration-200 disabled:opacity-50",
           checked
             ? "border-accent/60 bg-[image:var(--btn-bg)]"
-            : "border-border-strong bg-ink/10",
+            : "border-control-edge bg-ink/10",
         )}
       >
         <span

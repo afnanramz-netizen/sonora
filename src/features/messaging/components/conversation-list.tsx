@@ -90,7 +90,7 @@ export function ConversationList({ activeId, onNew, onSearchMessages }: { active
         }}
         className="px-3 pb-2"
       >
-        <label className="flex h-10 items-center gap-2 rounded-full border border-border bg-ink/5 px-3 focus-within:border-accent">
+        <label className="flex h-10 items-center gap-2 rounded-full border border-control-edge bg-ink/5 px-3 focus-within:border-accent">
           <Search className="size-4 shrink-0 text-ink-muted" aria-hidden="true" />
           <span className="sr-only">Search conversations</span>
           <input value={query} onChange={(event) => onChange(event.target.value)} placeholder="Search people" className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-ink-faint" />

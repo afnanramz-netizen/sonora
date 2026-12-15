@@ -125,6 +125,18 @@ async function addEvent(actor: string, over: { ago?: number; kind?: string; room
   return result.rows[0]!.id;
 }
 
+/**
+ * Sets `event`'s time to exactly `secs` seconds after `reference`'s time. The tie tests need two items whose
+ * scores are EXACTLY equal; making them with two "now() minus N" inserts leaves them a few thousandths of a
+ * second apart, so which one wins depended on how fast the machine was.
+ */
+async function pinTime(event: string, reference: string, secs: number): Promise<void> {
+  await db.query(
+    `update public.activity_events set created_at = (select created_at from public.activity_events where id = $2) + make_interval(secs => $3) where id = $1`,
+    [event, reference, secs],
+  );
+}
+
 type FeedItem = {
   id: string;
   kind: string;
@@ -738,6 +750,7 @@ describe("the feed: contents, ranking, filters and pages", () => {
     expect(await orderOf(alice, [own, followed])).toEqual([followed, own]);
     const olderOwn = await addEvent(alice, { ago: 3600 }); // 60 min old, no head start
     const followedOlder = await addEvent(carol, { ago: 7200 }); // 2 h old + 1 h = as good as 1 h old: ties with yours, the later id first
+    await pinTime(followedOlder, olderOwn, -3600); // exactly 1 h older than yours, so the tie is exact
     const tie = await orderOf(alice, [olderOwn, followedOlder]);
     expect(tie).toEqual([olderOwn, followedOlder].sort((a, b) => (a < b ? 1 : -1)));
   });
@@ -752,6 +765,7 @@ describe("the feed: contents, ranking, filters and pages", () => {
     await db.query(`update public.profiles set favorite_genres = array['Metal'] where id = $1`, [carol]);
     const shared = await addEvent(bob, { ago: 5400 }); // 1.5 h old, +1 h follow +1 h shared: 0.5 h in the future
     const other = await addEvent(carol, { ago: 1800 }); // 30 min old, +1 h follow: 0.5 h in the future... a tie broken by newest id
+    await pinTime(other, shared, 3600); // exactly 1 h newer than the first, so the tie is exact
     const result = await orderOf(alice, [shared, other]);
     expect(result).toHaveLength(2);
     // Equal scores: the later id comes first.

@@ -20,7 +20,7 @@ export default function FoundationStatusPage() {
       <Container className="py-16 sm:py-24">
         <FadeIn>
           <header>
-            <p className="flex items-center gap-2 text-sm font-semibold tracking-[0.3em] text-accent">
+            <p className="flex items-center gap-2 text-sm font-semibold tracking-[0.3em] text-accent-text">
               <AudioLines className="size-5" aria-hidden="true" />
               {siteConfig.name}
             </p>

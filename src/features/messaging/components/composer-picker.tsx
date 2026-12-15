@@ -64,7 +64,7 @@ function EmojiPanel({ onEmoji }: { onEmoji: (emoji: string) => void }) {
         <label htmlFor={searchId} className="sr-only">
           Search emoji
         </label>
-        <div className="flex h-9 items-center gap-2 rounded-full border border-border bg-ink/5 px-3 focus-within:border-accent">
+        <div className="flex h-9 items-center gap-2 rounded-full border border-control-edge bg-ink/5 px-3 focus-within:border-accent">
           <Search className="size-3.5 shrink-0 text-ink-muted" aria-hidden="true" />
           <input id={searchId} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search emoji" maxLength={30} className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-ink-faint" />
           {query ? (
@@ -170,7 +170,7 @@ function GifPanel({ onGif }: { onGif: (gif: GifRef) => void }) {
         <label htmlFor={searchId} className="sr-only">
           Search GIFs
         </label>
-        <div className="flex h-9 items-center gap-2 rounded-full border border-border bg-ink/5 px-3 focus-within:border-accent">
+        <div className="flex h-9 items-center gap-2 rounded-full border border-control-edge bg-ink/5 px-3 focus-within:border-accent">
           <Search className="size-3.5 shrink-0 text-ink-muted" aria-hidden="true" />
           <input id={searchId} value={query} onChange={(event) => onChange(event.target.value)} placeholder="Search GIFs" maxLength={50} className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-ink-faint" />
         </div>

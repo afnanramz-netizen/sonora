@@ -38,6 +38,8 @@
   --surface-raised: var(--sn-surface-2);
   --line: var(--sn-line);
   --line-strong: #3b6074;
+  /* The edge of a field, checkbox or switch: 3:1 or better against every surface it sits on (WCAG 1.4.11). */
+  --control-edge: #7a98a9;
   --ink: var(--sn-ink);
   --ink-muted: var(--sn-ink-2);
   /* Brief muted text (#718A98) is 3.8:1 on raised panels; this stays above 4.7:1 on every panel. */
@@ -120,6 +122,7 @@
   --surface-raised: var(--sn-surface-2);
   --line: var(--sn-line);
   --line-strong: #b4cbd8;
+  --control-edge: #668392;
   /* Brief secondary text (#647D8C) is 3.99:1 on pearl; this is 5.4:1. */
   --ink-muted: #4b6676;
   /* Brief muted text (#8499A5) is 2.7:1; this is 4.7:1 on the darkest pearl panel. */
@@ -188,6 +191,7 @@
   --color-surface-raised: var(--surface-raised);
   --color-border: var(--line);
   --color-border-strong: var(--line-strong);
+  --color-control-edge: var(--control-edge);
   --color-ink: var(--ink);
   --color-ink-muted: var(--ink-muted);
   --color-ink-faint: var(--ink-faint);
@@ -310,6 +314,11 @@ html.theme-switching *::after {
   box-shadow: var(--glass-shadow);
   -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.4);
   backdrop-filter: blur(var(--glass-blur)) saturate(1.4);
+}
+
+/* A glass box that holds a field: only its edge is made easier to see (3:1). */
+@utility field-edge {
+  --glass-border: var(--control-edge);
 }
 
 @utility glass-strong {
@@ -616,7 +625,7 @@ dialog.sn-drawer[data-closing="true"] > .sn-drawer-panel {
   width: 1.25rem;
   height: 1.25rem;
   border-radius: 0.4rem;
-  border: 1.5px solid var(--line-strong);
+  border: 1.5px solid var(--control-edge);
   background: var(--glass-bg);
   display: inline-grid;
   place-content: center;

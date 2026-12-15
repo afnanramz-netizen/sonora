@@ -36,11 +36,11 @@ export function RangePicker({ range, today }: { range: InsightsRange; today: str
       <form action="/insights" method="get" className="flex flex-wrap items-end gap-2" aria-label="Choose your own dates">
         <label className="text-xs font-semibold text-ink-faint">
           From
-          <input type="date" name="from" defaultValue={range.from} max={today} required className="mt-1 block rounded-control border border-border bg-ink/5 px-3 py-2 text-sm text-ink" />
+          <input type="date" name="from" defaultValue={range.from} max={today} required className="mt-1 block rounded-control border border-control-edge bg-ink/5 px-3 py-2 text-sm text-ink" />
         </label>
         <label className="text-xs font-semibold text-ink-faint">
           To
-          <input type="date" name="to" defaultValue={range.to} max={today} required className="mt-1 block rounded-control border border-border bg-ink/5 px-3 py-2 text-sm text-ink" />
+          <input type="date" name="to" defaultValue={range.to} max={today} required className="mt-1 block rounded-control border border-control-edge bg-ink/5 px-3 py-2 text-sm text-ink" />
         </label>
         <Button type="submit" size="sm" variant={range.preset === "custom" ? "primary" : "secondary"}>
           Show

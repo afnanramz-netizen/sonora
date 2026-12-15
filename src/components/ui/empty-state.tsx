@@ -9,13 +9,17 @@ export function EmptyState({
   description,
   action,
   className,
+  headingLevel = 2,
 }: {
   icon: ReactNode;
   title: string;
   description?: string;
   action?: ReactNode;
   className?: string;
+  /** The heading level of the title. 2 under a page title; use 3 when it sits under a section heading. */
+  headingLevel?: 2 | 3;
 }) {
+  const Heading = headingLevel === 3 ? "h3" : "h2";
   return (
     <div
       className={cn(
@@ -29,7 +33,7 @@ export function EmptyState({
       >
         {icon}
       </span>
-      <h3 className="mt-5 font-display text-2xl text-ink">{title}</h3>
+      <Heading className="mt-5 font-display text-2xl text-ink">{title}</Heading>
       {description ? (
         <p className="mt-2 max-w-sm text-sm leading-6 text-ink-muted">{description}</p>
       ) : null}

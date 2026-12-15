@@ -27,7 +27,7 @@ export function RecentSearches({
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-sm font-semibold tracking-wide text-ink-muted">{heading}</h2>
           {onClear ? (
-            <button type="button" onClick={onClear} className="text-sm font-semibold text-accent-text hover:text-ink">
+            <button type="button" onClick={onClear} className="inline-flex min-h-6 items-center text-sm font-semibold text-accent-text hover:text-ink">
               Clear all
             </button>
           ) : null}

@@ -192,7 +192,7 @@ export function InvitePanel({
                 <div className="grid gap-4 sm:grid-cols-2">
                   <label className="block text-sm font-semibold text-ink">
                     How many people can use it
-                    <select className="glass mt-2 h-11 w-full rounded-control px-3 text-sm font-normal text-ink" value={maxUses} onChange={(event) => setMaxUses(Number(event.target.value))}>
+                    <select className="glass field-edge mt-2 h-11 w-full rounded-control px-3 text-sm font-normal text-ink" value={maxUses} onChange={(event) => setMaxUses(Number(event.target.value))}>
                       {USE_CHOICES.map((choice) => (
                         <option key={choice} value={choice}>
                           {choice === 1 ? "1 person (single use)" : `${choice} people`}
@@ -202,7 +202,7 @@ export function InvitePanel({
                   </label>
                   <label className="block text-sm font-semibold text-ink">
                     It expires after
-                    <select className="glass mt-2 h-11 w-full rounded-control px-3 text-sm font-normal text-ink" value={lifetimeHours} onChange={(event) => setLifetimeHours(Number(event.target.value))}>
+                    <select className="glass field-edge mt-2 h-11 w-full rounded-control px-3 text-sm font-normal text-ink" value={lifetimeHours} onChange={(event) => setLifetimeHours(Number(event.target.value))}>
                       {LINK_LIFETIME_OPTIONS.map((choice) => (
                         <option key={choice.hours} value={choice.hours}>
                           {choice.label}
@@ -224,7 +224,7 @@ export function InvitePanel({
                   It works for {created.link.maxUses === 1 ? "one person" : `up to ${created.link.maxUses} people`} and expires <RelativeTime iso={created.link.expiresAt} />. Copy it now: SONORA keeps only a scrambled fingerprint of it and cannot show it again.
                 </p>
                 <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-                  <input readOnly value={created.url} aria-label="Invitation link" onFocus={(event) => event.currentTarget.select()} className="glass h-11 min-w-0 flex-1 rounded-control px-3 font-mono text-xs text-ink" />
+                  <input readOnly value={created.url} aria-label="Invitation link" onFocus={(event) => event.currentTarget.select()} className="glass field-edge h-11 min-w-0 flex-1 rounded-control px-3 font-mono text-xs text-ink" />
                   <Button onClick={() => void copy(created.url)}>
                     <Copy className="size-4" aria-hidden="true" /> Copy link
                   </Button>

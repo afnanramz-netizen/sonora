@@ -29,6 +29,7 @@ export async function GET() {
     check = createReadinessCache({ supabaseUrl: url, publishableKey, fetch, now: Date.now });
   }
   const result = await check();
-  if (!result.ready) logEvent("error", "readiness_failed", { failed: result.failed.join(",") });
+  // One yes/no field per part (a list in one field would be cut down as "text" by the logger).
+  if (!result.ready) logEvent("error", "readiness_failed", { database_down: result.failed.includes("database"), auth_down: result.failed.includes("auth") });
   return answer(result.ready ? "ready" : "degraded");
 }

@@ -36,7 +36,7 @@ export function SearchBar({
       role="search"
       onSubmit={handleSubmit}
       className={cn(
-        "glass flex h-12 items-center gap-3 rounded-full px-5 transition-[border-color,box-shadow] duration-200",
+        "glass field-edge flex h-12 items-center gap-3 rounded-full px-5 transition-[border-color,box-shadow] duration-200",
         "focus-within:border-accent focus-within:shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_25%,transparent)]",
         className,
       )}

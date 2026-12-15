@@ -95,7 +95,7 @@ export function TagInput({
           aria-invalid={error ? true : undefined}
           aria-describedby={`${id}-message`}
           className={cn(
-            "glass h-11 min-w-0 flex-1 rounded-control px-4 text-[15px] text-ink outline-none placeholder:text-ink-faint focus:border-accent focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_25%,transparent)] disabled:opacity-60",
+            "glass field-edge h-11 min-w-0 flex-1 rounded-control px-4 text-[15px] text-ink outline-none placeholder:text-ink-faint focus:border-accent focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_25%,transparent)] disabled:opacity-60",
             error && "border-danger/70",
           )}
         />

@@ -30,7 +30,7 @@ export function SectionHeading({
       {href ? (
         <Link
           href={href}
-          className="group inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-accent-text transition-colors hover:text-ink"
+          className="group inline-flex min-h-6 shrink-0 items-center gap-1 text-sm font-semibold text-accent-text transition-colors hover:text-ink"
         >
           {linkLabel}
           <ArrowRight

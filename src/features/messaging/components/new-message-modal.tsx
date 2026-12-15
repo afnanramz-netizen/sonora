@@ -56,7 +56,7 @@ export function NewMessageModal({ open, onClose }: { open: boolean; onClose: () 
 
   return (
     <Modal open={open} onClose={onClose} title="New message" description="Choose a friend to write to." size="sm">
-      <div className="flex h-11 items-center gap-2 rounded-full border border-border bg-ink/5 px-4 focus-within:border-accent">
+      <div className="flex h-11 items-center gap-2 rounded-full border border-control-edge bg-ink/5 px-4 focus-within:border-accent">
         <Search className="size-4 text-ink-muted" aria-hidden="true" />
         <input value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Search your friends" placeholder="Search friends" className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-ink-faint" />
       </div>

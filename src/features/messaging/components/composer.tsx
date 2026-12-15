@@ -247,7 +247,7 @@ export function Composer({
       }}
       onDrop={onDrop}
       ref={rootRef}
-      className={cn("relative rounded-card border bg-ink/[0.04] p-2 transition-colors", dragging ? "border-accent bg-accent/10" : "border-border")}
+      className={cn("relative rounded-card border bg-ink/[0.04] p-2 transition-colors", dragging ? "border-accent bg-accent/10" : "border-control-edge")}
     >
       {pickerOpen ? <ComposerPicker onEmoji={addEmoji} onSticker={sendSticker} onGif={sendGif} onClose={() => { setPickerOpen(false); pickerButtonRef.current?.focus(); }} mediaDisabled={snapshot.status !== "ready"} /> : null}
       {dragging ? <p className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-card bg-canvas/70 text-sm font-semibold text-ink">Drop files to attach them</p> : null}

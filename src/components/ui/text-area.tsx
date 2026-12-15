@@ -36,7 +36,7 @@ export function TextArea({
         aria-invalid={error ? true : undefined}
         aria-describedby={hasMessage ? messageId : undefined}
         className={cn(
-          "glass block min-h-24 w-full resize-y rounded-control px-4 py-3 text-[15px] leading-6 text-ink outline-none transition-[border-color,box-shadow] duration-200 placeholder:text-ink-faint",
+          "glass field-edge block min-h-24 w-full resize-y rounded-control px-4 py-3 text-[15px] leading-6 text-ink outline-none transition-[border-color,box-shadow] duration-200 placeholder:text-ink-faint",
           "focus:border-accent focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_25%,transparent)]",
           error && "border-danger/70",
         )}

@@ -162,7 +162,9 @@ describe("the order of the queue", () => {
   it("puts each new song after the last one, in the order they were added", async () => {
     const { roomId, ids } = await roomWithSongs(5);
     expect(await order(roomId)).toEqual(ids);
-    const keys = (await db.query<{ sort_key: string }>(`select sort_key from public.room_queue_items where room_id = $1 order by created_at, id`, [roomId])).rows.map((row) => Number(row.sort_key));
+    // In the order the songs were added (their ids, in order), not "by time added": two songs added in the same instant tie on the time.
+    const keys: number[] = [];
+    for (const id of ids) keys.push(Number((await db.query<{ sort_key: string }>(`select sort_key from public.room_queue_items where id = $1`, [id])).rows[0]!.sort_key));
     expect(keys).toEqual([...keys].sort((a, b) => a - b));
     expect(new Set(keys).size).toBe(keys.length);
   });

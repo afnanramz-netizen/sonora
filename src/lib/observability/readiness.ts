@@ -30,7 +30,7 @@ export interface ReadinessDeps {
 
 async function withTimeout(deps: ReadinessDeps, path: string): Promise<Response> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), deps.timeoutMs ?? 3_000);
+  const timer = setTimeout(() => controller.abort(), deps.timeoutMs ?? 5_000);
   try {
     return await deps.fetch(`${deps.supabaseUrl}${path}`, {
       headers: { apikey: deps.publishableKey, Accept: "application/json" },

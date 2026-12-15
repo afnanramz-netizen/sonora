@@ -55,7 +55,7 @@ export function RadioGroup<T extends string>({
                 <span
                   className={cn(
                     "mt-0.5 flex size-[18px] shrink-0 items-center justify-center rounded-full border-2",
-                    selected ? "border-accent-text" : "border-border-strong",
+                    selected ? "border-accent-text" : "border-control-edge",
                   )}
                   aria-hidden="true"
                 >

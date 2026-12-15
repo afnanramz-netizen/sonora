@@ -149,7 +149,7 @@ export function QueuePanel({
               maxLength={300}
               autoComplete="off"
               spellCheck={false}
-              className="glass h-11 min-w-0 flex-1 rounded-control px-4 text-sm text-ink outline-none placeholder:text-ink-faint focus-visible:border-accent"
+              className="glass field-edge h-11 min-w-0 flex-1 rounded-control px-4 text-sm text-ink outline-none placeholder:text-ink-faint focus-visible:border-accent"
             />
             {askLabel ? (
               <>
@@ -163,7 +163,7 @@ export function QueuePanel({
                   placeholder="Title (optional)"
                   maxLength={80}
                   autoComplete="off"
-                  className="glass h-11 min-w-0 rounded-control px-4 text-sm text-ink outline-none placeholder:text-ink-faint focus-visible:border-accent sm:w-52"
+                  className="glass field-edge h-11 min-w-0 rounded-control px-4 text-sm text-ink outline-none placeholder:text-ink-faint focus-visible:border-accent sm:w-52"
                 />
               </>
             ) : null}

@@ -221,7 +221,7 @@ function FullProfileView({ profile, degraded }: { profile: FullProfile; degraded
                 <p className="mt-2 text-sm text-ink-muted">
                   Nothing added yet.{" "}
                   {isSelf ? (
-                    <button type="button" onClick={() => setEditing(true)} className="font-semibold text-accent-text underline-offset-4 hover:underline">
+                    <button type="button" onClick={() => setEditing(true)} className="inline-flex min-h-6 items-center font-semibold text-accent-text underline-offset-4 hover:underline">
                       Add your genres
                     </button>
                   ) : null}

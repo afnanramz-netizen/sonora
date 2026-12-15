@@ -126,10 +126,10 @@ describe("the readiness check", () => {
     }
   });
 
-  it("gives up on a hanging service after 3 seconds instead of hanging itself", async () => {
+  it("gives up on a hanging service after 5 seconds instead of hanging itself", async () => {
     const s = setup({ database: "hang", auth: "hang" });
     const pending = checkReadiness(s.deps);
-    await vi.advanceTimersByTimeAsync(3_100);
+    await vi.advanceTimersByTimeAsync(5_100);
     expect(await pending).toEqual({ ready: false, failed: ["database", "auth"] });
   });
 
@@ -201,6 +201,6 @@ describe("GET /api/health/ready", () => {
     expect(response.status).toBe(503);
     expect(await response.json()).toEqual({ status: "degraded" });
     expect(error).toHaveBeenCalledTimes(1);
-    expect(JSON.parse(error.mock.calls[0]![0] as string)).toMatchObject({ level: "error", event: "readiness_failed", failed: "database" });
+    expect(JSON.parse(error.mock.calls[0]![0] as string)).toMatchObject({ level: "error", event: "readiness_failed", database_down: true, auth_down: false });
   });
 });
