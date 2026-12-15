@@ -1,6 +1,6 @@
 # SONORA Phase 10A: privacy, blocks, follow and public profiles
 
-**Status:** built and tested as far as one person can (2026-12-14); **waiting for your approval.** **Migration 13 was run on the live project by you on 2026-12-14 and read back from the dashboard (section 4a).** **Nothing is committed or published.** No two-account test has been done (sections 5 to 7 are exact about what was and was not).
+**Status:** **Approved by you on 2026-12-15** ("Approve A B C D", for steps 10A to 10D together). Built 2026-12-14; **committed as `55fe512` and published.** **Migration 13 was run on the live project by you on 2026-12-14 and read back from the dashboard (section 4a).** **The approval did not come with a reported two-account, real-room or real-unlock test, so those are still NOT confirmed live:** at the last read of your database (2026-12-15, estimated row counts) every table these four steps add was still empty (friendships, follows, blocks, privacy rows, listening sessions and days, achievements, feed items and reactions: all 0). In particular **no two-account test has been done** (sections 5 to 7 are exact about what was and was not).
 
 This is the first of six steps of Phase 10 (see [PHASE10_PLAN.md](PHASE10_PLAN.md)). It builds only the foundations everything else will filter through: real privacy settings, blocking, one-way following, and a real profile page for every person. The feed, listening statistics, achievements, discovery and notifications are later steps and are **not** built.
 

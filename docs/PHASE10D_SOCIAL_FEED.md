@@ -1,8 +1,8 @@
 # SONORA Phase 10D: the social feed
 
-**Status:** built and tested as far as one person can (2026-12-15); **waiting for your approval.** **Migration 16 was run by you on the live project on 2026-12-15 ("Success. No rows returned") and I read it back from the dashboard** (section 5 says exactly what that proves). **Nothing is committed or published.** No feed item has ever been recorded for a real action: the recorder has never run for a real room, join, session, achievement or follow (sections 5 to 7 are exact about what was and was not).
+**Status:** **Approved by you on 2026-12-15** ("Approve A B C D", for steps 10A to 10D together). Built 2026-12-15; **committed as `a3d512f` and published.** **Migration 16 was run by you on the live project on 2026-12-15 ("Success. No rows returned") and I read it back from the dashboard** (section 5 says exactly what that proves). **The approval did not come with a reported two-account, real-room or real-unlock test, so those are still NOT confirmed live:** at the last read of your database (2026-12-15, estimated row counts) every table these four steps add was still empty (friendships, follows, blocks, privacy rows, listening sessions and days, achievements, feed items and reactions: all 0). In particular **no feed item has ever been recorded for a real action**: the recorder has never run for a real room, join, session, achievement or follow (sections 5 to 7 are exact about what was and was not).
 
-This is the fourth of six steps of Phase 10 (see [PHASE10_PLAN.md](PHASE10_PLAN.md)). **Steps 10A, 10B and 10C are published but not yet approved**, and none has had its real two-person, real-room or real-unlock test. 10D builds on them: it shows what 10A (friends, follows, privacy, blocks), 10B (listening sessions) and 10C (achievements) already record. Discovery and communities (10E) and the remaining notifications (10F) are later steps and are **not** built.
+This is the fourth of six steps of Phase 10 (see [PHASE10_PLAN.md](PHASE10_PLAN.md)). **Steps 10A, 10B and 10C were published first** (all of 10A to 10D were approved together on 2026-12-15), and none has had its real two-person, real-room or real-unlock test. 10D builds on them: it shows what 10A (friends, follows, privacy, blocks), 10B (listening sessions) and 10C (achievements) already record. Discovery and communities (10E) and the remaining notifications (10F) are later steps and are **not** built.
 
 ## 1. What you get
 
@@ -78,7 +78,7 @@ Everything in sections 1 to 3 is built. **Not tested against a real Supabase pro
 - Community Star unlocking from real feed reactions.
 
 ## 6. How to test it (with your brother), after you run migration 16
-1. **Migration 16: done** (run 2026-12-15 and read back). **Publish** if you want the live site to have the Feed (you tell me; nothing is committed yet).
+1. **Migration 16: done** (run 2026-12-15 and read back). **Published** (`a3d512f`), so the live site has the Feed.
 2. Make sure you and your brother are **friends** (Friends page), and that you have each chosen who sees your activity (Settings, Privacy: "Friends" is the default and is enough).
 3. **Open the Feed.** Anything you did earlier is not there (nothing before this migration is recorded). Create a **public Spotify room** (not a private one): a "You opened the room ..." item appears for you, and for your brother within moments (a "New activity" notice on his Feed page, or on his next look).
 4. Your brother **joins** your public room: "Brother joined ...". Join a public room of his: the same the other way.
@@ -104,6 +104,6 @@ Then tell me, and I will read `activity_events` and `activity_reactions` back fr
 - The pre-existing flaky test (`listening-engine-migration`, "puts each new song after the last one") was not touched.
 
 ## 8. What I need from you
-- Say whether 10D is approved, or what to change. (10A, 10B and 10C also still need your approval.)
-- When you want to try it: migration 16 is already run; **commit and publish** (you tell me; nothing is committed yet).
+- 10D is approved (2026-12-15). The real two-account test is still open: when you run it, tell me and I will read `activity_events` and `activity_reactions` back from your dashboard.
+- To try it: migration 16 is run and the code is published, so it is ready for the real test in section 6.
 - The GIPHY key and the two-person Phase 9 test are still open from before.

@@ -1,8 +1,8 @@
 # SONORA Phase 10C: achievements
 
-**Status:** built and tested as far as one person can (2026-12-15); **waiting for your approval.** **Migration 15 was run by you on the live project on 2026-12-15 ("Success. No rows returned") and I read it back from the dashboard** (section 5 says exactly what that proves). **Nothing is committed or published.** No achievement has ever been unlocked for real: the engine has never run for a real action (sections 5 to 7 are exact about what was and was not).
+**Status:** **Approved by you on 2026-12-15** ("Approve A B C D", for steps 10A to 10D together). Built 2026-12-15; **committed as `93481fd` and published.** **Migration 15 was run by you on the live project on 2026-12-15 ("Success. No rows returned") and I read it back from the dashboard** (section 5 says exactly what that proves). **The approval did not come with a reported two-account, real-room or real-unlock test, so those are still NOT confirmed live:** at the last read of your database (2026-12-15, estimated row counts) every table these four steps add was still empty (friendships, follows, blocks, privacy rows, listening sessions and days, achievements, feed items and reactions: all 0). In particular **no achievement has ever been unlocked for real**: the engine has never run for a real action (sections 5 to 7 are exact about what was and was not).
 
-This is the third of six steps of Phase 10 (see [PHASE10_PLAN.md](PHASE10_PLAN.md)). **Steps 10A and 10B are published but not yet approved**, and neither has had its real two-person or real-room test. 10C builds on them: it measures what 10B records (listening) and what 10A made possible (friends, privacy, blocks). The feed, discovery and the rest of the notifications are later steps and are **not** built.
+This is the third of six steps of Phase 10 (see [PHASE10_PLAN.md](PHASE10_PLAN.md)). **Steps 10A and 10B were published first** (all of 10A to 10D were approved together on 2026-12-15), and neither has had its real two-person or real-room test. 10C builds on them: it measures what 10B records (listening) and what 10A made possible (friends, privacy, blocks). The feed, discovery and the rest of the notifications are later steps and are **not** built.
 
 **One change to the plan, on purpose:** the plan listed "unlock notifications" here. In this step an unlock is announced by the **animated reveal** (and "New" tags on the Achievements page). The **entry in the notification bell, and a switch for it in the notification settings, are moved to step 10F**, where all the new notification kinds (new follower, achievement, community, recommendation) are added together. Doing them now would mean changing the Phase 9 notification functions twice. Nothing is lost: nothing here depends on it.
 
@@ -79,7 +79,7 @@ Everything in sections 1 to 3 is built. **Not tested against a real Supabase pro
 - the badges on a real second person's profile.
 
 ## 6. How to test it (with your brother), after you run migration 15
-1. **Migration 15: done** (run 2026-12-15 and read back). **Publish** if you want the live site to have the Achievements page (you tell me; nothing is committed yet).
+1. **Migration 15: done** (run 2026-12-15 and read back). **Published** (`93481fd`), so the live site has the Achievements page.
 2. Open **Achievements**: your collection appears and **anything you have already reached is unlocked straight away**: for example **Room Creator** if you have made a room. Nothing else, such as First Listen, can appear until you have really listened (10B). A reveal appears within a minute.
 3. **Social Butterfly:** you need five friends; your progress shows "n of 5 friends".
 4. **First Listen:** play a YouTube room with "Follow the host" on for about 3 minutes (the 10B test): First Listen unlocks and the reveal shows it.
@@ -101,6 +101,6 @@ Then tell me, and I will read `user_achievements` and `voice_credit` back from y
 9. **Spotify listening is "reported by your player"** (10B), so First Listen and the others can be earned through it; they inherit that limit.
 
 ## 8. What I need from you
-- Say whether 10C is approved, or what to change. (10A and 10B also still need your approval.)
-- When you want to try it: migration 15 is already run; **commit and publish** (you tell me; nothing is committed yet).
+- 10C is approved (2026-12-15). The real unlock test is still open: when you run it, tell me and I will read `user_achievements` back from your dashboard.
+- To try it: migration 15 is run and the code is published, so it is ready for the real test in section 6.
 - The GIPHY key and the two-person Phase 9 test are still open from before.

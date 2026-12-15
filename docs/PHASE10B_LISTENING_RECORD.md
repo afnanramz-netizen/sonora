@@ -1,8 +1,8 @@
 # SONORA Phase 10B: the listening record and Insights
 
-**Status:** built and tested as far as one person can (2026-12-15); **waiting for your approval.** **Migration 14 was run on the live project by you on 2026-12-15 and read back from the dashboard (section 4a).** **Nothing is committed or published.** Nothing has been counted for real yet: the counting has never run against a real room (sections 5 to 7 are exact about what was and was not).
+**Status:** **Approved by you on 2026-12-15** ("Approve A B C D", for steps 10A to 10D together). Built 2026-12-15; **committed as `80e5d90` and published.** **Migration 14 was run on the live project by you on 2026-12-15 and read back from the dashboard (section 4a).** **The approval did not come with a reported two-account, real-room or real-unlock test, so those are still NOT confirmed live:** at the last read of your database (2026-12-15, estimated row counts) every table these four steps add was still empty (friendships, follows, blocks, privacy rows, listening sessions and days, achievements, feed items and reactions: all 0). In particular **nothing has been counted for real yet**: the counting has never run against a real room (sections 5 to 7 are exact about what was and was not).
 
-This is the second of six steps of Phase 10 (see [PHASE10_PLAN.md](PHASE10_PLAN.md)). **Step 10A is still waiting for your approval and the two-account test** (it is published; this step does not depend on it being approved). 10B builds the trustworthy listening record that statistics, streaks and achievements need, and your Insights page. The feed, achievements, discovery and notifications are later steps and are **not** built.
+This is the second of six steps of Phase 10 (see [PHASE10_PLAN.md](PHASE10_PLAN.md)). **Step 10A was published first** (it has since been approved, together with 10B to 10D, on 2026-12-15; its two-account test is still not done). 10B builds the trustworthy listening record that statistics, streaks and achievements need, and your Insights page. The feed, achievements, discovery and notifications are later steps and are **not** built.
 
 ---
 
@@ -71,7 +71,7 @@ Everything in sections 1 to 3 is built. **Not tested against a real Supabase pro
 
 ## 6. How to test it (one person is enough; a second makes it better), after you run migration 14
 1. **Run migration 14** (tell me and I will copy it to your clipboard; then I read it back from the dashboard).
-2. Publish (you tell me; this step is not committed).
+2. Publish (done: committed as `80e5d90`).
 3. Open **Insights**: it says "Nothing counted yet". The first visit also saves this device's time zone.
 4. **YouTube room (verified):** open your room, add a video, turn **Follow the host** on and press play. Keep the tab in front for about **3 minutes**. Open Insights: you should see about 2 to 2 and a half minutes, 1 session after 2 minutes, "Verified". Then **pause** for a minute and **switch to another tab** for a minute: the time must not grow.
 5. **Second tab:** open the same room in a second tab and press play there too: the total must not double.
@@ -95,7 +95,7 @@ Then tell me, and I will read the rows back (`listening_sessions`, `listening_da
 11. A page that cannot reach the server simply earns nothing for that time (never a guess).
 
 ## 8. What I need from you
-- Say whether 10B is approved, or what to change. (10A also still needs your approval.)
+- 10B is approved (2026-12-15). The real-room test of the heartbeat is still open: when you run it, tell me and I will read `listening_sessions` back from your dashboard.
 - ~~Run migration 14~~ Done by you, and read back (4a).
 - Tell me when to commit and publish (this step is **not** committed yet), then try the steps in section 6. (On your own computer it already works, because it uses the same database.)
 - The GIPHY key and the two-person Phase 9 test are still open from before.
