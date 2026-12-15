@@ -3,6 +3,7 @@ import "server-only";
 import { isSupabaseConfigured } from "@/config/env.public";
 import { getAuthUser } from "@/lib/auth/session";
 import { createRateLimiter } from "@/lib/music/search/rate-limit";
+import { takeShared } from "@/lib/rate-limit/shared";
 import { fail } from "@/lib/utils/result";
 import type { ActionFailure } from "@/types/result";
 
@@ -18,7 +19,7 @@ export async function requireMember(): Promise<{ userId: string } | { failure: A
   if (!isSupabaseConfigured()) return { failure: fail("unavailable", "Accounts are not set up on this server yet.") };
   const user = await getAuthUser();
   if (!user) return { failure: fail("unauthenticated", "Your session has ended. Sign in again to continue.") };
-  const taken = writeLimiter.take(user.id, Date.now());
+  const taken = await takeShared("member_action", user.id, writeLimiter);
   if (!taken.allowed) return { failure: fail("rate_limited", "You are saving very fast. Wait a moment and try again.") };
   return { userId: user.id };
 }

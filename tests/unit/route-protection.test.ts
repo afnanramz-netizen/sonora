@@ -43,8 +43,12 @@ describe("pages: the signed-in area is closed to visitors", () => {
 });
 
 describe("API routes: every route checks who is asking", () => {
-  /** Public on purpose: nothing personal in the answer. Adding to this list needs a reason. */
-  const PUBLIC_ROUTES = new Set(["src/app/api/health/route.ts", "src/app/api/v1/playback/clock/route.ts"]);
+  /**
+   * Public on purpose: nothing personal in the answer. Adding to this list needs a reason.
+   * csp-report is called by browsers (never signed in, no cookies needed): it reads at most 8 KB,
+   * keeps four harmless fields and always answers 204 (see its own tests).
+   */
+  const PUBLIC_ROUTES = new Set(["src/app/api/health/route.ts", "src/app/api/v1/playback/clock/route.ts", "src/app/api/v1/csp-report/route.ts"]);
   const GUARDED = /guardLibraryRequest|guardMusicRequest|guardSpotifyRequest|guardChatRequest|getAuthUser|handleCatalog(List|Status|Resolve)|handleArtist|handleArtistAlbums|handleAlbum/;
   const routes = filesUnder("src/app/api", /^route\.ts$/);
 
@@ -55,9 +59,10 @@ describe("API routes: every route checks who is asking", () => {
   for (const route of routes) {
     const label = relative("src/app/api", route);
     if (PUBLIC_ROUTES.has(route)) {
-      it(`${label} is one of the two public routes and carries no personal data`, () => {
+      it(`${label} is one of the public routes and carries no personal data`, () => {
         const text = read(route);
         expect(text).not.toMatch(/getAuthUser|createSupabase|cookies\(/);
+        if (route.endsWith("csp-report/route.ts")) expect(text).not.toMatch(/Response\.json|NextResponse\.json/); // never echoes anything back
       });
       continue;
     }
@@ -334,6 +339,18 @@ describe("notification code (the bell and its switches)", () => {
   it("only lists, marks read and reads or sets your own switches", () => {
     const calls = new Set(files.flatMap((file) => [...read(file).matchAll(/\.rpc\(\s*["']([a-z_]*notification[a-z_]*)["']/g)].map((match) => match[1])));
     expect([...calls].sort()).toEqual(["get_notification_preferences", "list_notifications", "mark_notifications_read", "set_notification_preferences"]);
+  });
+});
+
+describe("the Supabase secret key (Phase 11A)", () => {
+  it("is not read, named or defined anywhere in the app: everything runs as the signed-in person", () => {
+    const files = filesUnder("src", /\.tsx?$/);
+    expect(files.length).toBeGreaterThan(300);
+    for (const file of files) expect(read(file), file).not.toMatch(/SUPABASE_SECRET_KEY|getSupabaseAdminConfig|service_role|secretKey|sb_secret_/);
+  });
+
+  it("is not in the example settings either, and no setting could carry it by accident", () => {
+    expect(read(".env.example")).not.toMatch(/SUPABASE_SECRET_KEY|SERVICE_ROLE|LIVEKIT|MUSIC_PROVIDER/);
   });
 });
 

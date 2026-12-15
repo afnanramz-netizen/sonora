@@ -11,6 +11,8 @@
  */
 import { z } from "zod";
 
+import { isSealed, openCookie, sealCookie } from "./seal";
+
 export const SPOTIFY_CONNECTION_COOKIE = "sonora-spotify";
 export const SPOTIFY_PENDING_COOKIE = "sonora-spotify-auth";
 
@@ -65,13 +67,34 @@ function decode(raw: string | undefined): unknown {
   }
 }
 
-export function serializeConnection(connection: SpotifyConnection): string {
-  return encode(connection);
+/**
+ * The cookie value. With a secret it is sealed (encrypted and tamper-proof); without
+ * one it is the readable form used before Phase 11.
+ */
+export function serializeConnection(connection: SpotifyConnection, secret?: string | null): string {
+  const plain = JSON.stringify(connection);
+  return secret ? sealCookie(plain, secret) : encode(connection);
 }
 
-/** The connection, only if it is well-formed AND belongs to this account. */
-export function parseConnection(raw: string | undefined, userId: string): SpotifyConnection | null {
-  const parsed = connectionSchema.safeParse(decode(raw));
+/**
+ * The connection, only if it is well-formed AND belongs to this account. A sealed cookie
+ * needs the secret (without it, or with a changed one, it simply reads as "not connected").
+ * A readable cookie from before sealing is always understood, and is sealed the next time
+ * it is refreshed.
+ */
+export function parseConnection(raw: string | undefined, userId: string, secret?: string | null): SpotifyConnection | null {
+  let value: unknown;
+  if (isSealed(raw)) {
+    const opened = secret && raw ? openCookie(raw, secret) : null;
+    try {
+      value = opened ? JSON.parse(opened) : null;
+    } catch {
+      value = null;
+    }
+  } else {
+    value = decode(raw);
+  }
+  const parsed = connectionSchema.safeParse(value);
   if (!parsed.success || parsed.data.uid !== userId) return null;
   return parsed.data;
 }

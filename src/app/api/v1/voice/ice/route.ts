@@ -5,6 +5,7 @@ import { getVoiceIceConfig } from "@/config/env.server";
 import { isSameOriginRequest } from "@/lib/auth/csrf";
 import { getAuthUser } from "@/lib/auth/session";
 import { createRateLimiter } from "@/lib/music/search/rate-limit";
+import { takeShared } from "@/lib/rate-limit/shared";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { fail, httpStatusFor, ok } from "@/lib/utils/result";
 import { uuidSchema } from "@/lib/validation/common";
@@ -37,7 +38,7 @@ export async function GET(request: NextRequest) {
   const user = await getAuthUser();
   if (!user) return respond(fail("unauthenticated", "Your session has ended. Sign in again to continue."));
 
-  const taken = limiter.take(user.id, Date.now());
+  const taken = await takeShared("voice_ice", user.id, limiter);
   if (!taken.allowed) {
     return respond(fail("rate_limited", "Too many requests. Wait a moment and try again."), { "Retry-After": String(taken.retryAfterSec) });
   }

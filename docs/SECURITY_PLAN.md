@@ -395,11 +395,21 @@ Note on the Supabase **publishable** key: it is meant to be public. It is safe *
 - **Failures are contained:** every maker and clean-up trigger swallows its own errors, so a follow, unlock, reaction, report or join can never be undone or blocked by a notification fault (tested by making the notification code crash); the suggestion look sits inside the presence ping's own safety net.
 - **Known gaps:** in-app only (no email or push); old notifications are kept; a feed-reaction line names the reactor.
 
+### 14u. Security hardening (Phase 11A)
+
+- **A systematic cross-user test.** `tests/db/security-matrix.test.ts` runs the whole database and has a stranger call every function a signed-in person may call, with a victim's private ids in every position and with words aimed at the victim's secrets. It fails on any leaked word, any changed or removed victim row, any function or table right for signed-out visitors, any table without Row Level Security, any `SECURITY DEFINER` function without a fixed search path (in `public` and `private`), and any change to the reviewed list of browser table and column rights.
+- **Membership questions closed.** Ten helper functions that Row Level Security needs (`is_room_member`, `is_room_manager`, `room_role`, `is_conversation_participant`, `can_invite_to_room`, `is_room_host_text`, the four `can_*_chat_object` / `chat_object_in_scope`) were callable by any signed-in person with any ids. The policies now call copies in the `private` schema and the public versions are closed to browsers (migration 19). **The web API's "Exposed schemas" setting must never include `private`.**
+- **Limits counted in the database.** Search, library reads, member actions, GIF search, voice server lookups and friend requests are limited per person by `api_take` (six fixed names; unknown names refused); the old in-memory limit stays in front and is the whole limit if the migration is not run.
+- **Spotify cookie sealed** (AES-256-GCM with a key derived from `SONORA_COOKIE_SECRET`); old readable cookies are still understood; a different or missing secret reads as "not connected".
+- **Content-Security-Policy in report-only mode**, production builds only; reports are cut to four harmless fields (rule, blocked origin, page path, report or enforce) and logged; the route caps size, limits floods and always answers 204.
+- **Unused secrets removed** (`SUPABASE_SECRET_KEY`, LiveKit, music provider): the app reads no Supabase secret key anywhere, and tests forbid it.
+- **Known gaps:** CSP scripts still allow inline code (nonces would stop SONORA's cached pages working); app-wide YouTube and GIPHY quotas are not protected by per-person limits; signed-out routes rely on Supabase's per-address limits; no CAPTCHA; "Realtime: allow public access to channels" is still on in the dashboard.
+
 ## 15. Browser security headers and CSP
 
 - Built now: `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`, `Permissions-Policy` (camera, geolocation and payment off; microphone and display capture for our own origin only).
 - HTTPS and HSTS are provided by Vercel on the production domain.
-- **Content-Security-Policy is not set yet.** A correct policy needs per-request nonces and the exact Supabase, LiveKit and music-provider addresses, which are not known yet. Plan: add it in **report-only** mode once those exist, fix violations, then enforce. Phase 12 at the latest.
+- **Content-Security-Policy:** sent in **report-only** mode since Phase 11A (see 14u); enforcing it is Phase 12, after the reports are clean.
 
 ## 16. Dependencies and supply chain
 

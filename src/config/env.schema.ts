@@ -26,7 +26,6 @@ const optionalUrl = (protocol: RegExp) =>
   z.preprocess(blankToUndefined, z.url({ protocol }).optional());
 
 const HTTP = /^https?$/;
-const WEBSOCKET_OR_HTTP = /^(wss?|https?)$/;
 
 export const publicEnvSchema = z.object({
   NEXT_PUBLIC_APP_URL: z.preprocess(
@@ -40,13 +39,14 @@ export const publicEnvSchema = z.object({
   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: optionalSecret,
 });
 
+// There is deliberately no Supabase secret key (service role), no LiveKit key and no
+// licensed-music-provider secret here: the app uses none of them (Phase 11 removed the
+// unused settings so a secret that is not needed never has to exist on the host).
 export const serverEnvSchema = z.object({
-  SUPABASE_SECRET_KEY: optionalSecret,
-  LIVEKIT_URL: optionalUrl(WEBSOCKET_OR_HTTP),
-  LIVEKIT_API_KEY: optionalSecret,
-  LIVEKIT_API_SECRET: optionalSecret,
-  MUSIC_PROVIDER_CLIENT_ID: optionalSecret,
-  MUSIC_PROVIDER_CLIENT_SECRET: optionalSecret,
+  // Encrypts the Spotify connection cookie (AES-256-GCM). Optional: without it the cookie stays as
+  // before (readable text in an HttpOnly cookie) and an old cookie is always still understood.
+  // At least 32 random characters (for example 64 hex characters).
+  SONORA_COOKIE_SECRET: z.preprocess(blankToUndefined, z.string().trim().min(32).max(256).optional()),
   // Spotify sign-in (PKCE): a public client id and the exact callback address.
   // There is deliberately no Spotify client secret.
   SPOTIFY_CLIENT_ID: optionalSecret,

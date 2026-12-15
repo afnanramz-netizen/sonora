@@ -11,6 +11,8 @@ import { cookieContextFor, getUsableAccessToken, respond } from "@/lib/music/spo
 import type { SpotifyCookie } from "@/lib/music/spotify/cookies";
 import { fail } from "@/lib/utils/result";
 
+import { takeShared, type ApiBucket } from "@/lib/rate-limit/shared";
+
 import { createRateLimiter } from "./rate-limit";
 import type { SpotifyAccess } from "./service";
 
@@ -23,7 +25,7 @@ export type MusicGuard =
   | { readonly ok: true; readonly user: AuthUser }
   | { readonly ok: false; readonly response: NextResponse };
 
-async function guardWith(request: NextRequest, limiter: ReturnType<typeof createRateLimiter>, tooFast: string): Promise<MusicGuard> {
+async function guardWith(request: NextRequest, limiter: ReturnType<typeof createRateLimiter>, bucket: ApiBucket, tooFast: string): Promise<MusicGuard> {
   const refuse = (response: NextResponse) => ({ ok: false as const, response });
 
   if (!isSupabaseConfigured()) return refuse(respond(fail("unavailable", "Accounts are not set up on this server yet.")));
@@ -33,7 +35,7 @@ async function guardWith(request: NextRequest, limiter: ReturnType<typeof create
   const user = await getAuthUser();
   if (!user) return refuse(respond(fail("unauthenticated", "Your session has ended. Sign in again to continue.")));
 
-  const taken = limiter.take(user.id, Date.now());
+  const taken = await takeShared(bucket, user.id, limiter);
   if (!taken.allowed) {
     const response = respond(fail("rate_limited", tooFast));
     response.headers.set("Retry-After", String(taken.retryAfterSec));
@@ -44,12 +46,12 @@ async function guardWith(request: NextRequest, limiter: ReturnType<typeof create
 
 /** Same-site, signed in, and not hammering. Order matters: the cheap refusals come first. */
 export function guardMusicRequest(request: NextRequest): Promise<MusicGuard> {
-  return guardWith(request, searchLimiter, "You are searching very fast. Wait a moment and try again.");
+  return guardWith(request, searchLimiter, "music_search", "You are searching very fast. Wait a moment and try again.");
 }
 
 /** The same checks for the member's own library routes, with their own allowance. */
 export function guardLibraryRequest(request: NextRequest): Promise<MusicGuard> {
-  return guardWith(request, libraryLimiter, "You are opening your library very fast. Wait a moment and try again.");
+  return guardWith(request, libraryLimiter, "library_read", "You are opening your library very fast. Wait a moment and try again.");
 }
 
 /** The member's Spotify access for a search, plus any cookie change to send back. */

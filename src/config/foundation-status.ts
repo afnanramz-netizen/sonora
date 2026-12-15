@@ -1,6 +1,9 @@
 /**
- * Content of the build-status page. Every "ready" entry must be true of the
- * code in the repository; update this file when a phase changes the picture.
+ * Content of the public status page. Every "working" entry must be true of the
+ * code in the repository, and every "limit" must be a real, current limit; update
+ * this file when a phase changes the picture. (It was written in Phase 1 and was
+ * out of date for a long time; Phase 11 replaced it.) It says nothing about how
+ * the site is configured.
  */
 
 export interface StatusEntry {
@@ -9,68 +12,64 @@ export interface StatusEntry {
   readonly description: string;
 }
 
-export interface PendingEntry extends StatusEntry {
-  readonly phase: number;
-}
-
 export const readyEntries: readonly StatusEntry[] = [
-  {
-    id: "interface",
-    title: "Website and app interface",
-    description:
-      "Landing page, sign-in pages, dashboard, discover, rooms, friends, library, profile and settings, in the Arctic Night and Arctic Pearl themes. Rooms, friends, tracks, counters and activity are sample content; nothing is connected to live audio or voice.",
-  },
   {
     id: "accounts",
     title: "Accounts and profiles",
     description:
-      "Sign up with email confirmation, sign in, sign out, password reset and change, protected pages, and an editable profile with a picture, all backed by Supabase. Email delivery and the account database must be set up in the Supabase dashboard (docs/SUPABASE_SETUP.md).",
+      "Sign up with email confirmation, sign in, password reset and change, a profile with a picture and cover, and privacy settings that decide who sees what.",
   },
   {
-    id: "app-shell",
-    title: "Application shell",
+    id: "rooms",
+    title: "Listening rooms",
     description:
-      "Next.js App Router with strict TypeScript, Tailwind CSS design tokens and a responsive viewport.",
+      "Public and private rooms, invitations and invite links, members and moderators, a shared queue, and a public room list with search, tags and reporting.",
   },
   {
-    id: "boundaries",
-    title: "Error, loading and not-found pages",
+    id: "music",
+    title: "Listening together",
     description:
-      "Route-level and root-level fallbacks so failures never show a blank screen.",
+      "YouTube rooms play in sync for everyone (they are private by YouTube's rules). Spotify rooms share the queue while each person plays on their own Spotify Premium account. Search, library, playlists and a player work across both.",
   },
   {
-    id: "environment",
-    title: "Validated environment settings",
+    id: "voice",
+    title: "Voice chat and screen sharing",
     description:
-      "Secrets are read on the server only. The app starts without any credentials.",
+      "Live voice for up to 8 people in a room and screen sharing for up to 6 viewers, directly between browsers. Some strict networks (certain offices, schools and mobile carriers) need a relay server to connect.",
   },
   {
-    id: "music-layer",
-    title: "Licensed-music layer (rules and types)",
+    id: "chat",
+    title: "Messaging",
     description:
-      "A provider-independent contract and a playback-rights check that says no unless a right is explicitly granted. No provider is connected.",
+      "Room chat and private conversations with replies, reactions, emoji, stickers, GIFs, files and pinned messages.",
   },
   {
-    id: "livekit-model",
-    title: "Voice and screen-share permission model",
+    id: "social",
+    title: "Friends and community",
     description:
-      "Describes what each room role may do. No LiveKit token is issued yet.",
-  },
-  {
-    id: "checks",
-    title: "Automated checks",
-    description: "Lint, type checking, unit tests and a production build.",
+      "Friends, follows and blocks, people suggestions with their reasons, a social feed, listening insights, achievements, and notifications in the bell.",
   },
 ];
 
-export const pendingEntries: readonly PendingEntry[] = [
-  { id: "database", phase: 3, title: "Database for rooms, friends and chat", description: "Tables and access rules beyond profiles. Profiles and avatar storage already exist." },
-  { id: "friends", phase: 5, title: "Friends", description: "Friend requests and friend lists." },
-  { id: "rooms", phase: 6, title: "Rooms and invitations", description: "Public and private rooms with shareable invite links." },
-  { id: "chat", phase: 7, title: "Chat and sharing", description: "Messages, reactions, images, GIFs and files." },
-  { id: "voice", phase: 8, title: "Voice chat", description: "Live voice in rooms through LiveKit." },
-  { id: "screenshare", phase: 9, title: "Screen sharing", description: "Share a screen with the room, with consent controls." },
-  { id: "music", phase: 10, title: "Synchronized music", description: "Needs a licensed music provider, which is not chosen yet." },
-  { id: "playlists", phase: 11, title: "Playlists and notifications", description: "Collaborative playlists, notifications and preferences." },
-  { id: "launch", phase: 12, title: "Hardening and launch", description: "Security review, performance, accessibility and deployment." },
+export const pendingEntries: readonly StatusEntry[] = [
+  {
+    id: "sonora-music",
+    title: "SONORA Music",
+    description: "SONORA's own licensed library is not available; the source is shown as coming soon.",
+  },
+  {
+    id: "sample-content",
+    title: "Some Home cards are examples",
+    description: "A few cards on Home (such as friends online and recommended rooms) still show sample content and say so.",
+  },
+  {
+    id: "notifications",
+    title: "Email and phone alerts",
+    description: "Notifications appear in the app only. There are no emails or push alerts for them yet.",
+  },
+  {
+    id: "scale",
+    title: "Large crowds",
+    description: "SONORA is being hardened for real use. It has not been load tested, so no capacity is promised yet.",
+  },
 ];

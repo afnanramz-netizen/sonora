@@ -24,7 +24,7 @@ export async function sendFriendRequestAction(input: unknown): Promise<ActionRes
   if ("failure" in who) return who.failure;
   const parsed = parseInput(friendRequestSchema, input);
   if (!parsed.ok) return parsed;
-  const slowDown = checkFriendRequestAllowance(who.userId);
+  const slowDown = await checkFriendRequestAllowance(who.userId);
   if (slowDown) return slowDown;
 
   const supabase = await createSupabaseServerClient();

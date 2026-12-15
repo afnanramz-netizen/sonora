@@ -4,6 +4,7 @@ import { getGiphyConfig } from "@/config/env.server";
 import { GIF_PAGE_SIZE, cleanGifQuery, parseGiphyPage, type GifPage } from "@/lib/messaging/gifs";
 import { guardChatRequest, respond } from "@/lib/messaging/route-support";
 import { createRateLimiter, createTtlCache } from "@/lib/music/search/rate-limit";
+import { takeShared } from "@/lib/rate-limit/shared";
 import { fail, ok } from "@/lib/utils/result";
 
 /**
@@ -25,7 +26,7 @@ export async function GET(request: NextRequest) {
   const checked = await guardChatRequest(request, { changesData: true });
   if (!checked.user) return checked.response;
 
-  const taken = limiter.take(checked.user.id, Date.now());
+  const taken = await takeShared("gif_search", checked.user.id, limiter);
   if (!taken.allowed) {
     return respond(fail("rate_limited", "You're searching too fast. Wait a moment and try again."), { "Retry-After": String(taken.retryAfterSec) });
   }

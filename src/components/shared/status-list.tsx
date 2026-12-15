@@ -1,7 +1,7 @@
 import { Check, Clock } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
-import type { PendingEntry, StatusEntry } from "@/config/foundation-status";
+import type { StatusEntry } from "@/config/foundation-status";
 
 export function ReadyList({ entries }: { entries: readonly StatusEntry[] }) {
   return (
@@ -17,7 +17,7 @@ export function ReadyList({ entries }: { entries: readonly StatusEntry[] }) {
           <div>
             <h3 className="text-sm font-semibold">
               {entry.title}
-              <span className="sr-only"> (ready)</span>
+              <span className="sr-only"> (working)</span>
             </h3>
             <p className="mt-1 text-sm leading-6 text-ink-muted">
               {entry.description}
@@ -29,7 +29,7 @@ export function ReadyList({ entries }: { entries: readonly StatusEntry[] }) {
   );
 }
 
-export function PendingList({ entries }: { entries: readonly PendingEntry[] }) {
+export function PendingList({ entries }: { entries: readonly StatusEntry[] }) {
   return (
     <ul className="divide-y divide-border overflow-hidden rounded-card border border-border bg-surface">
       {entries.map((entry) => (
@@ -48,7 +48,7 @@ export function PendingList({ entries }: { entries: readonly PendingEntry[] }) {
             </div>
           </div>
           <Badge tone="pending" className="self-start sm:self-center">
-            Phase {entry.phase} · Not started
+            Not available
           </Badge>
         </li>
       ))}

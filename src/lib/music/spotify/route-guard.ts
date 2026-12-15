@@ -3,7 +3,7 @@ import "server-only";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { isSupabaseConfigured } from "@/config/env.public";
-import { getSpotifyConfig } from "@/config/env.server";
+import { getCookieSecret, getSpotifyConfig } from "@/config/env.server";
 import { getAppUrl } from "@/config/site";
 import { SESSION_ONLY_COOKIE, shouldUseSecureCookies } from "@/lib/auth/cookie-policy";
 import { isSameOriginRequest } from "@/lib/auth/csrf";
@@ -27,6 +27,7 @@ export function cookieContextFor(request: NextRequest): CookieContext {
   return {
     secure: shouldUseSecureCookies(getAppUrl(), process.env.NODE_ENV),
     sessionOnly: request.cookies.has(SESSION_ONLY_COOKIE),
+    secret: getCookieSecret(),
   };
 }
 
@@ -93,6 +94,7 @@ export async function getUsableAccessToken(
   const connection: SpotifyConnection | null = parseConnection(
     request.cookies.get(SPOTIFY_CONNECTION_COOKIE)?.value,
     guard.user.id,
+    guard.context.secret,
   );
   if (!connection) {
     return {

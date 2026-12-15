@@ -1,11 +1,15 @@
 import type { NextConfig } from "next";
 
+import { buildContentSecurityPolicy } from "./src/lib/security/csp";
+
 /**
  * Headers sent with every response.
  *
- * A full Content-Security-Policy is deliberately not set here yet: it needs
- * per-request nonces and the LiveKit / Supabase / music-provider origins, which
- * are not known until those phases land. See docs/SECURITY_PLAN.md.
+ * The Content-Security-Policy is sent in REPORT-ONLY mode (Phase 11): browsers
+ * report what it would block (to /api/v1/csp-report) and block nothing, until the
+ * reports are clean and it is enforced (Phase 12). It is not sent while developing,
+ * where Next.js's own tooling would drown the reports. See src/lib/security/csp.ts
+ * and docs/SECURITY_PLAN.md.
  *
  * Permissions-Policy already allows the microphone and screen capture for our
  * own origin only, because voice and screen sharing are core features.
@@ -41,7 +45,14 @@ const nextConfig: NextConfig = {
     },
   },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    const headers = [...securityHeaders];
+    if (process.env.NODE_ENV !== "development") {
+      headers.push({
+        key: "Content-Security-Policy-Report-Only",
+        value: buildContentSecurityPolicy({ supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL }),
+      });
+    }
+    return [{ source: "/:path*", headers }];
   },
 };
 

@@ -30,6 +30,8 @@ export interface CookieContext {
   readonly secure: boolean;
   /** The member did not tick "Remember me". */
   readonly sessionOnly: boolean;
+  /** Seals the connection cookie when set (SONORA_COOKIE_SECRET). */
+  readonly secret?: string | null;
 }
 
 /** The pending cookie is only ever sent to the callback route. */
@@ -38,7 +40,7 @@ export const SPOTIFY_PENDING_PATH = "/auth/spotify";
 export function connectionCookie(connection: SpotifyConnection, context: CookieContext): SpotifyCookie {
   return {
     name: SPOTIFY_CONNECTION_COOKIE,
-    value: serializeConnection(connection),
+    value: serializeConnection(connection, context.secret),
     httpOnly: true,
     sameSite: "lax",
     secure: context.secure,

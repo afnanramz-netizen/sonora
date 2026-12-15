@@ -568,6 +568,16 @@ File: `supabase/migrations/20261214260000_listening_record.sql`. Safe to run twi
 - **New tables (RLS on, no policy, no browser rights):** `listening_sessions` (page id, room kept as null if deleted, source youtube/spotify, `last_beat_at`, `last_ok`, credited / shared / night seconds, `qualified_at`), `listening_days` (`user_id`, `day`, `source` primary key; seconds, shared, night, qualifying sessions), `listening_tracks` (`user_id`, `day`, `provider`, `track_id`; id format checked), `listening_companions` (`user_id`, `day`, `other_user_id`; not self). All delete with the account.
 - **Functions** (all `security definer`, empty `search_path`; signed-in only): `listening_heartbeat`, `get_listening_summary`, `get_listening_top_tracks`, `clear_my_listening_history`, `get_my_time_zone`, `set_my_time_zone`. **Helper** (browsers cannot call it): `valid_time_zone`.
 
+## Phase 11A additions (migration 19, built 2026-12-15, **run on the live project 2026-12-15 and read back from the dashboard**)
+
+File: `supabase/migrations/20261214310000_security_hardening.sql`. Safe to run twice; run it after migrations 1 to 18. Full reasoning in [PHASE11A_SECURITY.md](PHASE11A_SECURITY.md). **Do not re-run an older migration alone afterwards** (it would restore policies that call the closed helpers); if you do, run migration 19 again.
+
+- **New schema `private`** (not exposed by the web API; `anon` has no rights): copies of ten helper functions (`is_room_member`, `is_room_manager`, `room_role`, `is_conversation_participant`, `can_invite_to_room`, `is_room_host_text`, `can_read_chat_object`, `can_remove_chat_object`, `can_upload_chat_object`, `chat_object_in_scope`), each `security definer` with an empty search path, executable by `authenticated` and `service_role`.
+- **31 policies rewritten in place** (in `public`, `storage` and `realtime`) to call the private copies; nothing else about them changed.
+- **The ten public helpers**: execute right removed from `public`, `anon` and `authenticated` (database functions still call them with their owner's rights).
+- **New function** `api_take(text)` (signed in only; `security definer`, empty search path): per-person limit for six fixed names, counted in `chat_budget` under `api_` names.
+- **No new table, column, trigger, index or storage change.**
+
 ## Phase 10F additions (migration 18, built 2026-12-15, **run on the live project 2026-12-15 and read back from the dashboard**)
 
 File: `supabase/migrations/20261214300000_notifications.sql`. Safe to run twice; run it after migrations 1 to 17. Full reasoning and the rules in [PHASE10F_NOTIFICATIONS.md](PHASE10F_NOTIFICATIONS.md).

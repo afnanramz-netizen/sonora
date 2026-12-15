@@ -1,6 +1,7 @@
 import "server-only";
 
 import { createRateLimiter } from "@/lib/music/search/rate-limit";
+import { takeShared } from "@/lib/rate-limit/shared";
 import { fail } from "@/lib/utils/result";
 import type { ActionFailure } from "@/types/result";
 
@@ -11,7 +12,7 @@ import type { ActionFailure } from "@/types/result";
  */
 const requestLimiter = createRateLimiter({ windowMs: 60_000, max: 10 });
 
-export function checkFriendRequestAllowance(userId: string): ActionFailure | null {
-  const taken = requestLimiter.take(userId, Date.now());
+export async function checkFriendRequestAllowance(userId: string): Promise<ActionFailure | null> {
+  const taken = await takeShared("friend_request", userId, requestLimiter);
   return taken.allowed ? null : fail("rate_limited", "You are sending friend requests very fast. Wait a moment and try again.");
 }

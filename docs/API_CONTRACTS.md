@@ -391,6 +391,14 @@ No new HTTP route. The bell and the settings keep using the existing chat functi
 
 Errors (as before): `not_signed_in`, `rate_limited` (54000; settings 60 a minute).
 
+## 9o. Security hardening (Phase 11A)
+
+- **New route `POST /api/v1/csp-report`** (no sign-in; browsers send it): receives Content-Security-Policy violation reports in either report format, reads at most 8 KB, keeps only the rule, the blocked origin, the page path and report-or-enforce, writes one log line, and answers `204` with no body whatever happened. At most 60 reports a minute per address are logged.
+- **New database function `api_take(bucket)`** (signed in only): counts one call against the person's allowance for one of `music_search` (40 a minute), `library_read` (120), `member_action` (120), `gif_search` (30), `voice_ice` (30), `friend_request` (10); raises `rate_limited` (54000) past the limit and `invalid_bucket` (22023) for any other name. The app calls it through `src/lib/rate-limit/shared.ts`, after its own in-memory check, and falls back to the in-memory limit alone when the function is missing or the database is unreachable.
+- **Removed from browsers:** `is_room_member`, `is_room_manager`, `room_role`, `is_conversation_participant`, `can_invite_to_room`, `is_room_host_text`, `can_read_chat_object`, `can_remove_chat_object`, `can_upload_chat_object`, `chat_object_in_scope` can no longer be called through the API (they exist as copies in the `private` schema for the database's own rules).
+- **Changed:** the `sonora-spotify` cookie is sealed (`v2.…`) when `SONORA_COOKIE_SECRET` is set; the readable form is still read.
+- Every response now also carries `Content-Security-Policy-Report-Only` (production builds).
+
 ## 10. Music playback synchronization (Phase 10)
 
 All routes need a configured, licensed music provider. Until then they return `503 unavailable`.

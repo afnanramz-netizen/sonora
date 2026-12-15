@@ -69,10 +69,16 @@ describe("parseServerEnv", () => {
     expect(parseServerEnv({})).toEqual({});
   });
 
-  it("accepts a LiveKit websocket address", () => {
-    expect(
-      parseServerEnv({ LIVEKIT_URL: "wss://demo.livekit.cloud" }).LIVEKIT_URL,
-    ).toBe("wss://demo.livekit.cloud");
+  it("reads the cookie secret only when it is long enough, and treats blank as not set", () => {
+    const secret = "a".repeat(32);
+    expect(parseServerEnv({ SONORA_COOKIE_SECRET: secret }).SONORA_COOKIE_SECRET).toBe(secret);
+    expect(parseServerEnv({ SONORA_COOKIE_SECRET: "" }).SONORA_COOKIE_SECRET).toBeUndefined();
+    expect(() => parseServerEnv({ SONORA_COOKIE_SECRET: "too-short" })).toThrow(InvalidEnvError);
+  });
+
+  it("no longer knows the Supabase secret key, LiveKit or music-provider settings (the app uses none of them)", () => {
+    const env = parseServerEnv({ SUPABASE_SECRET_KEY: "x", LIVEKIT_API_SECRET: "x", MUSIC_PROVIDER_CLIENT_SECRET: "x" });
+    expect(env).toEqual({});
   });
 
   it("reads the chat upload limit as whole megabytes from 1 to 50, and treats blank as not set", () => {
@@ -98,16 +104,16 @@ describe("requireEnv", () => {
   it("lists every missing variable by name", () => {
     let error: unknown;
     try {
-      requireEnv("LiveKit", { LIVEKIT_URL: "wss://x", LIVEKIT_API_KEY: undefined, LIVEKIT_API_SECRET: undefined });
+      requireEnv("Example", { EXAMPLE_URL: "wss://x", EXAMPLE_KEY: undefined, EXAMPLE_SECRET: undefined });
     } catch (caught) {
       error = caught;
     }
     expect(error).toBeInstanceOf(MissingEnvError);
     expect((error as MissingEnvError).missing).toEqual([
-      "LIVEKIT_API_KEY",
-      "LIVEKIT_API_SECRET",
+      "EXAMPLE_KEY",
+      "EXAMPLE_SECRET",
     ]);
-    expect((error as Error).message).toContain("LiveKit is not configured");
+    expect((error as Error).message).toContain("Example is not configured");
   });
 });
 

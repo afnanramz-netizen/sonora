@@ -10,9 +10,9 @@ import { siteConfig } from "@/config/site";
 export const metadata = { title: "Build status" };
 
 /**
- * Build status page (the Phase 1 foundation page, kept at /status when the
- * real landing page took over `/` in Phase 2). It lists what is genuinely
- * built and what is not, and is the honest answer to "what works today?".
+ * The public status page: what works today and what does not, in plain words.
+ * Its content lives in src/config/foundation-status.ts and says nothing about
+ * how the site is configured.
  */
 export default function FoundationStatusPage() {
   return (
@@ -28,21 +28,19 @@ export default function FoundationStatusPage() {
               {siteConfig.tagline}
             </h1>
             <div className="mt-6">
-              <Badge tone="accent">Build status · Phase 3 accounts and profiles</Badge>
+              <Badge tone="accent">Status</Badge>
             </div>
             <p className="mt-6 max-w-2xl text-base leading-7 text-ink-muted">
-              The SONORA interface is built and accounts are real: you can sign
-              up, confirm your email and keep a profile. Rooms, friends and
-              music are still demo content, and there is no live voice, screen
-              sharing or playback yet. This page lists what is real and what is
-              still to come.
+              This is what works in SONORA today and what does not yet. Nothing
+              here is a promise of speed or capacity: SONORA has not been load
+              tested.
             </p>
           </header>
         </FadeIn>
 
         <section aria-labelledby="ready-heading" className="mt-16">
           <h2 id="ready-heading" className="text-lg font-semibold">
-            Ready so far
+            Working today
           </h2>
           <div className="mt-4">
             <ReadyList entries={readyEntries} />
@@ -51,7 +49,7 @@ export default function FoundationStatusPage() {
 
         <section aria-labelledby="pending-heading" className="mt-16">
           <h2 id="pending-heading" className="text-lg font-semibold">
-            Not built yet
+            Not available, or limited
           </h2>
           <div className="mt-4">
             <PendingList entries={pendingEntries} />
