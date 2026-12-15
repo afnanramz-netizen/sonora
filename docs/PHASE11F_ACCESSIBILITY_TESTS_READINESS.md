@@ -1,6 +1,6 @@
 # SONORA Phase 11F: accessibility, tests and readiness
 
-**Status:** built 2026-12-15 and waiting for your approval. **Nothing is committed or published.** No migration is needed. One new development-only package was installed with your OK (`@playwright/test`; it never ships to the live site) and Playwright's own Chromium was downloaded into your Mac's cache folder (102 MB, from Microsoft's download servers). Last of the Phase 11 steps that were built; **11E (load tests) was not done** and is the one thing standing between this document and a measured capacity.
+**Status:** **Approved by you on 2026-12-15** ("Yes, approve 11F", after looking at the live site). Built 2026-12-15. **Committed as `8b28d79` and pushed to `main` on 2026-12-15 (you said "Commit and push"); the deploy is live (the new field-edge colour is in the served stylesheet), the pages answer normally and `/api/health/ready` says ready.** No migration is needed. One new development-only package was installed with your OK (`@playwright/test`; it never ships to the live site) and Playwright's own Chromium was downloaded into your Mac's cache folder (102 MB, from Microsoft's download servers). Last of the Phase 11 steps that were built; **11E (load tests) was not done** and is the one thing standing between this document and a measured capacity.
 
 ## 1. The short version
 

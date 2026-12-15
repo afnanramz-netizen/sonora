@@ -1,6 +1,6 @@
 # SONORA Phase 11: final engineering report
 
-**Security, performance and production hardening.** Written 2026-12-15. Steps A, B, C and D are built, approved by you, published and live. **Step F is built and waits for your approval; it is not published.** **Step E (load tests) was not done**: it needs a second Supabase project that you create. The verdict on whether SONORA is ready for real users is in [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md); this report is what was done and how it was checked.
+**Security, performance and production hardening.** Written 2026-12-15. Steps A, B, C and D are built, approved by you, published and live. **Step F is built, published (`8b28d79`) and approved by you (2026-12-15).** **Step E (load tests) was not done**: it needs a second Supabase project that you create. The verdict on whether SONORA is ready for real users is in [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md); this report is what was done and how it was checked.
 
 ## 1. The six steps
 
@@ -12,7 +12,7 @@
 | **11C** Frontend and real time | One live connection and one token per tab; the room's code loaded only near rooms; lazy images | [PHASE11C_FRONTEND_REALTIME.md](PHASE11C_FRONTEND_REALTIME.md) | none | **Live, approved** (`5d7dfc0`) |
 | **11D** Reliability | Secret-free logger, one error reporter, error boundaries, an in-shell error page, a real readiness check | [PHASE11D_RELIABILITY.md](PHASE11D_RELIABILITY.md) | none | **Live, approved** (`82abb68`) |
 | **11E** Load tests | Reproducible scripts, a results table, a capacity statement limited to what was measured | not written | none | **Not done** (needs your second project) |
-| **11F** Accessibility, tests, readiness | Accessibility review and fixes, a browser test suite, rollback scripts and notes, a backup plan, an environment checklist, the readiness verdict | [PHASE11F_ACCESSIBILITY_TESTS_READINESS.md](PHASE11F_ACCESSIBILITY_TESTS_READINESS.md) | none | **Built, waiting for your approval** |
+| **11F** Accessibility, tests, readiness | Accessibility review and fixes, a browser test suite, rollback scripts and notes, a backup plan, an environment checklist, the readiness verdict | [PHASE11F_ACCESSIBILITY_TESTS_READINESS.md](PHASE11F_ACCESSIBILITY_TESTS_READINESS.md) | none | **Live (`8b28d79`), approved** |
 
 ## 2. What changed, in numbers (each measured as described in its report)
 

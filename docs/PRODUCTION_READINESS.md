@@ -95,4 +95,4 @@ All fixed unless said otherwise; each was found by running the real thing, not b
 | Deliberate-break checks across Phase 11 | More than 200 in 11B to 11D alone (67 on migration 20, 61 on the live connection, about 100 on the logging code), plus those of 11A and 11F; each survivor was a gap in a test and was closed, or removed as dead code, or documented as equivalent |
 | `npm audit` | 0 known vulnerabilities |
 | Real checks in your browser | Live connection (sockets and tokens), a real room, error pages and boundaries, the readiness answer, the accessibility audit on every main page |
-| What the live site shows today | The latest published commit is in [DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md); 11F is **not published** until you say "Commit and push" |
+| What the live site shows today | Everything described here is published (latest commit `8b28d79`, 2026-12-15) |
