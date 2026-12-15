@@ -123,8 +123,8 @@ describe("Server Actions: every action checks who is acting", () => {
   // Any source file that starts with "use server", whatever it is called.
   const files = filesUnder("src", /\.tsx?$/).filter((file) => read(file).trimStart().startsWith('"use server"'));
 
-  it("finds the action files (auth, library, catalog, rooms, room admin, invitations, friends, playlists, profiles, social, insights, achievements, feed)", () => {
-    expect(files.length).toBe(13);
+  it("finds the action files (auth, library, catalog, rooms, room admin, invitations, friends, playlists, profiles, social, insights, achievements, feed, discovery)", () => {
+    expect(files.length).toBe(14);
   });
 
   for (const file of files) {
@@ -281,5 +281,41 @@ describe("feed code (the social feed screens)", () => {
     expect(live).toContain("`${channel}:${userId}`");
     expect(live).toMatch(/channel: "user" \| "feed" = "user"/);
     expect(read("src/features/feed/components/feed-view.tsx")).toContain('useUserLive(viewerId, check, "feed")');
+  });
+});
+
+describe("discovery code (rooms, tags, reports and people)", () => {
+  const files = filesUnder("src/lib/people", /\.ts$/).concat(filesUnder("src/features/discovery", /\.tsx?$/), filesUnder("src/app/(app)/people", /\.tsx?$/));
+
+  it("finds the discovery files", () => {
+    expect(files.length).toBeGreaterThan(9);
+  });
+
+  it("never touches the Supabase secret key", () => {
+    for (const file of files) expect(read(file), file).not.toMatch(/SUPABASE_SECRET_KEY|getSupabaseAdminConfig|service_role|secretKey/);
+  });
+
+  it("never draws anything as HTML", () => {
+    for (const file of files) expect(read(file), file).not.toMatch(/dangerouslySetInnerHTML|\.innerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function\(/);
+  });
+
+  it("never reads or writes the reports table directly: only through database functions", () => {
+    for (const file of files.concat(filesUnder("src/lib/rooms", /\.ts$/), filesUnder("src/features/live-rooms", /\.tsx?$/))) expect(read(file), file).not.toMatch(/\.from\(["']room_reports["']\)/);
+  });
+
+  it("can only search people, report a room and read your own room's reports", () => {
+    const calls = files.flatMap((file) => [...read(file).matchAll(/\.rpc\(\s*["']([a-z_]+)["']/g)].map((match) => match[1]));
+    expect(new Set(calls)).toEqual(new Set(["discover_people", "report_room", "list_room_reports"]));
+  });
+
+  it("asks the database for the room list, tags and one room's community through functions only", () => {
+    const calls = filesUnder("src/lib/rooms", /\.ts$/).flatMap((file) => [...read(file).matchAll(/\.rpc\(\s*["']([a-z_]+)["']/g)].map((match) => match[1]));
+    for (const name of ["discover_rooms", "list_room_tags", "get_room_community"]) expect(calls, name).toContain(name);
+  });
+
+  it("is protected, in the menu, and left out of the five-slot phone tab bar", () => {
+    expect(PROTECTED_PREFIXES).toContain("/people");
+    expect(read("src/config/nav.ts")).toContain('href: "/people"');
+    expect(read("src/components/layout/mobile-tab-bar.tsx")).toContain('item.href !== "/people"');
   });
 });

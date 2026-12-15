@@ -82,12 +82,14 @@ describe("discovery search words", () => {
   const read = (query: string) => parseDiscoverParams(new URLSearchParams(query));
 
   it("falls back to plain defaults", () => {
-    expect(read("")).toEqual({ query: null, source: null, sort: "newest", page: 1 });
-    expect(read("q=%20%20&source=tidal&sort=popular&page=abc")).toEqual({ query: null, source: null, sort: "newest", page: 1 });
+    expect(read("")).toEqual({ query: null, source: null, category: null, tag: null, sort: "newest", page: 1 });
+    expect(read("q=%20%20&source=tidal&sort=popular&page=abc&category=Metal&tag=%3Cb%3E")).toEqual({ query: null, source: null, category: null, tag: null, sort: "newest", page: 1 });
   });
 
   it("keeps good values and trims, limits and cleans the rest", () => {
-    expect(read("q=%20chill%20beats%20&source=youtube&sort=active&page=3")).toEqual({ query: "chill beats", source: "youtube", sort: "active", page: 3 });
+    expect(read("q=%20chill%20beats%20&source=youtube&sort=active&page=3")).toEqual({ query: "chill beats", source: "youtube", category: null, tag: null, sort: "active", page: 3 });
+    expect(read("category=Chill&tag=%20Late%20%20NIGHT%20&sort=trending")).toMatchObject({ category: "Chill", tag: "late night", sort: "trending" });
+    expect(read("sort=listening").sort).toBe("listening");
     expect(read(`q=${"a".repeat(200)}`).query).toHaveLength(60);
     expect(read("q=a%00b%0Ac").query).toBe("a b c");
   });
@@ -100,8 +102,10 @@ describe("discovery search words", () => {
   });
 
   it("writes only what differs from the default into an address", () => {
-    expect(discoverSearch({ query: null, source: null, sort: "newest", page: 1 })).toBe("");
+    expect(discoverSearch({ query: null, source: null, category: null, tag: null, sort: "newest", page: 1 })).toBe("");
     expect(discoverSearch({ query: "a b", source: "spotify", sort: "active", page: 2 })).toBe("?q=a+b&source=spotify&sort=active&page=2");
+    expect(discoverSearch({ category: "Focus", tag: "lo-fi", sort: "trending" })).toBe("?category=Focus&tag=lo-fi&sort=trending");
+    expect(discoverSearch({ tag: "late night" })).toBe("?tag=late+night");
   });
 });
 

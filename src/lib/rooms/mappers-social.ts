@@ -3,6 +3,8 @@
  * activity and friends. Like mappers.ts, an odd value falls back to a safe one
  * instead of throwing, so one strange row cannot take a page down.
  */
+import { z } from "zod";
+
 import { avatarPublicUrl } from "@/lib/profiles/profile";
 import type { Friend, FriendRequest, FriendsOverview } from "@/types/friends";
 
@@ -15,9 +17,12 @@ import type {
   MyInvitation,
   PersonView,
   RoomEvent,
+  RoomCommunity,
   RoomEventKind,
   RoomInvitationItem,
+  RoomModerator,
 } from "./types";
+import { isValidRoomTag } from "./settings";
 
 const EVENT_KINDS: readonly RoomEventKind[] = ["joined", "left", "removed", "role_changed", "host_transferred", "settings_updated", "closed", "track_started"];
 
@@ -42,10 +47,49 @@ export interface DiscoverRow {
   is_member: boolean;
   created_at: string;
   total_count: number | string;
+  /** The community columns: older servers do not send them. */
+  tags?: string[] | null;
+  moderators?: unknown;
+  listening_now?: number | string | null;
+  joined_24h?: number | string | null;
+  friends_here?: unknown;
+}
+
+const personRow = z.object({
+  id: z.string().uuid(),
+  username: z.string().min(1).max(40),
+  display_name: z.string().min(1).max(80),
+  avatar_path: z.string().nullable(),
+});
+const moderatorsRow = z.array(personRow.extend({ role: z.enum(["host", "co_host"]) }));
+const friendsRow = z.object({ count: z.coerce.number().int().min(0), people: z.array(personRow) });
+const countOf = (value: unknown): number => {
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
+};
+
+/** The community part of a discovery row, or of get_room_community: odd values become empty ones, never errors. */
+export function toCommunity(raw: { tags?: unknown; moderators?: unknown; listening_now?: unknown; joined_24h?: unknown; friends_here?: unknown }, url: string): RoomCommunity {
+  const tags = Array.isArray(raw.tags) ? raw.tags.filter((tag): tag is string => typeof tag === "string" && isValidRoomTag(tag)).slice(0, 5) : [];
+  const moderatorsParsed = moderatorsRow.safeParse(raw.moderators);
+  const moderators: RoomModerator[] = moderatorsParsed.success
+    ? moderatorsParsed.data.map((m) => ({ person: person(url, m.id, m.username, m.display_name, m.avatar_path), role: m.role }))
+    : [];
+  const friendsParsed = friendsRow.safeParse(raw.friends_here);
+  return {
+    tags,
+    moderators,
+    listeningNow: countOf(raw.listening_now),
+    joinedToday: countOf(raw.joined_24h),
+    friendsHere: friendsParsed.success
+      ? { count: friendsParsed.data.count, people: friendsParsed.data.people.map((p) => person(url, p.id, p.username, p.display_name, p.avatar_path)) }
+      : { count: 0, people: [] },
+  };
 }
 
 export function toDiscoverRoom(row: DiscoverRow, url: string): DiscoverRoom {
   return {
+    ...toCommunity(row, url),
     id: row.id,
     name: row.name,
     description: row.description,

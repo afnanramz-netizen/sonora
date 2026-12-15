@@ -27,7 +27,7 @@ export async function updateRoomSettingsAction(input: unknown): Promise<ActionRe
   if ("failure" in who) return who.failure;
   const parsed = parseInput(updateRoomSettingsSchema, input);
   if (!parsed.ok) return parsed;
-  const { roomId, name, description, isPrivate, maxMembers, invitePolicy, linksEnabled, modsCanRemove } = parsed.data;
+  const { roomId, name, description, isPrivate, maxMembers, invitePolicy, linksEnabled, modsCanRemove, tags } = parsed.data;
 
   const supabase = await createSupabaseServerClient();
   const { data: room } = await supabase.from("rooms").select("music_source").eq("id", roomId).maybeSingle<{ music_source: string }>();
@@ -47,6 +47,8 @@ export async function updateRoomSettingsAction(input: unknown): Promise<ActionRe
       invite_policy: invitePolicy,
       links_enabled: linksEnabled,
       mods_can_remove: modsCanRemove,
+      // Sent only when the form had a tags field (the server has the tags update).
+      ...(tags !== undefined ? { tags } : {}),
     })
     .eq("id", roomId)
     .select("id");

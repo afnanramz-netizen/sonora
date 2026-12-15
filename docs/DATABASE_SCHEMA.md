@@ -568,6 +568,16 @@ File: `supabase/migrations/20261214260000_listening_record.sql`. Safe to run twi
 - **New tables (RLS on, no policy, no browser rights):** `listening_sessions` (page id, room kept as null if deleted, source youtube/spotify, `last_beat_at`, `last_ok`, credited / shared / night seconds, `qualified_at`), `listening_days` (`user_id`, `day`, `source` primary key; seconds, shared, night, qualifying sessions), `listening_tracks` (`user_id`, `day`, `provider`, `track_id`; id format checked), `listening_companions` (`user_id`, `day`, `other_user_id`; not self). All delete with the account.
 - **Functions** (all `security definer`, empty `search_path`; signed-in only): `listening_heartbeat`, `get_listening_summary`, `get_listening_top_tracks`, `clear_my_listening_history`, `get_my_time_zone`, `set_my_time_zone`. **Helper** (browsers cannot call it): `valid_time_zone`.
 
+## Phase 10E additions (migration 17, built 2026-12-15, **run on the live project 2026-12-15 and read back from the dashboard**)
+
+File: `supabase/migrations/20261214290000_discovery.sql`. Safe to run twice; run it after migrations 1 to 16. Full reasoning and the rules in [PHASE10E_DISCOVERY.md](PHASE10E_DISCOVERY.md).
+
+- **New column:** `rooms.tags` (text array, default empty, at most five items, each 2 to 24 characters, lower-case, no markup or control characters, no repeats; the host may insert and update it).
+- **New table (RLS on, no policy, no browser rights):** `room_reports` (`id`, `room_id` (cascade), `reporter_id` (cascade), `reason` spam / inappropriate / harassment / hate / illegal / other, `details` up to 500 characters, `status` open / reviewed / dismissed (only the owner changes it), `created_at`; one open report per person and room).
+- **Functions** (signed in only): `discover_rooms` (replaced: seven arguments, more columns), `list_room_tags`, `get_room_community`, `report_room`, `list_room_reports`, `discover_people`. **Internal** (browsers cannot call them): `room_moderators_json`, `room_listening_now`, `room_joined_24h`, `room_friends_here_json`; and `is_valid_room_tags` (executable by signed-in people because a CHECK runs as the writer).
+- **Indexes:** a gin index on public open rooms' tags, recent joins, listening sessions by room and last beat, reports by room.
+- **Replaced** (same name): `discover_rooms`. The old five-argument version is dropped, so old calls resolve to the new one.
+
 ## Phase 10D additions (migration 16, built 2026-12-15, **run on the live project 2026-12-15 and read back from the dashboard**)
 
 File: `supabase/migrations/20261214280000_social_feed.sql`. Safe to run twice; run it after migrations 1 to 15. Full reasoning and the rules in [PHASE10D_SOCIAL_FEED.md](PHASE10D_SOCIAL_FEED.md).

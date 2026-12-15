@@ -84,7 +84,7 @@ export async function LiveRoomsSection({ searchParams }: { searchParams: Promise
         <JoinByCodeForm />
       </GlassCard>
 
-      <DiscoverRooms initial={discovered} initialParams={params} />
+      <DiscoverRooms initial={discovered} initialParams={params} viewerId={user.id} />
     </div>
   );
 }

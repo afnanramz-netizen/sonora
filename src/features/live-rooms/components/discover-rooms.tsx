@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, DoorOpen, Lock, RefreshCw, SearchX, Users } from "lucide-react";
+import { ChevronLeft, ChevronRight, DoorOpen, Flag, Lock, RefreshCw, SearchX, Users } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -16,18 +16,28 @@ import { GlassCard } from "@/components/ui/glass-card";
 import { SearchBar } from "@/components/ui/search-bar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { joinRoomAction } from "@/features/live-rooms/actions";
+import { ActivityIndicators, ModeratorStrip, TagChips } from "@/features/discovery/components/community-bits";
+import { ReportRoomDialog } from "@/features/discovery/components/report-room-dialog";
 import { useDiscover } from "@/features/live-rooms/hooks/use-discover";
 import { listSourceCapabilities } from "@/lib/music/sources/capabilities";
 import { DISCOVER_QUERY_MAX, discoverSearch, type DiscoverParams } from "@/lib/rooms/discover-params";
 import { hueFromId } from "@/lib/profiles/profile";
+import { DISCOVER_SORTS, DISCOVER_SORT_LABEL, type DiscoverSort } from "@/lib/rooms/settings";
 import type { DiscoverPage, DiscoverRoom } from "@/lib/rooms/types";
 import { cn } from "@/lib/utils/cn";
+import { ROOM_CATEGORIES, type RoomCategory } from "@/types/content";
 
 import { RoomCover } from "./room-cover";
 import { SourceBadge } from "./source-badge";
 
 const SOURCE_CHOICES = ["All", ...listSourceCapabilities().map((source) => source.label)] as const;
-const SORT_CHOICES = ["Newest", "Most active"] as const;
+const SORT_CHOICES = DISCOVER_SORTS.map((sort) => DISCOVER_SORT_LABEL[sort]);
+const CATEGORY_CHOICES = ["All categories", ...ROOM_CATEGORIES] as const;
+const ANY_TAG = "Any tag";
+
+function sortFromLabel(label: string): DiscoverSort {
+  return DISCOVER_SORTS.find((sort) => DISCOVER_SORT_LABEL[sort] === label) ?? "newest";
+}
 
 function sourceFromLabel(label: string): string | null {
   return listSourceCapabilities().find((source) => source.label === label)?.id ?? null;
@@ -37,7 +47,7 @@ function labelFromSource(id: string | null): string {
 }
 
 /** A public room: picture, host, who is in it, and a button that says exactly what it does. */
-function DiscoverCard({ room, onJoin, joining }: { room: DiscoverRoom; onJoin: (room: DiscoverRoom) => void; joining: boolean }) {
+function DiscoverCard({ room, mine, onJoin, joining, onReport, tagHref }: { room: DiscoverRoom; mine: boolean; onJoin: (room: DiscoverRoom) => void; joining: boolean; onReport: (room: DiscoverRoom) => void; tagHref: (tag: string) => string }) {
   const fill = Math.min(100, Math.round((room.memberCount / room.maxMembers) * 100));
   return (
     <GlassCard as="article" interactive className="relative flex h-full flex-col p-2.5">
@@ -58,12 +68,15 @@ function DiscoverCard({ room, onJoin, joining }: { room: DiscoverRoom; onJoin: (
           </Link>
         </h3>
         {room.description ? <p className="mt-1.5 line-clamp-2 text-sm leading-5 text-ink-muted">{room.description}</p> : null}
+        <TagChips tags={room.tags} hrefFor={tagHref} className="mt-2.5" />
         <div className="mt-3 flex items-center gap-2.5">
           <Avatar name={room.host.displayName} hue={hueFromId(room.host.id)} src={room.host.avatarUrl} size="sm" />
           <p className="min-w-0 flex-1 truncate text-sm text-ink-muted">
             Hosted by <span className="font-semibold text-ink">{room.host.displayName}</span>
           </p>
         </div>
+        <ModeratorStrip moderators={room.moderators} className="mt-2" />
+        <ActivityIndicators community={room} className="mt-3" />
         <div className="mt-3" aria-label={`${room.memberCount} of ${room.maxMembers} places taken`} role="img">
           <div className="flex items-center justify-between text-xs text-ink-muted">
             <span className="inline-flex items-center gap-1.5">
@@ -77,17 +90,29 @@ function DiscoverCard({ room, onJoin, joining }: { room: DiscoverRoom; onJoin: (
           </div>
         </div>
       </div>
-      <div className="relative z-10 mt-4 px-1.5 pb-1">
-        {room.isMember ? (
-          <Link href={`/rooms/${room.id}`} className={buttonClasses({ variant: "secondary", size: "sm", fullWidth: true })}>
-            Open room<span className="sr-only"> {room.name}</span>
-          </Link>
-        ) : (
-          <Button size="sm" fullWidth disabled={!room.hasSpace || joining} onClick={() => onJoin(room)}>
-            <DoorOpen className="size-4" aria-hidden="true" />
-            {joining ? "Joining…" : room.hasSpace ? "Join" : "Room full"}
-            <span className="sr-only"> {room.name}</span>
-          </Button>
+      <div className="relative z-10 mt-4 flex items-center gap-2 px-1.5 pb-1">
+        <div className="min-w-0 flex-1">
+          {room.isMember ? (
+            <Link href={`/rooms/${room.id}`} className={buttonClasses({ variant: "secondary", size: "sm", fullWidth: true })}>
+              Open room<span className="sr-only"> {room.name}</span>
+            </Link>
+          ) : (
+            <Button size="sm" fullWidth disabled={!room.hasSpace || joining} onClick={() => onJoin(room)}>
+              <DoorOpen className="size-4" aria-hidden="true" />
+              {joining ? "Joining…" : room.hasSpace ? "Join" : "Room full"}
+              <span className="sr-only"> {room.name}</span>
+            </Button>
+          )}
+        </div>
+        {mine ? null : (
+          <button
+            type="button"
+            onClick={() => onReport(room)}
+            className="inline-flex size-10 shrink-0 items-center justify-center rounded-full text-ink-faint transition-colors hover:bg-ink/8 hover:text-ink"
+            aria-label={`Report ${room.name}`}
+          >
+            <Flag className="size-4" aria-hidden="true" />
+          </button>
         )}
       </div>
     </GlassCard>
@@ -99,7 +124,7 @@ function DiscoverCard({ room, onJoin, joining }: { room: DiscoverRoom; onJoin: (
  * source, sort by newest or most people, twelve to a page. Private and closed
  * rooms never appear (the database leaves them out, whatever is asked).
  */
-export function DiscoverRooms({ initial, initialParams }: { initial: DiscoverPage | null; initialParams: DiscoverParams }) {
+export function DiscoverRooms({ initial, initialParams, viewerId }: { initial: DiscoverPage | null; initialParams: DiscoverParams; viewerId: string }) {
   const router = useRouter();
   const toast = useToast();
   const reduceMotion = useReducedMotion();
@@ -107,6 +132,7 @@ export function DiscoverRooms({ initial, initialParams }: { initial: DiscoverPag
   const [text, setText] = useState(initialParams.query ?? "");
   const [joiningId, setJoiningId] = useState<string | null>(null);
   const [joinError, setJoinError] = useState<string | null>(null);
+  const [reporting, setReporting] = useState<DiscoverRoom | null>(null);
   const [, startTransition] = useTransition();
   const { state, reload } = useDiscover(initial, initialParams, params);
 
@@ -122,7 +148,7 @@ export function DiscoverRooms({ initial, initialParams }: { initial: DiscoverPag
   useEffect(() => {
     // Only the four discovery keys are ours; anything else in the address stays as it was.
     const search = new URLSearchParams(window.location.search);
-    for (const key of ["q", "source", "sort", "page"]) search.delete(key);
+    for (const key of ["q", "source", "category", "tag", "sort", "page"]) search.delete(key);
     new URLSearchParams(discoverSearch(params)).forEach((value, key) => search.set(key, value));
     const text = search.toString();
     const next = `${window.location.pathname}${text ? `?${text}` : ""}`;
@@ -147,7 +173,9 @@ export function DiscoverRooms({ initial, initialParams }: { initial: DiscoverPag
 
   const page = state.page;
   const pages = page ? Math.max(1, Math.ceil(page.total / page.pageSize)) : 1;
-  const filtering = params.query !== null || params.source !== null;
+  const filtering = params.query !== null || params.source !== null || params.category !== null || params.tag !== null;
+  const tagChoices = [...new Set([...(params.tag ? [params.tag] : []), ...(page?.popularTags.map((t) => t.tag) ?? [])])].slice(0, 12);
+  const tagHref = (tag: string) => `/rooms${discoverSearch({ tag })}`;
 
   return (
     <section aria-labelledby="discover-heading">
@@ -157,7 +185,7 @@ export function DiscoverRooms({ initial, initialParams }: { initial: DiscoverPag
       <p className="mt-2 text-sm text-ink-muted">Public rooms you can join right now.</p>
 
       <div className="mt-5 flex flex-col gap-4">
-        <SearchBar value={text} onChange={setText} label="Search rooms by name" placeholder="Search rooms by name..." className="w-full lg:max-w-md" />
+        <SearchBar value={text} onChange={setText} label="Search rooms by name, description or tag" placeholder="Search by name, description or tag..." className="w-full lg:max-w-md" />
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <FilterChips
             label="Filter rooms by music source"
@@ -168,10 +196,24 @@ export function DiscoverRooms({ initial, initialParams }: { initial: DiscoverPag
           <FilterChips
             label="Sort rooms"
             options={SORT_CHOICES}
-            value={params.sort === "active" ? "Most active" : "Newest"}
-            onChange={(label) => setParams((current) => ({ ...current, sort: label === "Most active" ? "active" : "newest", page: 1 }))}
+            value={DISCOVER_SORT_LABEL[params.sort]}
+            onChange={(label) => setParams((current) => ({ ...current, sort: sortFromLabel(label), page: 1 }))}
           />
         </div>
+        <FilterChips
+          label="Filter rooms by category"
+          options={CATEGORY_CHOICES}
+          value={params.category ?? "All categories"}
+          onChange={(label) => setParams((current) => ({ ...current, category: (ROOM_CATEGORIES as readonly string[]).includes(label) ? (label as RoomCategory) : null, page: 1 }))}
+        />
+        {tagChoices.length > 0 ? (
+          <FilterChips
+            label="Filter rooms by tag"
+            options={[ANY_TAG, ...tagChoices]}
+            value={params.tag ?? ANY_TAG}
+            onChange={(label) => setParams((current) => ({ ...current, tag: label === ANY_TAG ? null : label, page: 1 }))}
+          />
+        ) : null}
       </div>
 
       {joinError ? <FormAlert tone="danger" className="mt-4">{joinError}</FormAlert> : null}
@@ -213,7 +255,7 @@ export function DiscoverRooms({ initial, initialParams }: { initial: DiscoverPag
                     exit={reduceMotion ? undefined : { opacity: 0, scale: 0.97 }}
                     transition={{ duration: 0.22 }}
                   >
-                    <DiscoverCard room={room} onJoin={join} joining={joiningId === room.id} />
+                    <DiscoverCard room={room} mine={room.host.id === viewerId} onJoin={join} joining={joiningId === room.id} onReport={setReporting} tagHref={tagHref} />
                   </motion.li>
                 ))}
               </AnimatePresence>
@@ -247,7 +289,7 @@ export function DiscoverRooms({ initial, initialParams }: { initial: DiscoverPag
                   variant="secondary"
                   onClick={() => {
                     setText("");
-                    setParams((current) => ({ ...current, query: null, source: null, page: 1 }));
+                    setParams((current) => ({ ...current, query: null, source: null, category: null, tag: null, page: 1 }));
                   }}
                 >
                   Clear filters
@@ -257,6 +299,7 @@ export function DiscoverRooms({ initial, initialParams }: { initial: DiscoverPag
           />
         )}
       </div>
+      {reporting ? <ReportRoomDialog open onClose={() => setReporting(null)} roomId={reporting.id} roomName={reporting.name} /> : null}
     </section>
   );
 }

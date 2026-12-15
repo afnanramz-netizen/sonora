@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, DoorClosed, Lock, LogOut, Settings, UserPlus, Users } from "lucide-react";
+import { ArrowLeft, DoorClosed, Flag, Lock, LogOut, Settings, UserPlus, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -25,7 +25,7 @@ import { getSourceCapabilities } from "@/lib/music/sources/capabilities";
 import type { SpotifyStatus } from "@/lib/music/spotify/status";
 import { hueFromId } from "@/lib/profiles/profile";
 import { canDo, type RoomRules } from "@/lib/rooms/permissions";
-import type { RoomSnapshot } from "@/lib/rooms/types";
+import type { RoomCommunity, RoomSnapshot } from "@/lib/rooms/types";
 import { roleLabel } from "@/types/rooms";
 
 import { ActivityPanel } from "./activity-panel";
@@ -33,6 +33,7 @@ import { InvitePanel } from "./invite-panel";
 import { MembersPanel } from "./members-panel";
 import { RoomCover } from "./room-cover";
 import { RoomSettingsModal } from "./room-settings-modal";
+import { ReportRoomDialog } from "@/features/discovery/components/report-room-dialog";
 import { SourceBadge } from "./source-badge";
 import { SpotifyRoom } from "./spotify-room";
 import { YouTubeRoom } from "./youtube-room";
@@ -63,6 +64,7 @@ export function LiveRoomView({
   spotifyConfigured,
   spotifyStatus,
   messageLink = null,
+  community = null,
 }: {
   initial: RoomSnapshot;
   live: RoomLiveConfig | null;
@@ -70,6 +72,8 @@ export function LiveRoomView({
   spotifyStatus: SpotifyStatus | null;
   /** A message this page was opened to (from a "copy link" or a search result). */
   messageLink?: { id: string; seq: number } | null;
+  /** The room's tags, moderators and liveliness. Null when the server has not had the discovery update. */
+  community?: RoomCommunity | null;
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -80,6 +84,7 @@ export function LiveRoomView({
   const { snapshot, status, removed, onlineIds, refetch, clock } = session;
   const [inviting, setInviting] = useState(false);
   const [settings, setSettings] = useState({ open: false, epoch: 0 });
+  const [reporting, setReporting] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -210,6 +215,11 @@ export function LiveRoomView({
             <LogOut className="size-4" aria-hidden="true" /> Leave room
           </Button>
         ) : null}
+        {community !== null && !isHost ? (
+          <Button variant="ghost" onClick={() => setReporting(true)}>
+            <Flag className="size-4" aria-hidden="true" /> Report room
+          </Button>
+        ) : null}
         <span className="ml-auto">{liveBadge}</span>
         <span className="text-sm text-ink-muted">Your role: {roleLabel(viewer.role)}</span>
       </div>
@@ -330,9 +340,11 @@ export function LiveRoomView({
           onClose={() => setSettings((current) => ({ ...current, open: false }))}
           room={room}
           inviteCode={inviteCode}
+          tags={community ? [...community.tags] : null}
           onSaved={() => void refetch()}
         />
       ) : null}
+      {community !== null && !isHost ? <ReportRoomDialog open={reporting} onClose={() => setReporting(false)} roomId={room.id} roomName={room.name} /> : null}
       <ConfirmDialog
         open={confirmLeave}
         onClose={() => setConfirmLeave(false)}

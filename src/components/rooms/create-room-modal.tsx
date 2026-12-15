@@ -52,6 +52,7 @@ export function CreateRoomModal({
     linksEnabled: true,
     modsCanRemove: true,
     isPrivate: true,
+    tags: [],
   });
   const [cover, setCover] = useState<File | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -81,6 +82,7 @@ export function CreateRoomModal({
       invitePolicy: options.invitePolicy,
       linksEnabled: options.linksEnabled,
       modsCanRemove: options.modsCanRemove,
+      tags: options.tags ?? undefined,
     };
     const parsed = parseInput(createLiveRoomSchema, values);
     if (!parsed.ok) {

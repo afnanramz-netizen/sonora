@@ -367,6 +367,18 @@ Errors (codes in the message, shown as plain sentences by the app): `not_signed_
 
 Live: each person's own private channel `feed:<user id>` receives a content-free "look again" message when something that person may see is recorded. Changed contracts: `set_my_privacy(profile, artists, history, achievements, activity)` takes an optional fifth value (null or left out keeps it); `get_my_privacy()` returns the fifth key `activity_visibility`; `effective_privacy` has a fifth column.
 
+## 9m. Discovery and communities (Phase 10E)
+
+No new HTTP route. The existing `GET /api/v1/rooms/discover` accepts four more words in its address: `category` (one of the five), `tag` (one well-formed tag) and the sorts `trending` and `listening` besides `newest` and `active` (the old name for "most people", shown as Popular); anything odd falls back to the default. Its answer's rooms now carry `tags`, `moderators`, `listeningNow`, `joinedToday` and `friendsHere`, and the page carries `popularTags`.
+
+Database functions (signed in only; `anon` cannot call them): `discover_rooms(query, source, sort, limit, offset, category, tag)` (the earlier five-value call still works); `list_room_tags(limit)` (the most used tags among public, open rooms); `get_room_community(room)` (`{ tags, moderators, listening_now, joined_24h, friends_here }`, or null when the person may not see the room); `report_room(room, reason, details)`; `list_room_reports(room)` (`{ open_count, items }`, host and moderators only, never who reported); `discover_people(query, genre, limit, offset)` (`{ total, items }`). Server Actions (`src/features/discovery/actions.ts`): `discoverPeopleAction`, `reportRoomAction`, `listRoomReportsAction`.
+
+A person in `discover_people`: `{ id, username, display_name, avatar_path, bio (first 120 characters), relationship (friend | pending_out | pending_in | none), following, can_follow, score, reasons: { mutual: { count, people[up to 3] }, tags[up to 3], rooms[up to 2 names], artists (a count), follows_you } }`.
+
+Errors (codes in the message, shown as plain sentences): `invalid_reason`, `invalid_details`, `room_not_found` (a private or closed room you are not in looks the same as one that does not exist), `cannot_report_own_room`, `already_reported`, `not_allowed` (reading reports of a room you do not run), `rate_limited` (54000).
+
+Changed contracts: `rooms.tags` (text array, at most five, lower-case; the host may set it with the existing room insert and update). `discover_rooms` returns more columns than before.
+
 ## 10. Music playback synchronization (Phase 10)
 
 All routes need a configured, licensed music provider. Until then they return `503 unavailable`.

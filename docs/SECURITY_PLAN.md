@@ -375,6 +375,17 @@ Note on the Supabase **publishable** key: it is meant to be public. It is safe *
 - **Removing:** you can remove your own items for everyone; they stay recorded (so the same thing is not posted again) but are never shown or counted again.
 - **Known gaps:** old events are kept (the feed shows 30 days; no clean-up job yet); "listening now" is polled every 45 seconds rather than pushed; a person with more than 100 friends and followers is poked for the first 100 only.
 
+### 14s. Discovery and communities (Phase 10E)
+
+- **Browsers cannot touch the reports table.** `room_reports` has Row Level Security on, no policy and no rights; reports are written only by `report_room` and read only by `list_room_reports` (host and moderators, without the reporter). A test forbids the app code from reading the table, touching the secret key, or calling anything but the three allowed discovery functions.
+- **Private and closed rooms never leak.** The room list, the tag counts, the community details and the reporting function leave them out for anyone who is not in them, and answer "not found" in the same way as for a room that does not exist. Counts of people listening or joining are numbers only.
+- **Only people who chose to be found are suggested** (profile set to Everyone), never anyone blocked in either direction, never yourself, and only with a real, shown reason. Reasons that rest on someone's private data respect that person's choice (artists only when they let you see them; friends in a room only when their activity choice lets you). Searching finds only discoverable people and your own friends.
+- **Tags are plain data.** Stored lower-case, at most five, 2 to 24 characters, no markup characters, no control characters; always drawn as text; each tag link is built from a checked tag. Only the host can change them (the row rule for rooms).
+- **Reporting is rate-limited and not a weapon:** 10 reports an hour, one open report per person and room, never about your own room; a report changes nothing about a room by itself, so reporting cannot be used to take a room down.
+- **Rate limits (per person, in the database):** people search 60 a minute, reporting 10 an hour, reading reports 60 a minute.
+- **Search text is cleaned:** `%` and `_` are ordinary characters, control characters become spaces, text is cut at 60, the genre filter is exact.
+- **Known gaps:** no moderation console or automatic action on reports (you read them in the dashboard); the people search reads every profile (fine now, would need an index at scale); old reports are never cleaned up.
+
 ## 15. Browser security headers and CSP
 
 - Built now: `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`, `Permissions-Policy` (camera, geolocation and payment off; microphone and display capture for our own origin only).

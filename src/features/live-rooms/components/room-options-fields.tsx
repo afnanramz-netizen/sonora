@@ -5,6 +5,7 @@ import { Link2, Lock, ShieldCheck } from "lucide-react";
 import { RadioGroup } from "@/components/ui/radio-group";
 import { Slider } from "@/components/ui/slider";
 import { Switch } from "@/components/ui/switch";
+import { TagInput } from "@/components/ui/tag-input";
 import { TextArea } from "@/components/ui/text-area";
 import { getSourceCapabilities, type MusicSourceId } from "@/lib/music/sources/capabilities";
 import {
@@ -12,8 +13,13 @@ import {
   ROOM_CAPACITY_MAX,
   ROOM_CAPACITY_MIN,
   ROOM_DESCRIPTION_MAX,
+  ROOM_TAGS_MAX,
+  ROOM_TAG_MAX_LENGTH,
   type InvitePolicy,
 } from "@/lib/rooms/settings";
+
+/** A few common tags, one tap away. */
+const SUGGESTED_TAGS = ["lo-fi", "jazz", "indie", "hip hop", "electronic", "chill", "study", "late night", "party", "acoustic"] as const;
 
 export interface RoomOptionValues {
   description: string;
@@ -22,6 +28,8 @@ export interface RoomOptionValues {
   linksEnabled: boolean;
   modsCanRemove: boolean;
   isPrivate: boolean;
+  /** Up to five labels that help people find the room. Null when the server has not had the tags update: the field is then hidden. */
+  tags: string[] | null;
 }
 
 /**
@@ -54,6 +62,19 @@ export function RoomOptionsFields({
         counter={{ used: values.description.length, limit: ROOM_DESCRIPTION_MAX }}
         error={errors.description}
       />
+
+      {values.tags !== null ? (
+        <TagInput
+          label="Tags (optional)"
+          hint={`Genres or moods that help people find your room, up to ${ROOM_TAGS_MAX}. Only public rooms are listed, and tags are shown with them.`}
+          items={values.tags}
+          onChange={(tags) => onChange({ tags })}
+          max={ROOM_TAGS_MAX}
+          maxLength={ROOM_TAG_MAX_LENGTH}
+          suggestions={SUGGESTED_TAGS}
+          error={errors.tags}
+        />
+      ) : null}
 
       <div className="glass rounded-control p-4">
         <div className="flex items-center justify-between gap-4">

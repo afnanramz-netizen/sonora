@@ -20,6 +20,12 @@ const KNOWN: readonly { code: string; kind: Parameters<typeof fail>[0]; message:
   { code: "invalid_filter", kind: "validation_failed", message: "That view of the feed does not exist." },
   { code: "invalid_cursor", kind: "validation_failed", message: "That page of the feed does not exist." },
   { code: "invalid_emoji", kind: "validation_failed", message: "That reaction is not available." },
+  { code: "room_not_found", kind: "not_found", message: "That room could not be found." },
+  { code: "already_reported", kind: "conflict", message: "You have already reported this room. Thank you: it is waiting to be looked at." },
+  { code: "cannot_report_own_room", kind: "validation_failed", message: "You cannot report your own room." },
+  { code: "invalid_reason", kind: "validation_failed", message: "Choose why you are reporting this room." },
+  { code: "invalid_details", kind: "validation_failed", message: "Those words could not be sent. Use plain text of 500 characters or fewer." },
+  { code: "not_allowed", kind: "forbidden", message: "Only the host and moderators can see the reports." },
 ];
 
 /** True when the database answered "that function does not exist": the migration has not been run on this server. */

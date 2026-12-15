@@ -20,6 +20,8 @@ import { parseInput } from "@/lib/validation/parse";
 import { updateRoomSettingsSchema } from "@/lib/validation/room-admin";
 
 import { CoverPicker } from "./cover-picker";
+import { RoomReportsPanel } from "@/features/discovery/components/room-reports-panel";
+
 import { RoomOptionsFields, type RoomOptionValues } from "./room-options-fields";
 
 type Danger = "close" | "delete" | "code" | null;
@@ -34,12 +36,15 @@ export function RoomSettingsModal({
   onClose,
   room,
   inviteCode,
+  tags,
   onSaved,
 }: {
   open: boolean;
   onClose: () => void;
   room: RoomSnapshot["room"];
   inviteCode: string | null;
+  /** The room's tags, or null when the server has not had the tags update (the field and the reports are then hidden). */
+  tags: string[] | null;
   onSaved: () => void;
 }) {
   const router = useRouter();
@@ -53,6 +58,7 @@ export function RoomSettingsModal({
     linksEnabled: room.linksEnabled,
     modsCanRemove: room.modsCanRemove,
     isPrivate: room.isPrivate,
+    tags,
   });
   const [cover, setCover] = useState<File | null>(null);
   const [removingCover, setRemovingCover] = useState(false);
@@ -63,7 +69,7 @@ export function RoomSettingsModal({
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setFormError(null);
-    const parsed = parseInput(updateRoomSettingsSchema, { roomId: room.id, name, ...options });
+    const parsed = parseInput(updateRoomSettingsSchema, { roomId: room.id, name, ...options, tags: options.tags ?? undefined });
     if (!parsed.ok) {
       setErrors(firstErrors(parsed.error.fieldErrors));
       return;
@@ -164,6 +170,12 @@ export function RoomSettingsModal({
           </Button>
         </div>
       </form>
+
+      {tags !== null ? (
+        <div className="mt-8">
+          <RoomReportsPanel roomId={room.id} />
+        </div>
+      ) : null}
 
       <section aria-labelledby="danger-heading" className="mt-8 border-t border-border pt-6">
         <h3 id="danger-heading" className="text-sm font-semibold text-ink">

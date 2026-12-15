@@ -16,7 +16,7 @@ import { parseMessageLink } from "@/lib/messaging/text";
 import { parseSpotifyStatus } from "@/lib/music/spotify/status";
 import { roomIds } from "@/lib/mock-data/rooms";
 import { isLiveRoomId } from "@/lib/rooms/invite";
-import { loadRoomAccess } from "@/lib/rooms/queries";
+import { getRoomCommunity, loadRoomAccess } from "@/lib/rooms/queries";
 
 type RoomPageProps = {
   params: Promise<{ roomId: string }>;
@@ -62,7 +62,7 @@ async function RoomLoader({ params, searchParams }: RoomPageProps) {
       />
     );
   }
-  if (access.kind === "joinable") return <JoinPublicRoom room={access.room} />;
+  if (access.kind === "joinable") return <JoinPublicRoom room={access.room} community={await getRoomCommunity(roomId)} />;
 
   const query = await searchParams;
   const raw = query.spotify;
@@ -70,6 +70,8 @@ async function RoomLoader({ params, searchParams }: RoomPageProps) {
   const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value) ?? null;
   const messageLink = parseMessageLink({ get: (name) => first(query[name]) });
   const { url, publishableKey } = getSupabasePublicConfig();
+  // The room's tags and moderators (null on a server that has not had the discovery update).
+  const community = await getRoomCommunity(roomId);
 
   return (
     <LiveRoomView
@@ -78,6 +80,7 @@ async function RoomLoader({ params, searchParams }: RoomPageProps) {
       spotifyConfigured={getSpotifyConfig() !== null}
       spotifyStatus={spotifyStatus}
       messageLink={messageLink}
+      community={community}
     />
   );
 }

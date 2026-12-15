@@ -122,8 +122,26 @@ export interface RoomSnapshot {
   readonly serverNowMs: number;
 }
 
+/** A person who runs a public room: the host, or a moderator. */
+export interface RoomModerator {
+  readonly person: PersonView;
+  readonly role: "host" | "co_host";
+}
+
+/** What a room's community looks like: its tags, who runs it, and how alive it is right now. */
+export interface RoomCommunity {
+  readonly tags: readonly string[];
+  readonly moderators: readonly RoomModerator[];
+  /** How many people are listening right now (a count, never names). */
+  readonly listeningNow: number;
+  /** How many different people joined in the last 24 hours. */
+  readonly joinedToday: number;
+  /** Your friends who are in it (only those who let you see their activity). */
+  readonly friendsHere: { readonly count: number; readonly people: readonly PersonView[] };
+}
+
 /** A public room in the discovery list. */
-export interface DiscoverRoom {
+export interface DiscoverRoom extends RoomCommunity {
   readonly id: string;
   readonly name: string;
   readonly description: string | null;
@@ -138,8 +156,15 @@ export interface DiscoverRoom {
   readonly createdAt: string;
 }
 
+export interface PopularTag {
+  readonly tag: string;
+  readonly count: number;
+}
+
 export interface DiscoverPage {
   readonly rooms: readonly DiscoverRoom[];
+  /** The tags most used by public rooms (empty when they could not be read). */
+  readonly popularTags: readonly PopularTag[];
   readonly total: number;
   readonly page: number;
   readonly pageSize: number;

@@ -6,7 +6,7 @@ import { createRoomFormSchema } from "@/lib/validation/forms";
 import { DEFAULT_INVITE_POLICY, ROOM_CAPACITY_DEFAULT } from "@/lib/rooms/settings";
 
 import { uuidSchema } from "./common";
-import { capacitySchema, descriptionSchema, invitePolicySchema } from "./room-admin";
+import { capacitySchema, descriptionSchema, invitePolicySchema, roomTagsSchema } from "./room-admin";
 
 /** Creating a real room: the demo form's fields plus the music source. */
 export const createLiveRoomSchema = createRoomFormSchema.extend({
@@ -17,6 +17,7 @@ export const createLiveRoomSchema = createRoomFormSchema.extend({
   invitePolicy: invitePolicySchema.default(DEFAULT_INVITE_POLICY),
   linksEnabled: z.boolean().default(true),
   modsCanRemove: z.boolean().default(true),
+  tags: roomTagsSchema.optional(),
 });
 
 export const roomIdSchema = z.object({ roomId: uuidSchema });

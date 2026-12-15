@@ -1,6 +1,6 @@
 "use client";
 
-import { DoorOpen, KeyRound } from "lucide-react";
+import { DoorOpen, Flag, KeyRound } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type FormEvent } from "react";
 
@@ -12,16 +12,19 @@ import { GlassCard } from "@/components/ui/glass-card";
 import { TextField } from "@/components/ui/text-field";
 import { joinByCodeAction, joinRoomAction } from "@/features/live-rooms/actions";
 import { getSourceCapabilities } from "@/lib/music/sources/capabilities";
-import type { LinkPreview, LiveRoomSummary } from "@/lib/rooms/types";
+import { ActivityIndicators, ModeratorStrip, TagChips } from "@/features/discovery/components/community-bits";
+import { ReportRoomDialog } from "@/features/discovery/components/report-room-dialog";
+import type { LinkPreview, LiveRoomSummary, RoomCommunity } from "@/lib/rooms/types";
 
 import { RoomCover } from "./room-cover";
 import { SourceBadge } from "./source-badge";
 
 /** A public room the viewer has not joined: say what it is, then let them choose to join. */
-export function JoinPublicRoom({ room }: { room: LiveRoomSummary }) {
+export function JoinPublicRoom({ room, community = null }: { room: LiveRoomSummary; community?: RoomCommunity | null }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [reporting, setReporting] = useState(false);
   const capabilities = getSourceCapabilities(room.source);
 
   function join() {
@@ -44,10 +47,25 @@ export function JoinPublicRoom({ room }: { room: LiveRoomSummary }) {
         <SourceBadge source={room.source} showMode />
       </div>
       <p className="mt-4 text-sm leading-6 text-ink-muted">{capabilities.summary}</p>
+      {community ? (
+        <div className="mt-4 space-y-3">
+          <TagChips tags={community.tags} hrefFor={(tag) => `/rooms?tag=${encodeURIComponent(tag)}`} />
+          <ModeratorStrip moderators={community.moderators} />
+          <ActivityIndicators community={community} />
+        </div>
+      ) : null}
       {error ? <FormAlert tone="danger" className="mt-4">{error}</FormAlert> : null}
-      <Button className="mt-5" disabled={pending} onClick={join}>
-        <DoorOpen className="size-4" aria-hidden="true" /> {pending ? "Joining…" : "Join room"}
-      </Button>
+      <div className="mt-5 flex flex-wrap items-center gap-3">
+        <Button disabled={pending} onClick={join}>
+          <DoorOpen className="size-4" aria-hidden="true" /> {pending ? "Joining…" : "Join room"}
+        </Button>
+        {community ? (
+          <Button variant="ghost" onClick={() => setReporting(true)}>
+            <Flag className="size-4" aria-hidden="true" /> Report room
+          </Button>
+        ) : null}
+      </div>
+      {community ? <ReportRoomDialog open={reporting} onClose={() => setReporting(false)} roomId={room.id} roomName={room.name} /> : null}
     </GlassCard>
   );
 }

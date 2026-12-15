@@ -7,6 +7,7 @@ import {
   Newspaper,
   Radio,
   Settings,
+  UserRoundSearch,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -30,6 +31,7 @@ export const appNav: readonly NavItem[] = [
   { label: "Home", href: "/dashboard", icon: Home },
   { label: "Feed", href: "/feed", icon: Newspaper },
   ...mainNav,
+  { label: "People", href: "/people", icon: UserRoundSearch },
   { label: "Insights", href: "/insights", icon: ChartColumn },
   { label: "Messages", href: "/messages", icon: MessageSquare },
   { label: "Settings", href: "/settings", icon: Settings },

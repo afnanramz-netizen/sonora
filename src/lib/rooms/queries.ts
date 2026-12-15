@@ -20,6 +20,7 @@ import {
   type RoomDetailRow,
 } from "./mappers";
 import {
+  toCommunity,
   toDiscoverRoom,
   toFriendsOverview,
   toInviteLink,
@@ -42,6 +43,7 @@ import type {
   LinkPreview,
   LiveRoomSummary,
   MyInvitation,
+  RoomCommunity,
   RoomInvitationItem,
   RoomSnapshot,
 } from "./types";
@@ -159,6 +161,8 @@ export async function listMyRooms(viewerId: string): Promise<LiveRoomSummary[] |
 export interface DiscoverQuery {
   readonly query: string | null;
   readonly source: string | null;
+  readonly category?: string | null;
+  readonly tag?: string | null;
   readonly sort: DiscoverSort;
   /** 1-based. */
   readonly page: number;
@@ -174,11 +178,21 @@ export async function discoverRooms(input: DiscoverQuery): Promise<DiscoverPage 
     p_sort: input.sort,
     p_limit: DISCOVER_PAGE_SIZE,
     p_offset: (input.page - 1) * DISCOVER_PAGE_SIZE,
+    ...(input.category ? { p_category: input.category } : {}),
+    ...(input.tag ? { p_tag: input.tag } : {}),
   });
   if (error) return null;
   const rows = (data ?? []) as DiscoverRow[];
+  // The most used tags, for the filter chips. A server without the update, or a failure, just means no chips.
+  const tagRows = await supabase.rpc("list_room_tags", { p_limit: 16 });
+  const popularTags = tagRows.error
+    ? []
+    : ((tagRows.data ?? []) as { tag: unknown; room_count: unknown }[])
+        .filter((row): row is { tag: string; room_count: number | string } => typeof row.tag === "string")
+        .map((row) => ({ tag: row.tag, count: Number(row.room_count) }));
   return {
     rooms: rows.map((row) => toDiscoverRoom(row, url)),
+    popularTags,
     total: rows.length > 0 ? Number(rows[0]!.total_count) : 0,
     page: input.page,
     pageSize: DISCOVER_PAGE_SIZE,
@@ -227,4 +241,13 @@ export async function listFriends(): Promise<FriendsOverview | null> {
   const { data, error } = await supabase.rpc("list_friendships");
   if (error) return null;
   return toFriendsOverview((data ?? []) as FriendshipRow[], url);
+}
+
+/** One room's community (tags, moderators, how alive it is). Null when the person may not see the room or the server has not had the update. */
+export async function getRoomCommunity(roomId: string): Promise<RoomCommunity | null> {
+  const supabase = await createSupabaseServerClient();
+  const { url } = getSupabasePublicConfig();
+  const { data, error } = await supabase.rpc("get_room_community", { p_room: roomId });
+  if (error || data === null || typeof data !== "object") return null;
+  return toCommunity(data as Record<string, unknown>, url);
 }

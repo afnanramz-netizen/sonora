@@ -60,7 +60,7 @@ export async function createRoomAction(input: unknown): Promise<ActionResult<{ r
 
   const parsed = parseInput(createLiveRoomSchema, input);
   if (!parsed.ok) return parsed;
-  const { name, category, isPrivate, source, description, maxMembers, invitePolicy, linksEnabled, modsCanRemove } = parsed.data;
+  const { name, category, isPrivate, source, description, maxMembers, invitePolicy, linksEnabled, modsCanRemove, tags } = parsed.data;
 
   // The same rule the database enforces, checked first so the person gets a clear sentence.
   const allowed = checkRoomSource(source, isPrivate);
@@ -80,6 +80,8 @@ export async function createRoomAction(input: unknown): Promise<ActionResult<{ r
       invite_policy: invitePolicy,
       links_enabled: linksEnabled,
       mods_can_remove: modsCanRemove,
+      // Sent only when there are tags, so a server that has not had the tags update still makes rooms without them.
+      ...(tags && tags.length > 0 ? { tags } : {}),
     })
     .select("id")
     .maybeSingle<{ id: string }>();
