@@ -1,6 +1,6 @@
 # SONORA Phase 10: final report
 
-**Status:** all six steps (10A to 10F) are built. **10A to 10E are published and were approved by you on 2026-12-15; 10F is built and waiting for your approval.** Migration 18 was run by you and read back from the dashboard on 2026-12-15; the 10F code is **not committed or published yet**. **Phase 11 has not been started.**
+**Status:** all six steps (10A to 10F) are built, published and **approved by you on 2026-12-15** (10A to 10D with "Appprove A B C D", 10E with "Approve 10 E", 10F with "Approve 10F"), so **Phase 10 is approved as delivered**. Approval is for the build; it never came with a reported real two-account test (section 8). Migration 18 was run by you and read back from the dashboard on 2026-12-15; the 10F code was **committed as `7c75475` and pushed on 2026-12-15** (Vercel builds `main` automatically). **Phase 11 has not been started.**
 
 **The most important thing to know:** every step was approved **without** a reported real two-account, real-room or real-unlock test. Everything below marked "tested" was tested **on one machine, in an in-memory database, with fake accounts**, plus read-only looks at your real app. **No second real person has used any Phase 10 feature yet.** The last read of your real database (2026-12-15) showed every table Phase 10 adds with about 0 rows. Section 8 lists, item by item, what is proven and what still needs you and your brother.
 
@@ -15,7 +15,7 @@ Reports per step (each has its own file list, rules, tests and limits): [10A fou
 | 10C | Eight achievements with progress, history, a profile badge showcase, an animated reveal and the Achievements page; server-side evaluation only | `93481fd` | 15 `achievements` |
 | 10D | The social feed (Friends, Rooms, Achievements filters; reactions; pagination; a private live channel per person; "Listening now"), the Home feed block, removing your own items | `a3d512f` | 16 `social_feed` |
 | 10E | Room tags, a richer public-room list (search, filters, sorts, moderators, listening-now and joined-today counts, friends here), room reporting, the People page with explained suggestions | `485adcc` | 17 `discovery` |
-| 10F | Bell lines and switches for new followers, achievements, feed reactions, room reports, room joins and (opt-in) room suggestions; the final regression pass | *not committed* | 18 `notifications` (**run live 2026-12-15, read back**) |
+| 10F | Bell lines and switches for new followers, achievements, feed reactions, room reports, room joins and (opt-in) room suggestions; the final regression pass | `7c75475` | 18 `notifications` (**run live 2026-12-15, read back**) |
 
 ## 2. Database migrations (run by you, in order, in the Supabase SQL Editor)
 
@@ -107,6 +107,6 @@ Each step report has its own numbered list (10A section 6, 10B, 10C, 10D, 10E se
 5. Tell me; I read the tables back from your dashboard and compare with what you saw.
 
 ## 12. What I need from you
-- Approve 10F (or tell me what to change), and approve Phase 10 as a whole when you are ready.
-- For 10F: migration 18 is run; say **"Commit and push"** to publish it (this also commits the 10E approval notes).
+- Phase 10 is approved. The real two-account tests are still open (section 11); tell me when you run them and I read the tables back from your dashboard.
+- For 10F: migration 18 is run and the code is pushed (`7c75475`); the real two-account test is next.
 - Say when you want to start **Phase 11** (not started).

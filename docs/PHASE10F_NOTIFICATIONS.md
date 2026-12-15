@@ -1,6 +1,6 @@
 # SONORA Phase 10F: notifications, polish and the final regression
 
-**Status:** built 2026-12-15 and waiting for your approval. **Migration 18 was run by you on the live project on 2026-12-15 ("Success. No rows returned") and I read it back from the dashboard** (section 5). **Nothing is committed or published yet:** until you say "Commit and push" the live site runs the earlier code, which simply ignores the new kinds of line. This is the **last** of the six steps of Phase 10 (see [PHASE10_PLAN.md](PHASE10_PLAN.md)); the final Phase 10 report is [PHASE10_FINAL_REPORT.md](PHASE10_FINAL_REPORT.md). Steps 10A to 10E were approved on 2026-12-15, none of them with a reported real two-account test, so **none of the notification kinds below has ever been produced by a real person's follow, unlock, reaction, report or join** (section 5).
+**Status:** **Approved by you on 2026-12-15** ("Approve 10F"), **without a reported real two-account test** (so every notification kind is still not confirmed live; sections 5 and 6 say exactly what is and is not proven). Built 2026-12-15. **Migration 18 was run by you on the live project on 2026-12-15 ("Success. No rows returned") and I read it back from the dashboard** (section 5). **Committed as `7c75475` and pushed to `main` on 2026-12-15 (you said "Commit and push"); Vercel builds `main` automatically.** I could not confirm from signed-out pages which build the site serves (the notification code only loads for signed-in people): the site answers normally (`/` 200, `/feed`, `/people`, `/profile` redirect to sign-in) and the Vercel dashboard shows the deployment. Until the new build is live, the earlier code runs and simply ignores the new kinds of line. This is the **last** of the six steps of Phase 10 (see [PHASE10_PLAN.md](PHASE10_PLAN.md)); the final Phase 10 report is [PHASE10_FINAL_REPORT.md](PHASE10_FINAL_REPORT.md). Steps 10A to 10E were approved on 2026-12-15, none of them with a reported real two-account test, so **none of the notification kinds below has ever been produced by a real person's follow, unlock, reaction, report or join** (section 5).
 
 10F adds **no second notification system**. It puts the new social events into the same bell, the same rolled-up lines and the same settings page the chat has used since Phase 9.
 
@@ -84,12 +84,12 @@ Then tell me, and I read `notifications` back from your dashboard and compare it
 - **Suggestions ride on the page's "I am here" ping**, so one is looked for only while one of your pages is open; they are not pushed while you are away, and an hourly check means a new matching room may take up to an hour to be noticed.
 - **Suggestions are based on tags and friends only** (not listening history); with few public rooms they will rarely appear, and that is correct.
 - **A feed reaction line names the reactor** (the person who reacted); only reports are anonymous.
-- **Older published code ignores the new lines**: it drops kinds it does not know. Migration 18 is now run, so publish the new code promptly (new lines made before then stay in the table and appear once the new code is live).
+- **Older published code ignores the new lines**: it drops kinds it does not know. Migration 18 is run and the code is pushed (`7c75475`); new lines made before the new build is live stay in the table and appear once it is.
 - **Reading a rolled-up line**: marks all of it read; the next event starts a new line.
 - The older `listening-engine-migration` test "puts each new song after the last one" is still flaky on its own (Phase 6; not touched).
 - The Home "Friends online" and "Recommended rooms" cards and the demo rooms are still sample data.
 
 ## 8. What I need from you
-- Approve 10F, or tell me what to change.
-- To try it for real: migration 18 is run, so say **"Commit and push"** to publish the code (this also commits the 10E approval notes), then do the test in section 6.
+- 10F is approved (2026-12-15). The real test is still open: when you and your brother run section 6, tell me and I will read `notifications` back from your dashboard.
+- To try it for real: migration 18 is run and the code is pushed (`7c75475`), so do the test in section 6 once the Vercel deployment shows as ready.
 - The real two-account tests of 10A to 10F, the GIPHY key and the two-person Phase 9 test are still open from before.
