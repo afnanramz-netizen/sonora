@@ -92,7 +92,7 @@ Then tell me, and I will read `user_achievements` and `voice_credit` back from y
 ## 7. Known limitations
 1. **The reveal can lag by up to a minute** (it checks when SONORA opens and every minute), and it is not pushed live. The **bell entry and its notification switch come in 10F.**
 2. **Nothing earlier than 10B can count for listening-based achievements.** First Listen, Night Owl and Music Companion start from your first counted listen.
-3. **Community Star needs real people:** 50 reactions, at most 10 from any one person, means at least five different people. Only reactions on chat messages count for now (10D may add feed reactions).
+3. **Community Star needs real people:** 50 reactions, at most 10 from any one person, means at least five different people. Only reactions on chat messages count in 10C; migration 16 (step 10D) adds reactions on feed items too, from the moment it is run.
 4. **Night Owl is three separate late-night sessions** (the brief did not give a number; change the target in one row if you prefer another).
 5. **Voice Pioneer needs someone else in voice for two minutes** and only starts counting from this migration.
 6. **Badges you earned stay if you later lose the friends or delete the rooms**, by design; but a deleted account removes its badges.

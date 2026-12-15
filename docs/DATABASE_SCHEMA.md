@@ -568,6 +568,17 @@ File: `supabase/migrations/20261214260000_listening_record.sql`. Safe to run twi
 - **New tables (RLS on, no policy, no browser rights):** `listening_sessions` (page id, room kept as null if deleted, source youtube/spotify, `last_beat_at`, `last_ok`, credited / shared / night seconds, `qualified_at`), `listening_days` (`user_id`, `day`, `source` primary key; seconds, shared, night, qualifying sessions), `listening_tracks` (`user_id`, `day`, `provider`, `track_id`; id format checked), `listening_companions` (`user_id`, `day`, `other_user_id`; not self). All delete with the account.
 - **Functions** (all `security definer`, empty `search_path`; signed-in only): `listening_heartbeat`, `get_listening_summary`, `get_listening_top_tracks`, `clear_my_listening_history`, `get_my_time_zone`, `set_my_time_zone`. **Helper** (browsers cannot call it): `valid_time_zone`.
 
+## Phase 10D additions (migration 16, built 2026-12-15, **run on the live project 2026-12-15 and read back from the dashboard**)
+
+File: `supabase/migrations/20261214280000_social_feed.sql`. Safe to run twice; run it after migrations 1 to 15. Full reasoning and the rules in [PHASE10D_SOCIAL_FEED.md](PHASE10D_SOCIAL_FEED.md).
+
+- **New tables (RLS on, no policy, no browser rights):** `activity_events` (`id`; `actor_id`; `kind` room_opened / room_joined / room_listened / achievement / followed; `room_id` (cascade), `target_id`, `code` as the kind needs; unique `dedupe_key`; `created_at`; `hidden_at`), `activity_reactions` (`event_id`, `user_id`, `emoji` primary key; the eight chat emoji only). Everything deletes with the account or the room.
+- **New column:** `user_privacy.activity_visibility` (everyone / friends / nobody, default friends).
+- **Functions** (signed-in only): `get_feed`, `get_listening_now`, `toggle_activity_reaction`, `hide_my_activity`. **Internal** (browsers cannot call them): `activity_can_see_person`, `activity_event_visible`, `activity_reactions_json`, `activity_record`, five `activity_after_*` trigger functions, `achv_after_activity_reaction`, `feed_id_from_topic` (the channel-name reader; allowed to `authenticated` only because the live-channel policy needs it).
+- **Triggers:** `rooms` (insert; and the switch from private to public), `room_events` (joined), `listening_sessions` (qualified), `user_achievements` (insert), `user_follows` (insert), `activity_reactions` (insert, for Community Star).
+- **Replaced** (same names): `effective_privacy` (5 columns; dropped and recreated), `get_my_privacy`, `set_my_privacy` (new optional fifth argument; the 4-argument version is dropped, so old calls resolve to the new one), `achievement_progress` (Community Star also counts reactions on your feed items). The Community Star wording changed.
+- **Live channel:** private `feed:<user id>`; one policy (`feed_owner_receives`): only that person may receive.
+
 ## Phase 10C additions (migration 15, built 2026-12-15, **run on the live project 2026-12-15 and read back from the dashboard**)
 
 File: `supabase/migrations/20261214270000_achievements.sql`. Safe to run twice; run it after migrations 1 to 14. Full reasoning and the rules in [PHASE10C_ACHIEVEMENTS.md](PHASE10C_ACHIEVEMENTS.md).

@@ -11,6 +11,8 @@ export interface PrivacySettings {
   historyVisibility: SectionVisibility;
   /** Who sees your badges. Null when the server has not had the achievements update yet. */
   achievementsVisibility: SectionVisibility | null;
+  /** Who sees what you do (rooms, achievements, listening now). Null when the server has not had the feed update. */
+  activityVisibility: SectionVisibility | null;
 }
 
 /** What the database says the viewer is to the person whose profile they open. */

@@ -7,7 +7,7 @@ import { appNav, isActivePath } from "@/config/nav";
 import { cn } from "@/lib/utils/cn";
 
 /** Bottom navigation on phones and tablets. Settings, Messages and Insights live in the top bar and menu there. */
-const items = appNav.filter((item) => item.href !== "/settings" && item.href !== "/messages" && item.href !== "/insights");
+const items = appNav.filter((item) => item.href !== "/settings" && item.href !== "/messages" && item.href !== "/insights" && item.href !== "/feed");
 
 export function MobileTabBar() {
   const pathname = usePathname();

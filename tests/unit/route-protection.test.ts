@@ -123,8 +123,8 @@ describe("Server Actions: every action checks who is acting", () => {
   // Any source file that starts with "use server", whatever it is called.
   const files = filesUnder("src", /\.tsx?$/).filter((file) => read(file).trimStart().startsWith('"use server"'));
 
-  it("finds the action files (auth, library, catalog, rooms, room admin, invitations, friends, playlists, profiles, social, insights, achievements)", () => {
-    expect(files.length).toBe(12);
+  it("finds the action files (auth, library, catalog, rooms, room admin, invitations, friends, playlists, profiles, social, insights, achievements, feed)", () => {
+    expect(files.length).toBe(13);
   });
 
   for (const file of files) {
@@ -242,5 +242,44 @@ describe("achievements code (the engine's screens)", () => {
   it("is protected, and the reveal is part of the signed-in area", () => {
     expect(PROTECTED_PREFIXES).toContain("/achievements");
     expect(read("src/app/(app)/layout.tsx")).toContain("<AchievementReveal />");
+  });
+});
+
+describe("feed code (the social feed screens)", () => {
+  const files = filesUnder("src/lib/feed", /\.ts$/).concat(filesUnder("src/features/feed", /\.tsx?$/), filesUnder("src/app/(app)/feed", /\.tsx?$/));
+
+  it("finds the feed files", () => {
+    expect(files.length).toBeGreaterThan(10);
+  });
+
+  it("never touches the Supabase secret key", () => {
+    for (const file of files) expect(read(file), file).not.toMatch(/SUPABASE_SECRET_KEY|getSupabaseAdminConfig|service_role|secretKey/);
+  });
+
+  it("never draws anything as HTML", () => {
+    for (const file of files) expect(read(file), file).not.toMatch(/dangerouslySetInnerHTML|\.innerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function\(/);
+  });
+
+  it("never reads or writes the feed tables directly: only through database functions", () => {
+    for (const file of files) expect(read(file), file).not.toMatch(/\.from\(["'](activity_events|activity_reactions)["']\)/);
+  });
+
+  it("can only read the feed, react, and remove your own item: nothing in the app can write an event", () => {
+    const calls = files.flatMap((file) => [...read(file).matchAll(/\.rpc\(\s*["']([a-z_]+)["']/g)].map((match) => match[1]));
+    expect(new Set(calls)).toEqual(new Set(["get_feed", "get_listening_now", "toggle_activity_reaction", "hide_my_activity"]));
+    for (const file of files) expect(read(file), file).not.toMatch(/activity_record|activity_can_see_person|activity_event_visible|activity_reactions_json|insert_activity|post_activity/);
+  });
+
+  it("is protected, in the menu, and left out of the five-slot phone tab bar", () => {
+    expect(PROTECTED_PREFIXES).toContain("/feed");
+    expect(read("src/config/nav.ts")).toContain('href: "/feed"');
+    expect(read("src/components/layout/mobile-tab-bar.tsx")).toContain('item.href !== "/feed"');
+  });
+
+  it("listens on the person's own private channel only, never on a shared or global one", () => {
+    const live = read("src/features/live-rooms/hooks/use-user-live.ts");
+    expect(live).toContain("`${channel}:${userId}`");
+    expect(live).toMatch(/channel: "user" \| "feed" = "user"/);
+    expect(read("src/features/feed/components/feed-view.tsx")).toContain('useUserLive(viewerId, check, "feed")');
   });
 });

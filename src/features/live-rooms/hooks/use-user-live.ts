@@ -12,6 +12,9 @@ const LIVE_SAFETY_NET_MS = 45_000;
 const POLLING_MS = 10_000;
 
 /**
+ * (The optional third argument picks the person's other private channel, "feed:<id>",
+ * which only ever says "something new may be waiting in your feed".)
+ *
  * Calls `onChange` whenever something about the signed-in person changes: a friend
  * request, a new friend, a room invitation. The database sends a "something
  * changed" message to the person's own private channel "user:<id>" (nobody else
@@ -20,7 +23,7 @@ const POLLING_MS = 10_000;
  * when it comes back into view and on a slow timer (faster if the live channel
  * is unavailable), so a failure only delays an update.
  */
-export function useUserLive(userId: string, onChange: () => void): UserLiveStatus {
+export function useUserLive(userId: string, onChange: () => void, channel: "user" | "feed" = "user"): UserLiveStatus {
   const config = useLiveConfig();
   const [status, setStatus] = useState<UserLiveStatus>(config ? "connecting" : "polling");
   const latest = useRef(onChange);
@@ -47,7 +50,7 @@ export function useUserLive(userId: string, onChange: () => void): UserLiveStatu
         }
         close = connection.close;
         connection.client
-          .channel(`user:${userId}`, { config: { private: true } })
+          .channel(`${channel}:${userId}`, { config: { private: true } })
           .on("broadcast", { event: "*" }, changed)
           .subscribe((state) => {
             if (disposed) return;
@@ -68,7 +71,7 @@ export function useUserLive(userId: string, onChange: () => void): UserLiveStatu
       window.clearTimeout(timer.current);
       close();
     };
-  }, [config, userId]);
+  }, [config, userId, channel]);
 
   useEffect(() => {
     const every = status === "live" ? LIVE_SAFETY_NET_MS : POLLING_MS;

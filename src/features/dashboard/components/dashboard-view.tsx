@@ -1,7 +1,7 @@
 "use client";
 
 import { SearchX } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 
 import { ChromeRibbon } from "@/components/decor/chrome-ribbon";
 import { PageHeader } from "@/components/layout/page-header";
@@ -9,15 +9,12 @@ import { MusicCard } from "@/components/music/music-card";
 import { CreateRoomButton } from "@/components/rooms/create-room-button";
 import { RoomCard } from "@/components/rooms/room-card";
 import { FriendRow } from "@/components/social/friend-row";
-import { Avatar } from "@/components/ui/avatar";
 import { EmptyState } from "@/components/ui/empty-state";
 import { GlassCard } from "@/components/ui/glass-card";
 import { SearchBar } from "@/components/ui/search-bar";
 import { SectionHeading } from "@/components/ui/section-heading";
-import { formatRelativeMinutes } from "@/lib/format";
 import { friends } from "@/lib/mock-data/friends";
-import { getUser, trackViews, userName } from "@/lib/mock-data/lookup";
-import { recentActivity } from "@/lib/mock-data/notifications";
+import { trackViews, userName } from "@/lib/mock-data/lookup";
 import { rooms } from "@/lib/mock-data/rooms";
 import { filterTracks, matchesQuery } from "@/lib/search/filter";
 
@@ -26,8 +23,8 @@ import { Greeting } from "./greeting";
 const trendingPool = [...trackViews].sort((a, b) => b.plays - a.plays);
 const onlineFriends = friends.filter((friend) => friend.status === "online");
 
-/** The signed-in home: search, trending music, recommended rooms, friends and activity. */
-export function DashboardView() {
+/** The signed-in home: search, trending music, recommended rooms, friends and activity. `activity` is the real "Recent activity" block. */
+export function DashboardView({ activity }: { activity: ReactNode }) {
   const [query, setQuery] = useState("");
   const searching = query.trim().length > 0;
 
@@ -121,28 +118,7 @@ export function DashboardView() {
             </ul>
           </GlassCard>
 
-          <GlassCard as="section" aria-labelledby="activity-heading" padded>
-            <h2 id="activity-heading" className="text-lg font-bold text-ink">
-              Recent activity
-            </h2>
-            <ul className="mt-4 space-y-4">
-              {recentActivity.map((item) => {
-                const user = getUser(item.userId);
-                return (
-                  <li key={item.id} className="flex items-start gap-3">
-                    {user ? <Avatar name={user.name} hue={user.hue} size="sm" /> : null}
-                    <p className="min-w-0 text-sm leading-5 text-ink-muted">
-                      <span className="font-bold text-ink">{user?.name.split(" ")[0]}</span>{" "}
-                      {item.text}
-                      <span className="block text-xs text-ink-faint">
-                        {formatRelativeMinutes(item.minutesAgo)}
-                      </span>
-                    </p>
-                  </li>
-                );
-              })}
-            </ul>
-          </GlassCard>
+          {activity}
         </aside>
       </div>
     </div>

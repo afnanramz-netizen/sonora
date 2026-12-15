@@ -72,12 +72,13 @@ export async function setPrivacyAction(input: unknown): Promise<ActionResult<Pri
   const parsed = parseInput(privacyInputSchema, input);
   if (!parsed.ok) return parsed;
   const supabase = await createSupabaseServerClient();
-  // The fourth choice is sent only when the server has the achievements update (the page only offers it then).
+  // The fourth and fifth choices are sent only when the server has those updates (the page only offers them then).
   const { data, error } = await supabase.rpc("set_my_privacy", {
     p_profile: parsed.data.profileVisibility,
     p_artists: parsed.data.artistsVisibility,
     p_history: parsed.data.historyVisibility,
     ...(parsed.data.achievementsVisibility ? { p_achievements: parsed.data.achievementsVisibility } : {}),
+    ...(parsed.data.activityVisibility ? { p_activity: parsed.data.activityVisibility } : {}),
   });
   if (error) return socialFailure(error, "Your privacy choices could not be saved. Try again in a moment.");
   const saved = parsePrivacy(data);

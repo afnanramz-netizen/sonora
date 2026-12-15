@@ -277,7 +277,7 @@ function FullProfileView({ profile, degraded }: { profile: FullProfile; degraded
           ) : (
             <SectionCard id="reach-heading" title="Who can see this" icon={<ShieldCheck className="size-5 text-accent-text" aria-hidden="true" />}>
               <p className="mt-3 text-sm leading-6 text-ink-muted">
-                {profile.privacy ? describeReach(profile.privacy) : "Friends only"}. Your favourite artists, recent songs and achievements have their own switches.
+                {profile.privacy ? describeReach(profile.privacy) : "Friends only"}. Your favourite artists, recent songs, achievements and activity have their own switches.
               </p>
               <Button className="mt-4" variant="secondary" size="sm" href="/settings?tab=privacy">
                 Change privacy

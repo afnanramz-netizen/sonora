@@ -16,6 +16,10 @@ const KNOWN: readonly { code: string; kind: Parameters<typeof fail>[0]; message:
   { code: "invalid_privacy", kind: "validation_failed", message: "That privacy choice is not allowed." },
   { code: "invalid_kind", kind: "validation_failed", message: "That list does not exist." },
   { code: "user_not_found", kind: "not_found", message: "That person could not be found." },
+  { code: "event_not_found", kind: "not_found", message: "That item is no longer there." },
+  { code: "invalid_filter", kind: "validation_failed", message: "That view of the feed does not exist." },
+  { code: "invalid_cursor", kind: "validation_failed", message: "That page of the feed does not exist." },
+  { code: "invalid_emoji", kind: "validation_failed", message: "That reaction is not available." },
 ];
 
 /** True when the database answered "that function does not exist": the migration has not been run on this server. */

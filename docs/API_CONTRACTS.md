@@ -355,6 +355,18 @@ Database functions: `get_my_achievements()` (every active achievement with your 
 
 Changed contracts: `get_profile` now also returns `achievements` (the newest twelve with name, rarity, category, unlock time) and `achievement_count`, both `null` when the owner does not share them, and the owner's own `privacy` now has `achievements_visibility`. `set_my_privacy(profile, artists, history, achievements)` takes an optional fourth value (null or left out keeps it); `get_my_privacy()` returns the fourth key. `voice_heartbeat` answers exactly as before.
 
+## 9l. Social feed (Phase 10D)
+
+No HTTP route. Everything is a database function called with the person's own login, through Server Actions and server pages. Pages: `/feed` (your own feed only) and the "Recent activity" block on Home (the five newest items; it replaced a sample list).
+
+Database functions (signed in only; `anon` cannot call them): `get_feed(filter, limit, cursor_score, cursor_id)` answers `{ items, next }`; `filter` is `all`, `friends`, `rooms` or `achievements`; `limit` is clamped to 1 to 30 (20 when left out); `next` is `{ score, id }` to pass back for the following page, or `null` at the end; a cursor must be given whole or not at all. `get_listening_now()` answers the friends and followed people who are listening in a PUBLIC room right now (room named, never the song). `toggle_activity_reaction(event, emoji)` adds your reaction or takes it back and answers that item's reactions as you now see them. `hide_my_activity(event)` removes one of YOUR items from the feed. Server Actions (`src/features/feed/actions.ts`): `loadFeedPageAction`, `loadListeningNowAction`, `toggleReactionAction`, `hideActivityAction`. **Nothing callable from the app can write an event**: events are written only by database triggers, and a test fails if the feed code ever calls anything else.
+
+Item shape: `{ id, kind (room_opened | room_joined | room_listened | achievement | followed), created_at, relationship (self | friend | following), actor {id, username, display_name, avatar_path}, room {id, name, category, music_source, member_count} | null, target {...} | null, achievement {code, name, category, rarity} | null, reactions {emoji: count}, mine [emoji] }`.
+
+Errors (codes in the message, shown as plain sentences by the app): `not_signed_in`, `invalid_filter`, `invalid_cursor`, `invalid_emoji`, `event_not_found` (an item you cannot see, one that does not exist and one that is not yours to remove all look the same), `rate_limited` (54000).
+
+Live: each person's own private channel `feed:<user id>` receives a content-free "look again" message when something that person may see is recorded. Changed contracts: `set_my_privacy(profile, artists, history, achievements, activity)` takes an optional fifth value (null or left out keeps it); `get_my_privacy()` returns the fifth key `activity_visibility`; `effective_privacy` has a fifth column.
+
 ## 10. Music playback synchronization (Phase 10)
 
 All routes need a configured, licensed music provider. Until then they return `503 unavailable`.

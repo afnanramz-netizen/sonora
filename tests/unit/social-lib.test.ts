@@ -161,8 +161,10 @@ describe("the username in a profile address", () => {
 
 describe("privacy choices", () => {
   it("are read from the database answer, or not at all", () => {
-    expect(parsePrivacy({ profile_visibility: "everyone", artists_visibility: "nobody", history_visibility: "friends" })).toEqual({ profileVisibility: "everyone", artistsVisibility: "nobody", historyVisibility: "friends", achievementsVisibility: null });
+    expect(parsePrivacy({ profile_visibility: "everyone", artists_visibility: "nobody", history_visibility: "friends" })).toEqual({ profileVisibility: "everyone", artistsVisibility: "nobody", historyVisibility: "friends", achievementsVisibility: null, activityVisibility: null });
     expect(parsePrivacy({ profile_visibility: "everyone", artists_visibility: "nobody", history_visibility: "friends", achievements_visibility: "everyone" })?.achievementsVisibility).toBe("everyone");
+    expect(parsePrivacy({ profile_visibility: "everyone", artists_visibility: "nobody", history_visibility: "friends", activity_visibility: "nobody" })?.activityVisibility).toBe("nobody");
+    expect(parsePrivacy({ profile_visibility: "everyone", artists_visibility: "nobody", history_visibility: "friends", activity_visibility: "private" })).toBeNull();
     expect(parsePrivacy({ profile_visibility: "everyone", artists_visibility: "nobody", history_visibility: "friends", achievements_visibility: "private" })).toBeNull();
     for (const bad of [null, {}, { profile_visibility: "everyone" }, { profile_visibility: "nobody", artists_visibility: "friends", history_visibility: "friends" }, { profile_visibility: "friends", artists_visibility: "private", history_visibility: "friends" }]) {
       expect(parsePrivacy(bad), JSON.stringify(bad)).toBeNull();
@@ -178,11 +180,15 @@ describe("privacy choices", () => {
     expect(privacyInputSchema.safeParse({ profileVisibility: "everyone", artistsVisibility: "everyone", historyVisibility: "everyone", achievementsVisibility: null }).success).toBe(true);
     expect(privacyInputSchema.safeParse({ profileVisibility: "everyone", artistsVisibility: "everyone", historyVisibility: "everyone", achievementsVisibility: "nobody" }).success).toBe(true);
     expect(privacyInputSchema.safeParse({ profileVisibility: "everyone", artistsVisibility: "everyone", historyVisibility: "everyone", achievementsVisibility: "private" }).success).toBe(false);
+    // so is the fifth (who sees your activity)
+    expect(privacyInputSchema.safeParse({ profileVisibility: "everyone", artistsVisibility: "everyone", historyVisibility: "everyone", activityVisibility: null }).success).toBe(true);
+    expect(privacyInputSchema.safeParse({ profileVisibility: "everyone", artistsVisibility: "everyone", historyVisibility: "everyone", activityVisibility: "everyone" }).success).toBe(true);
+    expect(privacyInputSchema.safeParse({ profileVisibility: "everyone", artistsVisibility: "everyone", historyVisibility: "everyone", activityVisibility: "private" }).success).toBe(false);
     expect(privacyInputSchema.safeParse({ profileVisibility: "everyone", artistsVisibility: "everyone", historyVisibility: "everyone", extra: 1 }).success).toBe(true);
   });
 
   it("start private", () => {
-    expect(PRIVATE_DEFAULTS).toEqual({ profileVisibility: "friends", artistsVisibility: "friends", historyVisibility: "nobody", achievementsVisibility: "friends" });
+    expect(PRIVATE_DEFAULTS).toEqual({ profileVisibility: "friends", artistsVisibility: "friends", historyVisibility: "nobody", achievementsVisibility: "friends", activityVisibility: "friends" });
   });
 
   it("warn only when leaving Everyone", () => {

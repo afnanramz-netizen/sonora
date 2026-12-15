@@ -363,6 +363,18 @@ Note on the Supabase **publishable** key: it is meant to be public. It is safe *
 - **Rate limits (per person, in the database):** reading achievements 30 a minute, marking seen 60 a minute.
 - **Known gaps:** the reveal is polled once a minute rather than pushed; reactions are the only community signal until the feed exists; the bell entry waits for 10F.
 
+### 14r. Social feed (Phase 10D)
+
+- **Browsers cannot touch the tables.** `activity_events` and `activity_reactions` have Row Level Security on, no policy and no rights; every read is a function that reads `auth.uid()` itself (`search_path = ''`). Nobody can write an event: only database triggers do, and the recording and visibility functions cannot be called by browsers. A test forbids the app code from reading the tables, touching the secret key, or calling anything but the four allowed functions.
+- **One privacy check for everything.** Whether a viewer may see a person's activity is decided in one function (`activity_can_see_person`) that the feed, "listening now", reactions and the live pings all use: yourself always; otherwise the person must exist, nobody has blocked anybody, and BOTH the person's profile choice and their new activity choice must let the viewer in (the activity choice is never wider than the profile). It is asked again on every read, so a change of mind, a block, an unfollow or a closed room takes effect at once.
+- **Private rooms never appear, by construction.** No event is ever written for a private room, a session in one or a join to one; and every read also requires the room to be public and open now, so a room that is later closed or made private disappears. "Listening now" shows only public rooms and never the song.
+- **Only what is in your feed can be reacted to.** A reaction needs the item to be yours, a friend's or a followed person's, and visible to you; anything else answers "not found", the same as an item that does not exist.
+- **No flooding:** at most 40 new events per person per hour; duplicates are impossible (one unique key per real thing: a room opened, a join per person and room, a session, an achievement, a follow); reading the feed 120 a minute, reactions 120 a minute, "listening now" 60 a minute, removing 60 an hour.
+- **The recorder can never harm the thing it follows:** every trigger swallows its own errors, so a failure cannot undo or block a room, a join, a follow, an achievement or a listening session (tested by making the recorder crash).
+- **Live pings carry nothing:** the message says only "look again", goes only to the people who may see the event (at most 100 per event; the rest catch up when their page looks), on a private channel only its owner may receive; browsers cannot send on it.
+- **Removing:** you can remove your own items for everyone; they stay recorded (so the same thing is not posted again) but are never shown or counted again.
+- **Known gaps:** old events are kept (the feed shows 30 days; no clean-up job yet); "listening now" is polled every 45 seconds rather than pushed; a person with more than 100 friends and followers is poked for the first 100 only.
+
 ## 15. Browser security headers and CSP
 
 - Built now: `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`, `Permissions-Policy` (camera, geolocation and payment off; microphone and display capture for our own origin only).

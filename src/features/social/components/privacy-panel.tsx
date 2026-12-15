@@ -43,7 +43,7 @@ export function PrivacyPanel({ saved }: { saved: PrivacySettings | null }) {
     );
   }
 
-  const changed = draft.profileVisibility !== current.profileVisibility || draft.artistsVisibility !== current.artistsVisibility || draft.historyVisibility !== current.historyVisibility || draft.achievementsVisibility !== current.achievementsVisibility;
+  const changed = draft.profileVisibility !== current.profileVisibility || draft.artistsVisibility !== current.artistsVisibility || draft.historyVisibility !== current.historyVisibility || draft.achievementsVisibility !== current.achievementsVisibility || draft.activityVisibility !== current.activityVisibility;
   const profileHidden = draft.profileVisibility === "private";
 
   const save = async () => {
@@ -74,6 +74,12 @@ export function PrivacyPanel({ saved }: { saved: PrivacySettings | null }) {
       {draft.achievementsVisibility !== null ? (
         <div className={divider}>
           <RadioGroup legend="Who can see your achievements" value={draft.achievementsVisibility} onChange={(value) => setDraft({ ...draft, achievementsVisibility: value })} options={sectionOptions} />
+        </div>
+      ) : null}
+      {draft.activityVisibility !== null ? (
+        <div className={divider}>
+          <RadioGroup legend="Who can see your activity" value={draft.activityVisibility} onChange={(value) => setDraft({ ...draft, activityVisibility: value })} options={sectionOptions} />
+          <p className="mt-2 text-xs text-ink-faint">Public rooms you open, join or listen in, what you unlock, and when you are listening right now. Private rooms never show.</p>
         </div>
       ) : null}
       <div className={`${divider} flex flex-wrap items-center gap-3`}>

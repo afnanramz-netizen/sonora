@@ -4,6 +4,7 @@ import {
   Home,
   Library,
   MessageSquare,
+  Newspaper,
   Radio,
   Settings,
   Users,
@@ -27,6 +28,7 @@ export const mainNav: readonly NavItem[] = [
 /** The app sidebar. */
 export const appNav: readonly NavItem[] = [
   { label: "Home", href: "/dashboard", icon: Home },
+  { label: "Feed", href: "/feed", icon: Newspaper },
   ...mainNav,
   { label: "Insights", href: "/insights", icon: ChartColumn },
   { label: "Messages", href: "/messages", icon: MessageSquare },
