@@ -1,6 +1,6 @@
 # SONORA Phase 11A: security hardening
 
-**Status:** built 2026-12-15 and waiting for your approval. **Migration 19 was run by you on the live project on 2026-12-15 ("Success. No rows returned") and I read it back from the dashboard** (section 7). **Nothing is committed or published yet.** This is the first of six steps of Phase 11 (see [PHASE11_AUDIT_AND_PLAN.md](PHASE11_AUDIT_AND_PLAN.md)). You answered the eight decisions of that plan with "use your recommendations" (2026-12-15); I took that as approval to start 11A.
+**Status:** **Approved by you on 2026-12-15** ("Approve 11A, start 11B"), after you reported that rooms and chat still load once migration 19 was run (a check of yours; I never saw it). Built 2026-12-15. **Migration 19 was run by you on the live project on 2026-12-15 ("Success. No rows returned") and I read it back from the dashboard** (section 7). **Committed as `40b4501` and pushed to `main` on 2026-12-15 (you said "Commit and push"); the new build is live** (checked from outside: the report-only policy header names your exact Supabase project, the report route answers 204 and 405 for a GET, protected pages still redirect to sign-in, `/status` shows the new text). This is the first of six steps of Phase 11 (see [PHASE11_AUDIT_AND_PLAN.md](PHASE11_AUDIT_AND_PLAN.md)). You answered the eight decisions of that plan with "use your recommendations" (2026-12-15); I took that as approval to start 11A.
 
 ## 1. What changed, in plain words
 

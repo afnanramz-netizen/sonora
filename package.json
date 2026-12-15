@@ -13,7 +13,8 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "perf:db": "vitest run --config vitest.perf.config.mts"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",

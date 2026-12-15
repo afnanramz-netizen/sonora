@@ -568,6 +568,14 @@ File: `supabase/migrations/20261214260000_listening_record.sql`. Safe to run twi
 - **New tables (RLS on, no policy, no browser rights):** `listening_sessions` (page id, room kept as null if deleted, source youtube/spotify, `last_beat_at`, `last_ok`, credited / shared / night seconds, `qualified_at`), `listening_days` (`user_id`, `day`, `source` primary key; seconds, shared, night, qualifying sessions), `listening_tracks` (`user_id`, `day`, `provider`, `track_id`; id format checked), `listening_companions` (`user_id`, `day`, `other_user_id`; not self). All delete with the account.
 - **Functions** (all `security definer`, empty `search_path`; signed-in only): `listening_heartbeat`, `get_listening_summary`, `get_listening_top_tracks`, `clear_my_listening_history`, `get_my_time_zone`, `set_my_time_zone`. **Helper** (browsers cannot call it): `valid_time_zone`.
 
+## Phase 11B additions (migration 20, built 2026-12-15, **run on the live project 2026-12-15 and read back from the dashboard**)
+
+File: `supabase/migrations/20261214320000_query_performance.sql`. Safe to run twice; run it after migrations 1 to 19. Full reasoning and the measurements in [PHASE11B_DATABASE_PERFORMANCE.md](PHASE11B_DATABASE_PERFORMANCE.md).
+
+- **New indexes:** `messages_pinned_by_idx` (`pinned_by`, only where set), `notifications_actor_idx` (`actor_id`, only where set), `activity_events_actor_all_idx` (`actor_id, created_at desc`). **Dropped:** `activity_events_actor_idx` (the old "not hidden" partial one; the new full index serves the feed and the delete check).
+- **Replaced functions** (same names, signatures, answers and grants): `get_chat_summary` (unread counts stop at 100 per room and per conversation), `search_messages`, `discover_rooms`, `discover_people`.
+- **No new table, column, trigger, policy or storage change.**
+
 ## Phase 11A additions (migration 19, built 2026-12-15, **run on the live project 2026-12-15 and read back from the dashboard**)
 
 File: `supabase/migrations/20261214310000_security_hardening.sql`. Safe to run twice; run it after migrations 1 to 18. Full reasoning in [PHASE11A_SECURITY.md](PHASE11A_SECURITY.md). **Do not re-run an older migration alone afterwards** (it would restore policies that call the closed helpers); if you do, run migration 19 again.

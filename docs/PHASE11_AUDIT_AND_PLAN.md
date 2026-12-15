@@ -1,6 +1,6 @@
 # SONORA Phase 11: engineering audit and plan (audit first, nothing changed yet)
 
-**Status:** audit done 2026-12-15 (Step 1 of your Phase 11 brief). **I changed no code, no migration, no setting and no data.** Everything below was read from the repository, from your live Supabase dashboard (read-only pages) and from your live site (signed out), or measured on a local build. Where I could not check something, it says so. **You answered the eight decisions with "use your recommendations" (2026-12-15), which I took as approval to start 11A. Step 11A is built: [PHASE11A_SECURITY.md](PHASE11A_SECURITY.md) (waiting for your approval). 11B to 11F have not started.**
+**Status:** audit done 2026-12-15 (Step 1 of your Phase 11 brief). **I changed no code, no migration, no setting and no data.** Everything below was read from the repository, from your live Supabase dashboard (read-only pages) and from your live site (signed out), or measured on a local build. Where I could not check something, it says so. **You answered the eight decisions with "use your recommendations" (2026-12-15), which I took as approval to start 11A. Step 11A is built, committed (`40b4501`), live and run: [PHASE11A_SECURITY.md](PHASE11A_SECURITY.md) (approved 2026-12-15). Step 11B is built: [PHASE11B_DATABASE_PERFORMANCE.md](PHASE11B_DATABASE_PERFORMANCE.md) (waiting for your approval). 11B to 11F have not started.**
 
 ## 0. The short version (read this first)
 

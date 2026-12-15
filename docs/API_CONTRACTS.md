@@ -399,6 +399,10 @@ Errors (as before): `not_signed_in`, `rate_limited` (54000; settings 60 a minute
 - **Changed:** the `sonora-spotify` cookie is sealed (`v2.…`) when `SONORA_COOKIE_SECRET` is set; the readable form is still read.
 - Every response now also carries `Content-Security-Policy-Report-Only` (production builds).
 
+## 9p. Query performance (Phase 11B)
+
+No route or signature changed. One value changed meaning: in `get_chat_summary()` (answer: `notifications`, `directUnread`, `rooms[{roomId, unread}]`) the unread numbers for a room and for a conversation **stop at 100** (`directUnread` is the sum of the per-conversation numbers); the screens show "99+" above 99 already. `search_messages`, `discover_rooms` and `discover_people` return exactly what they returned before.
+
 ## 10. Music playback synchronization (Phase 10)
 
 All routes need a configured, licensed music provider. Until then they return `503 unavailable`.
