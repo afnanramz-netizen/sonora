@@ -15,6 +15,8 @@ interface Shared {
   /** Who is signed in, once any caller has said (some callers do not know and leave it out). */
   viewerId: string | undefined;
   readonly raw: Promise<LiveConnection>;
+  /** The connection itself, once it has opened (for diagnostics). */
+  connection: LiveConnection | null;
   /** Callers holding the connection right now. */
   holders: number;
   closeTimer: ReturnType<typeof setTimeout> | undefined;
@@ -64,16 +66,40 @@ export class LiveShare {
     return { connections: this.current ? 1 : 0, holders: this.current?.holders ?? 0 };
   }
 
+  /** Counts and states for error reports: how many connections and holders, channels joined, the socket's state. Nothing else. */
+  diagnostics(): { connections: number; holders: number; channels: number; socket: string } {
+    const { connections, holders } = this.stats();
+    const connection = this.current?.connection ?? null;
+    let channels = 0;
+    // "opening": a connection was asked for and has not finished opening yet.
+    let socket = this.current ? "opening" : "none";
+    if (connection) {
+      try {
+        channels = connection.client.getChannels().length;
+        const state: unknown = connection.client.realtime.connectionState();
+        socket = typeof state === "string" ? state.toLowerCase() : "unknown";
+      } catch {
+        socket = "unknown";
+      }
+    }
+    return { connections, holders, channels, socket };
+  }
+
   async open(config: LiveConfig): Promise<LiveConnection> {
     if (this.current && !sameConnection(this.current, config)) this.retire(this.current);
 
     let shared = this.current;
     if (!shared) {
-      const created: Shared = { server: serverOf(config), viewerId: config.viewerId, raw: this.create(config), holders: 0, closeTimer: undefined };
-      // A failed open is forgotten, so the next caller tries again.
-      created.raw.catch(() => {
-        if (this.current === created) this.current = null;
-      });
+      const created: Shared = { server: serverOf(config), viewerId: config.viewerId, raw: this.create(config), connection: null, holders: 0, closeTimer: undefined };
+      created.raw.then(
+        (connection) => {
+          created.connection = connection;
+        },
+        () => {
+          // A failed open is forgotten, so the next caller tries again.
+          if (this.current === created) this.current = null;
+        },
+      );
       this.current = created;
       shared = created;
     }

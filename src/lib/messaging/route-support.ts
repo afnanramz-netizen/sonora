@@ -5,6 +5,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { isSupabaseConfigured } from "@/config/env.public";
 import { isSameOriginRequest } from "@/lib/auth/csrf";
 import { getAuthUser } from "@/lib/auth/session";
+import { reportError } from "@/lib/observability/report";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { fail, httpStatusFor } from "@/lib/utils/result";
 import type { ActionFailure, ActionResult, ErrorCode } from "@/types/result";
@@ -42,6 +43,8 @@ const CODE_FOR_KIND: Record<ChatFailureKind, ErrorCode> = {
 /** A database error as a failure the routes return (plain words, no technical text). */
 export function chatFailure(error: unknown): ActionFailure {
   const failure = describeChatError(error);
+  // Only the unexpected ones are reported: "not allowed", "too long", "rate limited" and the rest are normal answers.
+  if (failure.kind === "other") reportError(error, "failure.chat");
   return fail(CODE_FOR_KIND[failure.kind], failure.message);
 }
 

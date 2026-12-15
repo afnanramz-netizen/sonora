@@ -6,6 +6,7 @@ import { useEffect } from "react";
 
 import { Logo } from "@/components/brand/logo";
 import { Button, buttonClasses } from "@/components/ui/button";
+import { reportError } from "@/lib/observability/report";
 
 /**
  * Shown when something unexpected breaks while a page renders. In this
@@ -21,8 +22,8 @@ export default function RouteError({
   retry: () => void;
 }) {
   useEffect(() => {
-    // Replace with an error-reporting service when monitoring is added (Phase 12).
-    console.error(error);
+    // One redacted report to the server log (and to a monitoring service, if one is attached on purpose).
+    reportError(error, "route.root");
   }, [error]);
 
   const digest =

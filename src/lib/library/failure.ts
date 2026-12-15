@@ -3,6 +3,7 @@
  * a database refusal, and cleaning of stored rows. No database, no server-only
  * code, so both can be tested directly.
  */
+import { reportUnexpectedFailure } from "@/lib/observability/failure";
 import { fail } from "@/lib/utils/result";
 import type { ActionFailure } from "@/types/result";
 
@@ -43,6 +44,7 @@ export function libraryFailure(error: DbError, fallback = "SONORA could not reac
   }
   if (code === "42501" || text.includes("row-level security")) return fail("forbidden", "SONORA is not allowed to do that.");
   if (code === "28000" || text.includes("not_signed_in")) return fail("unauthenticated", "Your session has ended. Sign in again to continue.");
+  reportUnexpectedFailure("library", error, fallback);
   return fail("internal", fallback);
 }
 

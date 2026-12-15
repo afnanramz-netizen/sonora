@@ -7,6 +7,7 @@ import { MobileTabBar } from "@/components/layout/mobile-tab-bar";
 import { MusicPlayer } from "@/components/music/music-player";
 import { AuthProvider } from "@/components/providers/auth-provider";
 import { PlayerProvider } from "@/components/providers/player-provider";
+import { FeatureErrorBoundary } from "@/components/shared/feature-error-boundary";
 import { PageSkeleton } from "@/components/ui/skeleton";
 import { LiveConfigProvider } from "@/features/live-rooms/hooks/live-config";
 import { ChatProvider } from "@/features/messaging/chat-provider";
@@ -54,10 +55,16 @@ async function SignedInShell({ children }: { children: ReactNode }) {
                       <main id="main" className="mx-auto w-full max-w-[84rem] px-4 pt-6 pb-56 sm:px-8 lg:pb-36">
                         {children}
                       </main>
-                      <MusicPlayer />
-                      <PlayerChrome />
+                      <FeatureErrorBoundary name="shell.music_player">
+                        <MusicPlayer />
+                      </FeatureErrorBoundary>
+                      <FeatureErrorBoundary name="shell.player_chrome">
+                        <PlayerChrome />
+                      </FeatureErrorBoundary>
                       <MobileTabBar />
-                      <AchievementReveal />
+                      <FeatureErrorBoundary name="shell.achievement_reveal">
+                        <AchievementReveal />
+                      </FeatureErrorBoundary>
                     </div>
                   </SonoraPlayerProvider>
                 </CatalogMarksProvider>

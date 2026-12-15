@@ -14,6 +14,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { FormAlert } from "@/components/ui/form-alert";
 import { GlassCard } from "@/components/ui/glass-card";
 import { leaveRoomAction } from "@/features/live-rooms/actions";
+import { FeatureErrorBoundary } from "@/components/shared/feature-error-boundary";
+import { FeatureFailed } from "@/components/shared/feature-failed";
 import type { RoomLiveConfig } from "@/features/live-rooms/hooks/use-room-live";
 import { useRoomItemDetails } from "@/features/live-rooms/hooks/use-room-item-details";
 import { useRoomSessionStore } from "@/features/room-session/room-session-provider";
@@ -234,30 +236,40 @@ export function LiveRoomView({
       {/* Voice chat is part of the page here, so it can never cover the video (YouTube's rules). On
           other pages the shell shows a floating version while you are in voice. */}
       {session.voice ? (
-        <VoicePanel
-          controller={session.voice}
-          roomId={room.id}
-          roomName={room.name}
-          viewerId={viewer.id}
-          members={members}
-          roomClosed={closed}
-          placement="page"
-        />
+        <FeatureErrorBoundary
+          name="room.voice"
+          fallback={(retry) => <FeatureFailed className="mt-5" title="Voice chat stopped working" hint="The rest of the room is fine." onRetry={retry} />}
+        >
+          <VoicePanel
+            controller={session.voice}
+            roomId={room.id}
+            roomName={room.name}
+            viewerId={viewer.id}
+            members={members}
+            roomClosed={closed}
+            placement="page"
+          />
+        </FeatureErrorBoundary>
       ) : null}
 
       {/* Screen sharing: one quiet row until someone shares. It uses its own connections, so music and voice are untouched. */}
       {session.screen && session.voice ? (
-        <ScreenPanel
-          controller={session.screen}
-          voice={session.voice}
-          roomName={room.name}
-          viewerId={viewer.id}
-          members={members}
-          onlineIds={onlineIds}
-          presenceLive={presenceLive}
-          canModerate={canManage}
-          roomClosed={closed}
-        />
+        <FeatureErrorBoundary
+          name="room.screen"
+          fallback={(retry) => <FeatureFailed className="mt-3" title="Screen sharing stopped working" hint="The rest of the room is fine." onRetry={retry} />}
+        >
+          <ScreenPanel
+            controller={session.screen}
+            voice={session.voice}
+            roomName={room.name}
+            viewerId={viewer.id}
+            members={members}
+            onlineIds={onlineIds}
+            presenceLive={presenceLive}
+            canModerate={canManage}
+            roomClosed={closed}
+          />
+        </FeatureErrorBoundary>
       ) : null}
 
       <div className="mt-8 grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">

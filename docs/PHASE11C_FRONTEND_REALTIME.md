@@ -1,6 +1,6 @@
 # SONORA Phase 11C: frontend and real-time efficiency
 
-**Status:** built 2026-12-15 and waiting for your approval. **Nothing is committed or published.** This step changes **app code only: no migration, no setting, no new dependency, no new service.** Third of six steps of Phase 11 (see [PHASE11_AUDIT_AND_PLAN.md](PHASE11_AUDIT_AND_PLAN.md)); 11B was approved on 2026-12-15.
+**Status:** **Approved by you on 2026-12-15** ("Yes, approve 11C", after trying the live site). Built 2026-12-15. **Committed as `5d7dfc0` and pushed to `main` on 2026-12-15 (you said "Commit and push"); the deploy was seen live (a chunk with the new code is served) and the site answers normally. You tried the live site and said it works well; the two-account and real voice/screen checks listed in section 4 are still open.** This step changes **app code only: no migration, no setting, no new dependency, no new service.** Third of six steps of Phase 11 (see [PHASE11_AUDIT_AND_PLAN.md](PHASE11_AUDIT_AND_PLAN.md)); 11B was approved on 2026-12-15.
 
 ## 1. The short version
 

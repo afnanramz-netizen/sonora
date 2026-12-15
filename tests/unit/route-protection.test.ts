@@ -47,8 +47,17 @@ describe("API routes: every route checks who is asking", () => {
    * Public on purpose: nothing personal in the answer. Adding to this list needs a reason.
    * csp-report is called by browsers (never signed in, no cookies needed): it reads at most 8 KB,
    * keeps four harmless fields and always answers 204 (see its own tests).
+   * client-error is called by SONORA's own pages when something breaks (a sign-in page can break too): same-site only,
+   * 4 KB, every field checked and scrubbed again, one log line, always 204.
+   * health/ready answers only "ready" or "degraded" (database and sign-in service reachable), reads nothing personal.
    */
-  const PUBLIC_ROUTES = new Set(["src/app/api/health/route.ts", "src/app/api/v1/playback/clock/route.ts", "src/app/api/v1/csp-report/route.ts"]);
+  const PUBLIC_ROUTES = new Set([
+    "src/app/api/health/route.ts",
+    "src/app/api/health/ready/route.ts",
+    "src/app/api/v1/playback/clock/route.ts",
+    "src/app/api/v1/csp-report/route.ts",
+    "src/app/api/v1/client-error/route.ts",
+  ]);
   const GUARDED = /guardLibraryRequest|guardMusicRequest|guardSpotifyRequest|guardChatRequest|getAuthUser|handleCatalog(List|Status|Resolve)|handleArtist|handleArtistAlbums|handleAlbum/;
   const routes = filesUnder("src/app/api", /^route\.ts$/);
 
@@ -62,7 +71,7 @@ describe("API routes: every route checks who is asking", () => {
       it(`${label} is one of the public routes and carries no personal data`, () => {
         const text = read(route);
         expect(text).not.toMatch(/getAuthUser|createSupabase|cookies\(/);
-        if (route.endsWith("csp-report/route.ts")) expect(text).not.toMatch(/Response\.json|NextResponse\.json/); // never echoes anything back
+        if (route.endsWith("csp-report/route.ts") || route.endsWith("client-error/route.ts")) expect(text).not.toMatch(/Response\.json|NextResponse\.json/); // never echoes anything back
       });
       continue;
     }

@@ -10,8 +10,10 @@
  */
 import { fetchIceServers } from "@/features/voice/voice-controller";
 import type { LiveConfig } from "@/features/live-rooms/hooks/live-client";
+import { registerDiagnostics } from "@/lib/observability/diagnostics";
 import { captureSupport } from "@/lib/screen/capture-errors";
 
+import { screenReading } from "./diagnostics";
 import { ScreenEngine } from "./engine/screen-engine";
 import { SupabaseScreenBackend } from "./engine/supabase-backend";
 import type { ScreenEngineDeps, ScreenSnapshot } from "./engine/types";
@@ -52,6 +54,7 @@ export function supportedBrowser(): boolean {
 export class ScreenController {
   private engine: ScreenEngine | null = null;
   private stopEngineUpdates: (() => void) | null = null;
+  private stopDiagnostics: (() => void) | null = null;
   private readonly listeners = new Set<() => void>();
   private snapshot: ScreenControllerSnapshot;
   private activated = false;
@@ -87,6 +90,8 @@ export class ScreenController {
   activate(): void {
     if (this.activated) return;
     this.activated = true;
+    // Counts and states of screen sharing go into any error report made while it is active.
+    this.stopDiagnostics = registerDiagnostics("screen", () => screenReading(this.snapshot));
     if (this.snapshot.availability !== "ok") return;
     if (!supportedBrowser()) {
       this.update({ availability: "unsupported" });
@@ -176,6 +181,8 @@ export class ScreenController {
    * (the page keeps reading it), and a later activate() starts a fresh engine.
    */
   dispose(): void {
+    this.stopDiagnostics?.();
+    this.stopDiagnostics = null;
     this.stopEngineUpdates?.();
     this.stopEngineUpdates = null;
     this.engine?.dispose();

@@ -11,6 +11,7 @@ import {
   statusAfterGiveUp,
   type LiveStatus,
 } from "./live-status";
+import { reportError } from "@/lib/observability/report";
 import { toLivePlayback, type PlaybackRow } from "@/lib/rooms/mappers";
 import type { LivePlayback, RoomSnapshot } from "@/lib/rooms/types";
 
@@ -131,8 +132,13 @@ export function useRoomLive(initial: RoomSnapshot, config: RoomLiveConfig | null
           } else if (state === "CHANNEL_ERROR" || state === "TIMED_OUT" || state === "CLOSED") {
             setStatus((current) => statusAfterChannelState(state, everLive.current, current));
             setOnlineIds(new Set());
-            // The library keeps trying to rejoin; if it has not worked soon, say so honestly.
-            giveUpTimer.current = window.setTimeout(() => setStatus(statusAfterGiveUp), RECONNECT_GIVE_UP_MS);
+            // A first join that failed outright is worth knowing about (one report per page, however often it repeats).
+            if (!everLive.current) reportError(new Error("live_channel_failed"), "room.live", { state });
+            // The library keeps trying to rejoin; if it has not worked soon, say so honestly (and tell the logs).
+            giveUpTimer.current = window.setTimeout(() => {
+              setStatus(statusAfterGiveUp);
+              reportError(new Error("live_channel_gave_up"), "room.live", { state, everLive: everLive.current });
+            }, RECONNECT_GIVE_UP_MS);
           }
         });
 

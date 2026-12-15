@@ -4,6 +4,8 @@ import { Bell, BellOff, FolderOpen, Pin, Search, TriangleAlert, X } from "lucide
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useToast } from "@/components/providers/toast-provider";
+import { FeatureErrorBoundary } from "@/components/shared/feature-error-boundary";
+import { FeatureFailed } from "@/components/shared/feature-failed";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { messagePath } from "@/lib/messaging/text";
 import { messageSummary, shorten } from "@/lib/messaging/thread-state";
@@ -42,7 +44,15 @@ export interface ChatPanelProps {
  */
 export function ChatPanel(props: ChatPanelProps) {
   // A different room or conversation is a different chat: start it fresh.
-  return <ChatPanelInner key={scopeKey(props.scope)} {...props} />;
+  return (
+    <FeatureErrorBoundary
+      key={scopeKey(props.scope)}
+      name="chat.panel"
+      fallback={(retry) => <FeatureFailed title="The chat could not be shown" hint="Try again, or reload the page." onRetry={retry} />}
+    >
+      <ChatPanelInner {...props} />
+    </FeatureErrorBoundary>
+  );
 }
 
 type View = "chat" | "search" | "files";

@@ -403,6 +403,14 @@ Errors (as before): `not_signed_in`, `rate_limited` (54000; settings 60 a minute
 
 No route or signature changed. One value changed meaning: in `get_chat_summary()` (answer: `notifications`, `directUnread`, `rooms[{roomId, unread}]`) the unread numbers for a room and for a conversation **stop at 100** (`directUnread` is the sum of the per-conversation numbers); the screens show "99+" above 99 already. `search_messages`, `discover_rooms` and `discover_people` return exactly what they returned before.
 
+## 9q. Health and error reporting (Phase 11D)
+
+| Route | Who | What |
+| --- | --- | --- |
+| `GET /api/health` | anyone | `{ status: "ok", app }`. The app is running. Unchanged. |
+| `GET /api/health/ready` | anyone (uptime checks) | `{ status: "ready" }` with 200 when the database and the sign-in service answer, `{ status: "degraded" }` with 503 otherwise. **Nothing else is ever in the answer.** At most one real check per 10 seconds per server. |
+| `POST /api/v1/client-error` | SONORA's own pages (visitors too) | An error report from a browser: `{ where, name, code?, status?, digest?, message?, path?, context, diagnostics, online?, visible? }`. Same-site only, 4 KB, 30 a minute per address; every field is checked and scrubbed again; one log line is written; always `204` with an empty body. |
+
 ## 10. Music playback synchronization (Phase 10)
 
 All routes need a configured, licensed music provider. Until then they return `503 unavailable`.

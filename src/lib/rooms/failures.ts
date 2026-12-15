@@ -1,3 +1,4 @@
+import { reportUnexpectedFailure } from "@/lib/observability/failure";
 import { fail } from "@/lib/utils/result";
 import type { ActionFailure } from "@/types/result";
 
@@ -60,5 +61,6 @@ export function roomFailure(error: DatabaseError, fallback: string): ActionFailu
   if (error.code === "23514" || error.code === "23503" || error.code === "22023") {
     return fail("validation_failed", "That is not allowed. Check what you entered.");
   }
+  reportUnexpectedFailure("rooms", error, fallback);
   return fail("internal", fallback);
 }

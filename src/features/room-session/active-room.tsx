@@ -16,6 +16,7 @@ import { chooseVideoMode, dockSide, floatingVoiceVisible, isRoomPage, nextSlotIn
 import { RoomVideoWindow } from "./room-video-window";
 import { NO_COVER, type RoomLiveView, type RoomSessionEntry, type RoomSessionStore } from "./store";
 import { useMediaQuery } from "./use-media-query";
+import { FeatureErrorBoundary } from "@/components/shared/feature-error-boundary";
 import { useListeningBeat } from "@/features/insights/use-listening-beat";
 import { useRoomYouTube } from "./use-room-youtube";
 
@@ -155,33 +156,39 @@ export function ActiveRoom({
 
   return (
     <>
-      <ScreenSharingPill controller={screen} />
+      <FeatureErrorBoundary name="room.screen_pill">
+        <ScreenSharingPill controller={screen} />
+      </FeatureErrorBoundary>
       {source === "youtube" ? (
-        <RoomVideoWindow
-          mode={mode}
-          side={side}
-          slot={slot}
-          roomId={roomId}
-          roomName={snapshot.room.name}
-          onClose={video.actions.close}
-          boxRef={setBox}
-          compactScreen={compactScreen}
-          onDockEdge={setDockEdge}
-        />
+        <FeatureErrorBoundary name="room.video">
+          <RoomVideoWindow
+            mode={mode}
+            side={side}
+            slot={slot}
+            roomId={roomId}
+            roomName={snapshot.room.name}
+            onClose={video.actions.close}
+            boxRef={setBox}
+            compactScreen={compactScreen}
+            onDockEdge={setDockEdge}
+          />
+        </FeatureErrorBoundary>
       ) : null}
       {floatingVoice ? (
-        <VoicePanel
-          controller={voice}
-          roomId={roomId}
-          roomName={snapshot.room.name}
-          viewerId={viewerId}
-          members={snapshot.members}
-          roomClosed={closed}
-          placement="floating"
-          expanded={floatingExpanded}
-          onExpandedChange={setFloatingExpanded}
-          avoid={dockEdge}
-        />
+        <FeatureErrorBoundary name="room.voice_floating">
+          <VoicePanel
+            controller={voice}
+            roomId={roomId}
+            roomName={snapshot.room.name}
+            viewerId={viewerId}
+            members={snapshot.members}
+            roomClosed={closed}
+            placement="floating"
+            expanded={floatingExpanded}
+            onExpandedChange={setFloatingExpanded}
+            avoid={dockEdge}
+          />
+        </FeatureErrorBoundary>
       ) : null}
     </>
   );

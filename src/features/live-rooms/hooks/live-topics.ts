@@ -1,3 +1,5 @@
+import { registerDiagnostics } from "@/lib/observability/diagnostics";
+
 import { dropChannel, openLiveConnection, type LiveConfig, type LiveConnection } from "./live-client";
 
 /** The raw states Supabase's channel reports. */
@@ -105,6 +107,7 @@ export class TopicShare {
 }
 
 const topics = new TopicShare();
+registerDiagnostics("topics", () => topics.stats());
 
 /** See TopicShare. Uses this tab's shared live connection. */
 export function listenToTopic(config: LiveConfig, topic: string, listener: TopicListener): () => void {

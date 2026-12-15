@@ -1,5 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { registerDiagnostics } from "@/lib/observability/diagnostics";
+
 import { LiveShare } from "./live-share";
 
 export interface LiveConfig {
@@ -78,6 +80,7 @@ export async function createLiveConnection(config: LiveConfig): Promise<LiveConn
 }
 
 const shared = new LiveShare(createLiveConnection);
+registerDiagnostics("live", () => shared.diagnostics());
 
 /**
  * Takes a hold on this tab's shared live connection (opening it if nobody has yet).

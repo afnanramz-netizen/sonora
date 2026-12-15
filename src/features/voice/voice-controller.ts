@@ -10,8 +10,10 @@
  */
 import type { LiveConfig } from "@/features/live-rooms/hooks/live-client";
 import { FALLBACK_STUN_URLS } from "@/lib/voice/constants";
+import { registerDiagnostics } from "@/lib/observability/diagnostics";
 import { describeVoiceError } from "@/lib/voice/errors";
 
+import { voiceReading } from "./diagnostics";
 import { AudioOutput } from "./engine/audio-output";
 import { LevelMonitor } from "./engine/levels";
 import { peekVoiceParticipants, SupabaseVoiceBackend } from "./engine/supabase-backend";
@@ -57,6 +59,7 @@ export class VoiceController {
   private engine: VoiceEngine | null = null;
   private output: AudioOutput | null = null;
   private stopEngineUpdates: (() => void) | null = null;
+  private stopDiagnostics: (() => void) | null = null;
   private readonly listeners = new Set<() => void>();
   private snapshot: VoiceControllerSnapshot;
   private peekTimer: ReturnType<typeof setInterval> | undefined;
@@ -89,6 +92,9 @@ export class VoiceController {
 
   /** Runs once the page is showing: finds out whether this browser can do voice at all. */
   activate(): void {
+    // Counts and states of this room's voice go into any error report made while it is active.
+    this.stopDiagnostics?.();
+    this.stopDiagnostics = registerDiagnostics("voice", () => voiceReading(this.snapshot));
     if (this.config && (typeof RTCPeerConnection === "undefined" || !navigator.mediaDevices)) {
       if (this.snapshot.availability !== "unsupported") this.update({ availability: "unsupported" });
     }
@@ -231,6 +237,8 @@ export class VoiceController {
 
   /** The page (or the panel) is going away: leave voice, stop the microphone, drop everything. */
   dispose(): void {
+    this.stopDiagnostics?.();
+    this.stopDiagnostics = null;
     this.stopPeeking();
     this.stopEngineUpdates?.();
     this.stopEngineUpdates = null;

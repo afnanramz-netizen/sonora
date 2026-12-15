@@ -5,6 +5,8 @@ import { usePathname } from "next/navigation";
 import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { useToast } from "@/components/providers/toast-provider";
+import { FeatureErrorBoundary } from "@/components/shared/feature-error-boundary";
+import { FeatureFailed } from "@/components/shared/feature-failed";
 import type { ScreenControllerOverrides } from "@/features/screen/screen-controller";
 import type { VoiceControllerOverrides } from "@/features/voice/voice-controller";
 
@@ -61,7 +63,24 @@ export function RoomSessionProvider({ children, voiceOverrides, screenOverrides 
   return (
     <SessionContext.Provider value={store}>
       {children}
-      {entry ? <ActiveRoom key={entry.roomId} store={store} entry={entry} voiceOverrides={voiceOverrides} screenOverrides={screenOverrides} /> : null}
+      {entry ? (
+        // If the room's live part breaks (or its code cannot be fetched), the page and everything else keep working.
+        <FeatureErrorBoundary
+          key={entry.roomId}
+          name="room.session"
+          fallback={
+            <FeatureFailed
+              className="fixed inset-x-4 bottom-28 z-50 mx-auto max-w-md lg:bottom-24"
+              title="Live room tools stopped working"
+              hint="Music, chat and the page are fine. Reload to bring voice and live updates back."
+              onRetry={() => window.location.reload()}
+              retryLabel="Reload"
+            />
+          }
+        >
+          <ActiveRoom store={store} entry={entry} voiceOverrides={voiceOverrides} screenOverrides={screenOverrides} />
+        </FeatureErrorBoundary>
+      ) : null}
     </SessionContext.Provider>
   );
 }

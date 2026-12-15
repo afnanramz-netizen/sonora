@@ -4,6 +4,7 @@
  * server-only code, so both can be tested directly.
  */
 import { isValidTrackRef } from "@/lib/library/track-ref";
+import { reportUnexpectedFailure } from "@/lib/observability/failure";
 import { fail } from "@/lib/utils/result";
 import type { ActionFailure } from "@/types/result";
 
@@ -51,6 +52,7 @@ export function playlistFailure(error: DbError, fallback = "SONORA could not rea
   }
   if (code === "42501" || text.includes("row-level security")) return fail("forbidden", "SONORA is not allowed to do that.");
   if (code === "28000" || text.includes("not_signed_in")) return fail("unauthenticated", "Your session has ended. Sign in again to continue.");
+  reportUnexpectedFailure("playlists", error, fallback);
   return fail("internal", fallback);
 }
 

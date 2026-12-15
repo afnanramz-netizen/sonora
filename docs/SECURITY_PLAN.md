@@ -448,3 +448,7 @@ Note on the Supabase **publishable** key: it is meant to be public. It is safe *
 - Retention periods (section 12).
 - Malware scanning for uploads (section 8).
 - GIF service and its terms (Phase 7).
+
+## Logging and error reports (Phase 11D)
+
+Logs carry codes, counts and states only (src/lib/observability/redact.ts): a field whose name says secret or content is replaced whatever its value; a value that looks like a token, key, email or long opaque string is replaced; a sentence becomes "[text]"; an error's own message is kept only after secrets, emails, addresses, ids, quoted database values and web-address queries are removed, cut to 200 characters. `POST /api/v1/client-error` is public on purpose (a sign-in page can break), reads only same-site requests, 4 KB, 30 a minute per address, re-scrubs everything and writes one line; it is limited, not spoof-proof (the same-site check rests on a header a script can fake). `GET /api/health/ready` answers only "ready" or "degraded".

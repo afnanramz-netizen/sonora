@@ -35,6 +35,7 @@ import {
   type OutboxItem,
 } from "@/lib/messaging/thread-state";
 import type { ChatMessage, ThreadScope } from "@/lib/messaging/types";
+import { reportError } from "@/lib/observability/report";
 import type { OutgoingMedia } from "@/lib/messaging/thread-state";
 
 import type { DraftFile, ThreadBackend, ThreadEvents, UploadTransport } from "./types";
@@ -201,8 +202,8 @@ export class ThreadController {
     } catch (error) {
       if (epoch !== this.epoch) return;
       const failure = describeChatError(error);
-      // Something the person cannot act on: leave a note in the browser console for whoever looks into it.
-      if (failure.kind === "other") console.warn("[chat] the chat could not be opened", error);
+      // Something the person cannot act on: report it (redacted), so it is not only in one person's console.
+      if (failure.kind === "other") reportError(error, "chat.thread.open");
       this.update({ status: failure.kind === "not_set_up" ? "unavailable" : "error", error: failure.message });
     }
   }

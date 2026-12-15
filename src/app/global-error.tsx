@@ -1,5 +1,9 @@
 "use client";
 
+import { useEffect } from "react";
+
+import { reportError } from "@/lib/observability/report";
+
 import "./globals.css";
 
 /**
@@ -7,11 +11,16 @@ import "./globals.css";
  * whole document, so it has to provide its own <html> and <body>.
  */
 export default function GlobalError({
+  error,
   retry,
 }: {
   error: unknown;
   retry: () => void;
 }) {
+  useEffect(() => {
+    reportError(error, "route.global");
+  }, [error]);
+
   return (
     <html lang="en">
       <body className="flex min-h-dvh flex-col items-start justify-center bg-canvas px-8 font-sans text-ink antialiased">

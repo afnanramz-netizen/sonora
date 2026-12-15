@@ -8,6 +8,7 @@ import { AUTH_MESSAGES, classifyAuthError } from "@/lib/auth/errors";
 import { getEmailRedirectOrigin } from "@/lib/auth/origin";
 import { safeNextPath } from "@/lib/auth/redirect";
 import { getAuthUser } from "@/lib/auth/session";
+import { logEvent } from "@/lib/observability/log";
 import { clearAuthCookies, createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   changePasswordFormSchema,
@@ -135,7 +136,7 @@ export async function resendVerificationAction(
     }
     // Any other answer looks like success, so this cannot be used to probe for accounts.
     // The error CODE (never the address) is logged so the site owner can diagnose email setup.
-    console.warn("[auth] resend verification failed:", error.code ?? error.status ?? "unknown");
+    logEvent("warn", "auth_email_failed", { op: "resend_verification", code: error.code ?? error.status ?? "unknown" });
   }
   return {
     status: "success",
@@ -244,7 +245,7 @@ export async function requestPasswordResetAction(
     if (kind === "rate_limited" || kind === "email_rate_limited" || kind === "unavailable") {
       return errorState(AUTH_MESSAGES[kind], { values });
     }
-    console.warn("[auth] password reset request failed:", error.code ?? error.status ?? "unknown");
+    logEvent("warn", "auth_email_failed", { op: "password_reset", code: error.code ?? error.status ?? "unknown" });
   }
   // Same answer whether or not the address has an account.
   return {
