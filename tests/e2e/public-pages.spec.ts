@@ -8,7 +8,7 @@ import { auditInPage } from "./support/audit-in-page.js";
 test.use({ reducedMotion: "reduce" });
 
 /** Every page anyone can open without signing in. */
-export const PUBLIC_PAGES = ["/", "/login", "/signup", "/forgot-password", "/status"];
+export const PUBLIC_PAGES = ["/", "/login", "/signup", "/forgot-password", "/status", "/privacy", "/terms", "/community-guidelines", "/cookies", "/copyright", "/contact", "/account-deleted"];
 
 async function open(page: Page, path: string) {
   const problems: string[] = [];
@@ -75,6 +75,10 @@ for (const path of PUBLIC_PAGES) {
     });
 
     test("fits the screen: nothing sideways at any width from 320 to 1920 pixels", async ({ page }) => {
+      // Resizing re-draws the page, and the home page draws a 3D scene in software on a computer without a graphics chip
+      // (GitHub's test computers, a busy laptop). Under load one resize has taken over 30 seconds (Phase 12A), so this
+      // test gets the same longer allowance as the keyboard test.
+      test.setTimeout(90_000);
       await open(page, path);
       for (const width of [320, 390, 768, 1280, 1920]) {
         await page.setViewportSize({ width, height: 900 });

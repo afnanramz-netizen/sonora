@@ -6,6 +6,8 @@
  * the site is configured.
  */
 
+import { legalIsReadyForLaunch } from "./legal";
+
 export interface StatusEntry {
   readonly id: string;
   readonly title: string;
@@ -29,7 +31,7 @@ export const readyEntries: readonly StatusEntry[] = [
     id: "music",
     title: "Listening together",
     description:
-      "YouTube rooms play in sync for everyone (they are private by YouTube's rules). Spotify rooms share the queue while each person plays on their own Spotify Premium account. Search, library, playlists and a player work across both.",
+      "YouTube rooms are private (YouTube's rules): each person who switches on \"Follow the host\" has their own YouTube player started and steered to match the room. How close that is on real connections is still being measured. Spotify rooms share the queue while each person plays on their own Spotify Premium account, so they are not kept in step. Search, library, playlists and a player work across both.",
   },
   {
     id: "voice",
@@ -51,7 +53,7 @@ export const readyEntries: readonly StatusEntry[] = [
   },
 ];
 
-export const pendingEntries: readonly StatusEntry[] = [
+const allPendingEntries: readonly StatusEntry[] = [
   {
     id: "sonora-music",
     title: "SONORA Music",
@@ -68,8 +70,19 @@ export const pendingEntries: readonly StatusEntry[] = [
     description: "Notifications appear in the app only. There are no emails or push alerts for them yet.",
   },
   {
+    id: "legal",
+    title: "Legal documents are drafts",
+    description: "The Privacy Policy, Terms, Community Guidelines, Cookies and Copyright pages are written, but they are drafts waiting for a review. SONORA is not open to the public until they are final.",
+  },
+  {
     id: "scale",
     title: "Large crowds",
     description: "SONORA is being hardened for real use. It has not been load tested, so no capacity is promised yet.",
   },
 ];
+
+/**
+ * What is limited or missing. The note about the legal documents disappears by itself once the owner has filled in the operator facts
+ * and marked the documents reviewed (src/config/legal.ts), so the page never goes on saying they are drafts after they are not.
+ */
+export const pendingEntries: readonly StatusEntry[] = allPendingEntries.filter((entry) => entry.id !== "legal" || !legalIsReadyForLaunch());

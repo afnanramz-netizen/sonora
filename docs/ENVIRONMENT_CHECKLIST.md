@@ -6,6 +6,8 @@ Written 2026-12-15 (Phase 11F). Everything the live site depends on that is **no
 
 ## 1. Environment variables (Vercel and `.env.local`)
 
+From Phase 12A a **production build checks these before it publishes** and stops with a plain message if one is missing or wrong (rules in [ENVIRONMENTS.md](ENVIRONMENTS.md)). Names only, never values.
+
 | Name | Needed? | Secret? | What it is | If missing or wrong |
 | --- | --- | --- | --- | --- |
 | `NEXT_PUBLIC_APP_URL` | **Yes, for accounts** | No (public) | The site's own address, `https://...`, no trailing slash. Local: `http://localhost:3000`. | Links in emails and the sign-in return address are wrong. |
@@ -18,6 +20,7 @@ Written 2026-12-15 (Phase 11F). Everything the live site depends on that is **no
 | `YOUTUBE_REGION_CODE` | Optional | No | Two letters; the "most popular" chart. Default `US`. | Default used. |
 | `GIPHY_API_KEY` | Optional | **Yes** | For GIF search in chat. New keys are "beta" (about 100 searches an hour for the whole app). | The GIF tab says GIFs are not set up; emoji and stickers work. |
 | `CHAT_MAX_UPLOAD_MB` | Optional | No | 1 to 50 (the storage bucket's own ceiling is 50). Default 25. | Default used. |
+| `SONORA_ALLOW_INDEXING` | Launch day only | No | Exactly `true` lets search engines list the public pages (robots.txt, sitemap, the page tags). Anything else, or unset, keeps SONORA hidden from search. **Production only.** The build refuses it in a Preview. Needs a redeploy. | Hidden from search engines (the right state until launch is approved). |
 | `VOICE_STUN_URLS` | Optional | No | Comma-separated `stun:` addresses. Empty means Google's public STUN servers. | Public STUN is used. |
 | `VOICE_TURN_URLS` | **Strongly recommended before real use** | No | `turn:` / `turns:` addresses of a TURN relay. | **Voice and screen sharing cannot connect on strict networks** (some offices, schools, mobile carriers). I cannot see whether your Vercel project has these set. |
 | `VOICE_TURN_SECRET` | With a TURN relay (best) | **Yes** | A coturn shared secret; short-lived credentials are made per request. | Falls back to fixed credentials if given, else no relay. |

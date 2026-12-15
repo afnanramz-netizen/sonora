@@ -1,11 +1,13 @@
 "use client";
 
 import { Mail, User } from "lucide-react";
+import Link from "next/link";
 import { useActionState, useState, type FormEvent } from "react";
 
 import { FormAlert } from "@/components/ui/form-alert";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { TextField } from "@/components/ui/text-field";
+import { legalFacts } from "@/config/legal";
 import { signUpAction } from "@/features/auth/actions";
 import { fieldText, focusFirstError } from "@/features/auth/form-utils";
 import { firstErrors, signupFormSchema } from "@/lib/validation/forms";
@@ -114,10 +116,18 @@ export function SignupForm({ configured }: { configured: boolean }) {
             aria-describedby={errors.acceptTerms ? "terms-error" : undefined}
           />
           <span>
-            I agree to the terms and privacy notice.{" "}
-            <span className="text-ink-faint">
-              (Placeholder: the real documents are written before launch.)
-            </span>
+            I agree to the{" "}
+            <Link href="/terms" target="_blank" rel="noopener noreferrer" className="font-semibold text-accent-text underline underline-offset-2">
+              Terms of Service
+            </Link>{" "}
+            and the{" "}
+            <Link href="/privacy" target="_blank" rel="noopener noreferrer" className="font-semibold text-accent-text underline underline-offset-2">
+              Privacy Policy
+            </Link>
+            .
+            {legalFacts.review === "draft" ? (
+              <span className="block text-ink-faint">These documents are drafts until they have been reviewed, before launch.</span>
+            ) : null}
           </span>
         </label>
         {errors.acceptTerms ? (

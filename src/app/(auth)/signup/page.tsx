@@ -4,8 +4,9 @@ import Link from "next/link";
 import { isSupabaseConfigured } from "@/config/env.public";
 import { AuthShell } from "@/features/auth/components/auth-shell";
 import { SignupForm } from "@/features/auth/components/signup-form";
+import { publicPage } from "@/lib/seo/metadata";
 
-export const metadata: Metadata = { title: "Create your account" };
+export const metadata: Metadata = publicPage({ title: "Create your account", path: "/signup" });
 
 export default function SignupPage() {
   return (

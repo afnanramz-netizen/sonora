@@ -10,7 +10,10 @@ create schema auth;
 create table auth.users (
   id uuid primary key default gen_random_uuid(),
   email text,
-  raw_user_meta_data jsonb not null default '{}'::jsonb
+  raw_user_meta_data jsonb not null default '{}'::jsonb,
+  -- Real Supabase has both; the account export and the account deletion safeguard read them.
+  created_at timestamptz not null default now(),
+  last_sign_in_at timestamptz
 );
 -- Supabase's auth.uid() reads the signed-in user's id from the request's login token.
 create function auth.uid() returns uuid
@@ -30,6 +33,7 @@ create table storage.objects (
   bucket_id text references storage.buckets (id),
   name text not null,
   owner_id text,
+  created_at timestamptz default now(),
   -- Real Storage records the object's size and type here ({"size": 1234, "mimetype": "image/png"}).
   metadata jsonb
 );

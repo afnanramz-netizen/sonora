@@ -89,3 +89,16 @@ unset SONORA_DB_URL
 - **Recovery time** (how long it takes): **unknown.** I have never restored SONORA, so any number would be a guess.
 - **Not covered by anything here:** Supabase or Vercel account takeover (turn on two-step sign-in on both, and on GitHub), someone with a valid login deleting their own content (that is not a fault), and the content other people shared that you are not entitled to keep a copy of (a copy of chat files is a copy of private data).
 - **The first real test is yours to schedule:** do one export and one restore into the test project (Step 11E) and write the time and the counts in this file. Until then, treat this plan as written, not proven.
+
+## 7. Rehearsing a restore (on the TEST project, never with real people's data)
+
+A backup you have never restored is a hope, not a backup. The rehearsal uses **only test data**, so nobody's real information is copied anywhere. It needs the test project ([TEST_PROJECT.md](TEST_PROJECT.md)) and the Postgres tools from section 3.2. **I have not run any of this.**
+
+1. Put some data in the test project: sign up two test accounts by hand in an app pointed at it, make a room, send a message, upload a picture. (The automatic live tests delete their own accounts when they finish, so they leave nothing to back up.)
+2. Take the same two dumps as in section 3.2, but with the **test project's** connection string.
+3. Note the numbers: in the SQL Editor, `select count(*) from public.profiles; select count(*) from public.messages; select count(*) from public.rooms; select count(*) from auth.users;`.
+4. **Wipe the test data** (dashboard, Authentication, Users, delete them; the rows follow).
+5. Restore as in section 5, into the same test project.
+6. Run the same four counts. **They must match step 3.** Sign in with one of the restored accounts. Open the room. If the sign-in fails, the `auth` restore needs the extra care section 5 describes; write what happened.
+7. Record the date and the result here, and in [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md) (finding C1). Until a restore has worked once, the honest status is "export exists, restore unproven".
+

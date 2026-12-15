@@ -15,13 +15,13 @@ export default function AppNotFound() {
     <div className="mx-auto w-full max-w-3xl">
       <PageHeader
         title="Page not found"
-        description="That room or page does not exist in this preview, or it has moved."
+        description="That room or page does not exist, or it has moved."
       />
       <EmptyState
         className="mt-10"
         icon={<Compass className="size-6" />}
         title="Nothing here"
-        description="Rooms in this preview are sample content. Pick one that exists from the list, or head back home."
+        description="Pick a room that exists from the list, or head back home."
         action={
           <div className="flex flex-wrap justify-center gap-3">
             <Link href="/rooms" className={buttonClasses({ size: "lg" })}>

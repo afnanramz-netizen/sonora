@@ -14,9 +14,9 @@ import { cn } from "@/lib/utils/cn";
 import type { UserSummary } from "@/types/content";
 
 /**
- * Small interface previews for the landing page, built from the real
- * components. They show what each feature is meant to feel like; none of them
- * connects to anything.
+ * Small illustrations for the landing page, built from the real components.
+ * They show what each feature looks like; none of them connects to anything,
+ * and every person and song in them is made up. The frame says so out loud.
  */
 
 function PreviewFrame({ label, children }: { label: string; children: ReactNode }) {
@@ -26,6 +26,7 @@ function PreviewFrame({ label, children }: { label: string; children: ReactNode 
         {label}
       </Badge>
       {children}
+      <p className="mt-5 text-xs text-ink-faint">Made-up people and songs, for illustration.</p>
     </GlassCard>
   );
 }
@@ -39,7 +40,7 @@ export function ListeningPreview() {
   if (!track) return null;
 
   return (
-    <PreviewFrame label="Preview">
+    <PreviewFrame label="Illustration">
       <div className="flex items-center gap-4">
         <div className="size-20 shrink-0 overflow-hidden rounded-card sm:size-24">
           <CoverArt spec={track.cover} />
@@ -49,7 +50,7 @@ export function ListeningPreview() {
           <p className="truncate text-sm text-ink-muted">{track.artistName}</p>
           <div className="mt-2 flex items-center gap-2">
             <AvatarGroup users={listeners} size="xs" max={3} />
-            <span className="text-xs font-semibold text-accent-text">In sync</span>
+            <span className="text-xs font-semibold text-accent-text">Following the host</span>
           </div>
         </div>
       </div>
@@ -58,7 +59,7 @@ export function ListeningPreview() {
         <button
           type="button"
           onClick={() => setPlaying((value) => !value)}
-          aria-label={playing ? "Pause preview" : "Play preview"}
+          aria-label={playing ? "Pause the illustration" : "Play the illustration"}
           aria-pressed={playing}
           className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[image:var(--btn-bg)] text-[color:var(--btn-ink)] shadow-[var(--btn-shadow)] transition-transform active:scale-95"
         >
@@ -79,8 +80,8 @@ export function VoicePreview() {
   const muted = new Set(["u-mike", "u-david"]);
 
   return (
-    <PreviewFrame label="Preview">
-      <p className="text-sm font-semibold text-ink-muted">Voice channel · 6 people</p>
+    <PreviewFrame label="Illustration">
+      <p className="text-sm font-semibold text-ink-muted">Voice chat · 6 people</p>
       <ul className="mt-5 grid grid-cols-3 gap-4">
         {names.map((id) => {
           const user = getUser(id);
@@ -110,7 +111,7 @@ export function VoicePreview() {
 
 export function ScreenSharePreview() {
   return (
-    <PreviewFrame label="Preview">
+    <PreviewFrame label="Illustration">
       <div className="overflow-hidden rounded-card border border-border-strong bg-canvas-2/80">
         <div className="flex items-center gap-1.5 border-b border-border px-4 py-2.5">
           <span className="size-2.5 rounded-full bg-danger/70" />
@@ -132,7 +133,7 @@ export function ScreenSharePreview() {
       </div>
       <div className="mt-4 flex items-center justify-between gap-3">
         <p className="flex items-center gap-2 text-sm font-semibold text-ink">
-          <Avatar name="Sarah Chen" hue={330} size="xs" /> Sarah is sharing
+          <Avatar name="Sarah Chen" hue={330} size="xs" /> Someone is sharing
         </p>
         <span className="inline-flex h-9 items-center gap-2 rounded-full border border-danger/45 bg-danger/10 px-4 text-xs font-bold text-danger">
           <Square className="size-3 fill-current" aria-hidden="true" /> Stop sharing
@@ -145,7 +146,7 @@ export function ScreenSharePreview() {
 export function DiscoverPreview() {
   const picks = trackViews.slice(0, 6);
   return (
-    <PreviewFrame label="Preview">
+    <PreviewFrame label="Illustration">
       <ul className="grid grid-cols-3 gap-3">
         {picks.map((track) => (
           <li key={track.id}>
@@ -156,6 +157,34 @@ export function DiscoverPreview() {
             <p className="truncate text-[11px] text-ink-faint">{track.artistName}</p>
           </li>
         ))}
+      </ul>
+    </PreviewFrame>
+  );
+}
+
+export function ChatPreview() {
+  return (
+    <PreviewFrame label="Illustration">
+      <ul className="space-y-3" aria-label="Example conversation">
+        <li className="flex items-end gap-2.5">
+          <Avatar name="Ava Lindqvist" hue={200} size="sm" />
+          <p className="max-w-[78%] rounded-2xl rounded-bl-md border border-border bg-ink/5 px-3.5 py-2 text-sm text-ink">Did you hear the new one from the playlist?</p>
+        </li>
+        <li className="flex flex-row-reverse items-end gap-2.5">
+          <Avatar name="Ben Okafor" hue={20} size="sm" />
+          <p className="max-w-[78%] rounded-2xl rounded-br-md border border-accent/30 bg-accent/10 px-3.5 py-2 text-sm text-ink">Adding it to the queue right now.</p>
+        </li>
+        <li className="flex items-end gap-2.5">
+          <Avatar name="Ava Lindqvist" hue={200} size="sm" />
+          <div>
+            <p className="rounded-2xl rounded-bl-md border border-border bg-ink/5 px-3.5 py-2 text-sm text-ink">Perfect. Turn it up.</p>
+            <span className="mt-1.5 inline-flex h-7 items-center gap-1 rounded-full border border-accent/40 bg-accent/15 px-2 text-xs font-semibold text-ink">
+              <span aria-hidden="true">🔥</span>
+              <span>2</span>
+              <span className="sr-only">reactions</span>
+            </span>
+          </div>
+        </li>
       </ul>
     </PreviewFrame>
   );

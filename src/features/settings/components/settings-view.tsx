@@ -22,6 +22,7 @@ import { THEME_LABELS } from "@/lib/theme/theme";
 
 import { SignOutForm } from "@/features/auth/components/sign-out-button";
 import { formatMemberSince } from "@/lib/profiles/profile";
+import { DeleteAccountPanel, YourDataPanel } from "@/features/account/components/account-data-section";
 import { useDemoSettings } from "../settings-store";
 import type { SettingsTab } from "../tabs";
 import { ChatNotificationSettings } from "@/features/messaging/components/chat-notification-settings";
@@ -150,14 +151,17 @@ export function SettingsView({
                     Sign out of all devices
                   </Button>
                 </SignOutForm>
-                <Button variant="danger" disabled>
-                  Delete account · coming soon
-                </Button>
               </div>
               <p className="text-xs text-ink-faint">
                 &ldquo;Sign out&rdquo; ends this browser&apos;s session. &ldquo;All devices&rdquo; ends every session of
                 your account, including this one.
               </p>
+            </Section>
+            <Section title="Your data" description="Take a copy with you.">
+              <YourDataPanel />
+            </Section>
+            <Section title="Delete account" description="Permanent. Please read what it removes first.">
+              <DeleteAccountPanel username={profile.username} />
             </Section>
           </>
         ) : null}
@@ -204,7 +208,7 @@ export function SettingsView({
         ) : null}
 
         {tab === "audio" ? (
-          <Section title="Audio" description="These shape the demo player. No sound plays in this preview.">
+          <Section title="Audio" description="Saved on this device. Volume inside a room is set in the room itself, and the switches below do not change playback yet.">
             <div>
               <p className="mb-2 text-sm font-semibold text-ink">Default volume: {Math.round(state.volume * 100)}%</p>
               <Slider

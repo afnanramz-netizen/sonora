@@ -1,0 +1,7 @@
+{
+  "_about": "Which addresses are PRODUCTION. Both are public (they are in every browser). Used by the build check (config/environment-check.ts) so a preview or a local copy can never quietly use the production database, and a production build cannot point at the wrong project. Change appUrl in the same change as a custom domain.",
+  "production": {
+    "appUrl": "https://sonora-qyc5.vercel.app",
+    "supabaseUrl": "https://ubrpazagxyprgfvjqsff.supabase.co"
+  }
+}

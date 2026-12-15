@@ -1,6 +1,6 @@
 "use client";
 
-import { Ban, Check, Clock, Loader2, MoreHorizontal, UserCheck, UserMinus, UserPlus, UserRoundPlus, UserRoundX } from "lucide-react";
+import { Ban, Check, Clock, Flag, Loader2, MoreHorizontal, UserCheck, UserMinus, UserPlus, UserRoundPlus, UserRoundX } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { sendFriendRequestAction, removeFriendshipAction, respondFriendRequestAction } from "@/features/friends/actions";
 import { MessageFriendButton } from "@/features/messaging/components/message-friend-button";
+import { reportPersonAction } from "@/features/reports/actions";
+import { ReportDialog } from "@/features/reports/components/report-dialog";
 import type { ActionResult } from "@/types/result";
 import type { FullProfile, LimitedProfile } from "@/lib/social/types";
 
@@ -103,6 +105,7 @@ export function MoreMenu({ subject, canRemoveFriend = false }: { subject: Subjec
   const { run, working } = useProfileAction();
   const [open, setOpen] = useState(false);
   const [confirm, setConfirm] = useState<"block" | "unfriend" | null>(null);
+  const [reporting, setReporting] = useState(false);
 
   return (
     <div className="relative">
@@ -117,12 +120,24 @@ export function MoreMenu({ subject, canRemoveFriend = false }: { subject: Subjec
               <UserMinus className="size-4 text-ink-muted" aria-hidden="true" /> Remove friend
             </button>
           ) : null}
+          <button role="menuitem" type="button" onClick={() => { setOpen(false); setReporting(true); }} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-ink hover:bg-ink/10">
+            <Flag className="size-4 text-ink-muted" aria-hidden="true" /> Report {subject.displayName}
+          </button>
           <button role="menuitem" type="button" onClick={() => { setOpen(false); setConfirm("block"); }} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-danger hover:bg-danger/10">
             <Ban className="size-4" aria-hidden="true" /> Block {subject.displayName}
           </button>
         </div>
       ) : null}
 
+      <ReportDialog
+        open={reporting}
+        onClose={() => setReporting(false)}
+        subject="person"
+        title={`Report ${subject.displayName}`}
+        description="Tell us what is wrong. A person reads every report. They are not told it was you, and nothing happens to them automatically."
+        thanks="Thank you. A person will read it. You can also block them from this menu."
+        send={({ reason, details }) => reportPersonAction({ userId: subject.id, reason, details })}
+      />
       <ConfirmDialog
         open={confirm === "block"}
         onClose={() => setConfirm(null)}
