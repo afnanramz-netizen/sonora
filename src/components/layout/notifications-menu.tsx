@@ -1,26 +1,20 @@
 "use client";
 
-import { AtSign, Bell, CheckCheck, MessageCircle, Radio, SmilePlus, type LucideIcon } from "lucide-react";
+import { Bell, CheckCheck } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 
-import { RelativeTime } from "@/components/ui/relative-time";
 import { useInbox } from "@/features/messaging/chat-provider";
-import { describeNotification } from "@/lib/messaging/notifications";
-import type { NotificationKind } from "@/lib/messaging/types";
-import { cn } from "@/lib/utils/cn";
 
-const kindIcons: Record<NotificationKind, LucideIcon> = {
-  direct_message: MessageCircle,
-  room_message: Radio,
-  mention: AtSign,
-  reaction: SmilePlus,
-};
+import { NotificationRow } from "./notification-row";
+
 
 /**
  * The bell. Real notifications: private messages, room messages (rolled into one
- * line per room), @mentions and reactions, kept in your account and shared by
+ * line per room), @mentions, reactions, new followers, achievements, feed
+ * reactions, joins and reports for rooms you run and (if you switch them on) room
+ * suggestions, kept in your account and shared by
  * every tab you have open. It is a disclosure: the button opens a panel that
  * closes on Escape or a click outside it.
  */
@@ -114,41 +108,22 @@ export function NotificationsMenu() {
           ) : items.length === 0 ? (
             <div className="px-3 py-8 text-center">
               <p className="font-display text-xl text-ink">You are all caught up</p>
-              <p className="mt-1 text-sm leading-6 text-ink-muted">Messages, mentions and reactions will show up here.</p>
+              <p className="mt-1 text-sm leading-6 text-ink-muted">Messages, mentions, reactions, new followers and achievements will show up here.</p>
             </div>
           ) : (
             <ul className="max-h-96 space-y-1 overflow-y-auto">
-              {items.map((item) => {
-                const Icon = kindIcons[item.kind];
-                const isRead = item.readAt !== null;
-                const text = describeNotification(item);
-                return (
-                  <li key={item.id}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setOpen(false);
-                        if (!isRead) void controller.markRead([item.id]);
-                        router.push(text.href);
-                      }}
-                      className={cn("flex w-full gap-3 rounded-control p-3 text-left transition-colors hover:bg-ink/10 focus-visible:bg-ink/10", !isRead && "bg-accent/10")}
-                    >
-                      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-ink/10 text-accent-text">
-                        <Icon className="size-4" aria-hidden="true" />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-sm leading-5 font-semibold text-ink">
-                          {text.title}
-                          {!isRead ? <span className="sr-only"> (unread)</span> : null}
-                        </span>
-                        {text.body ? <span className="mt-0.5 block truncate text-xs text-ink-muted">{text.body}</span> : null}
-                        <RelativeTime iso={item.createdAt} className="mt-1 block text-[11px] font-medium text-ink-faint" />
-                      </span>
-                      {!isRead ? <span className="mt-1.5 size-2 shrink-0 rounded-full bg-accent" aria-hidden="true" /> : null}
-                    </button>
-                  </li>
-                );
-              })}
+              {items.map((item) => (
+                <li key={item.id}>
+                  <NotificationRow
+                    item={item}
+                    onOpen={(note, href) => {
+                      setOpen(false);
+                      if (note.readAt === null) void controller.markRead([note.id]);
+                      router.push(href);
+                    }}
+                  />
+                </li>
+              ))}
             </ul>
           )}
 

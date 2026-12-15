@@ -432,6 +432,9 @@ describe("the inbox connection", () => {
     await s.backend.markNotificationsRead(null);
     expect((await s.backend.preferences()).roomMessages).toBe(false);
     await s.backend.setPreferences({ mentions: false });
+    await s.backend.setPreferences({ follows: false, recommendations: true });
+    await s.backend.setPreferences({ achievements: false, community: false });
+    await s.backend.setPreferences({ recommendations: false });
     await s.backend.touchPresence();
     await s.backend.search("hello", { roomId: ROOM }, 40);
     await s.backend.sharedFiles({ kind: "conversation", conversationId: CONVERSATION }, null);
@@ -439,7 +442,13 @@ describe("the inbox connection", () => {
     expect(byName("list_conversations")).toEqual([{ p_search: "be", p_limit: 50 }]);
     expect(byName("get_or_create_conversation")).toEqual([{ p_other: OTHER }]);
     expect(byName("mark_notifications_read")).toEqual([{ p_ids: ["n1"] }, { p_ids: null }]);
-    expect(byName("set_notification_preferences")).toEqual([{ p_direct_messages: null, p_room_messages: null, p_mentions: false, p_reactions: null }]);
+    // The four newer switches are sent only when one of them was changed.
+    expect(byName("set_notification_preferences")).toEqual([
+      { p_direct_messages: null, p_room_messages: null, p_mentions: false, p_reactions: null },
+      { p_direct_messages: null, p_room_messages: null, p_mentions: null, p_reactions: null, p_follows: false, p_recommendations: true },
+      { p_direct_messages: null, p_room_messages: null, p_mentions: null, p_reactions: null, p_achievements: false, p_community: false },
+      { p_direct_messages: null, p_room_messages: null, p_mentions: null, p_reactions: null, p_recommendations: false }, // "off" is sent too
+    ]);
     expect(byName("search_messages")).toEqual([{ p_query: "hello", p_room_id: ROOM, p_conversation_id: null, p_before_seq: 40, p_limit: 20 }]);
     expect(byName("list_shared_files")).toEqual([{ p_room_id: null, p_conversation_id: CONVERSATION, p_before_seq: null, p_limit: 20 }]);
     for (const [, args] of s.rpc.mock.calls) expect(Object.keys(args ?? {}).some((key) => /user|sender|owner/i.test(key) && key !== "p_other")).toBe(false);

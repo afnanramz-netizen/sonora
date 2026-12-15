@@ -568,6 +568,17 @@ File: `supabase/migrations/20261214260000_listening_record.sql`. Safe to run twi
 - **New tables (RLS on, no policy, no browser rights):** `listening_sessions` (page id, room kept as null if deleted, source youtube/spotify, `last_beat_at`, `last_ok`, credited / shared / night seconds, `qualified_at`), `listening_days` (`user_id`, `day`, `source` primary key; seconds, shared, night, qualifying sessions), `listening_tracks` (`user_id`, `day`, `provider`, `track_id`; id format checked), `listening_companions` (`user_id`, `day`, `other_user_id`; not self). All delete with the account.
 - **Functions** (all `security definer`, empty `search_path`; signed-in only): `listening_heartbeat`, `get_listening_summary`, `get_listening_top_tracks`, `clear_my_listening_history`, `get_my_time_zone`, `set_my_time_zone`. **Helper** (browsers cannot call it): `valid_time_zone`.
 
+## Phase 10F additions (migration 18, built 2026-12-15, **run on the live project 2026-12-15 and read back from the dashboard**)
+
+File: `supabase/migrations/20261214300000_notifications.sql`. Safe to run twice; run it after migrations 1 to 17. Full reasoning and the rules in [PHASE10F_NOTIFICATIONS.md](PHASE10F_NOTIFICATIONS.md).
+
+- **New columns on `notifications`:** `event_id` (a feed item; removed with it), `subject_room_id` (the room a suggestion is about; removed with it), `code` (a short word: shape-checked). The allowed `kind` values grow from four to ten (`follow`, `achievement`, `feed_reaction`, `room_report`, `room_join`, `recommendation`). Two small indexes.
+- **New columns on `notification_preferences`:** `follows`, `achievements`, `community` (default true), `recommendations` (default **false**), `recommend_checked_at`.
+- **Functions replaced** (same names): `get_notification_preferences` (eight switches), `set_notification_preferences` (the four-argument version is dropped; the new one has eight optional arguments, so old calls resolve to it), `list_notifications` (four more fields), `touch_presence` (same, plus the hourly suggestion look inside its own safety net).
+- **New internal functions** (browsers cannot call them): `notification_allowed`, `notify_user`, `recommend_room_if_due`, five makers `notify_after_follow` / `achievement` / `feed_reaction` / `report` / `join`, three clean-ups `notify_after_event_hidden` / `room_change` / `block`.
+- **New triggers (8):** `notify_on_follow` (`user_follows`), `notify_on_achievement` (`user_achievements`), `notify_on_feed_reaction` (`activity_reactions`), `notify_on_report` (`room_reports`), `notify_on_join` (`room_events`, joined only), `notify_on_event_hidden` (`activity_events`), `notify_on_room_change` (`rooms`: closed or made private), `notify_on_block` (`user_blocks`).
+- **No new table, no new policy, no storage or environment change.**
+
 ## Phase 10E additions (migration 17, built 2026-12-15, **run on the live project 2026-12-15 and read back from the dashboard**)
 
 File: `supabase/migrations/20261214290000_discovery.sql`. Safe to run twice; run it after migrations 1 to 16. Full reasoning and the rules in [PHASE10E_DISCOVERY.md](PHASE10E_DISCOVERY.md).

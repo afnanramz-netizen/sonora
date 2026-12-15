@@ -386,6 +386,15 @@ Note on the Supabase **publishable** key: it is meant to be public. It is safe *
 - **Search text is cleaned:** `%` and `_` are ordinary characters, control characters become spaces, text is cut at 60, the genre filter is exact.
 - **Known gaps:** no moderation console or automatic action on reports (you read them in the dashboard); the people search reads every profile (fine now, would need an index at scale); old reports are never cleaned up.
 
+### 14t. Notifications for the social features (Phase 10F)
+
+- **Nobody can forge or change a notification.** Browsers have no rights to `notifications` or `notification_preferences`; lines are written only by database triggers (follow, achievement, feed reaction, report, join) and the internal `recommend_room_if_due`, none callable by browsers (tested with privilege checks and by trying to write and call). A test forbids any app code from reading the tables or calling those functions.
+- **Reports never name the reporter.** The line carries no person at all, and the wording cannot show one; reports reach only the room's host and moderators.
+- **Blocks and privacy hold:** nothing is made about yourself or between people who blocked each other (either direction), and blocking removes the earlier follow, feed-reaction and join lines between the pair. A room suggestion names a friend's presence only as a count, only for friends whose own activity choice lets you see them, and only for a public, open room whose host has no block with you; the room's name is returned only while it is public and open.
+- **Anti-spam:** one unread line per group (a count up to 999), a one-hour follow de-duplication, one suggestion per 24 hours looked for at most hourly, the same room not again for 30 days, suggestions off by default, a switch per kind, settings changes 60 a minute.
+- **Failures are contained:** every maker and clean-up trigger swallows its own errors, so a follow, unlock, reaction, report or join can never be undone or blocked by a notification fault (tested by making the notification code crash); the suggestion look sits inside the presence ping's own safety net.
+- **Known gaps:** in-app only (no email or push); old notifications are kept; a feed-reaction line names the reactor.
+
 ## 15. Browser security headers and CSP
 
 - Built now: `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`, `Permissions-Policy` (camera, geolocation and payment off; microphone and display capture for our own origin only).

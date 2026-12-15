@@ -379,6 +379,18 @@ Errors (codes in the message, shown as plain sentences): `invalid_reason`, `inva
 
 Changed contracts: `rooms.tags` (text array, at most five, lower-case; the host may set it with the existing room insert and update). `discover_rooms` returns more columns than before.
 
+## 9n. Notifications for the social features (Phase 10F)
+
+No new HTTP route. The bell and the settings keep using the existing chat functions, extended:
+
+- `list_notifications(limit, before)` now returns, per item, `kind` (ten values: the four chat kinds `direct_message`, `room_message`, `mention`, `reaction`, and `follow`, `achievement`, `feed_reaction`, `room_report`, `room_join`, `recommendation`), and four new fields: `code` (the achievement code, the report reason, or why a room is suggested: `friends` or `tags`), `eventId` (the feed item reacted to), `subjectRoomId` and `subjectRoomName` (the room a suggestion is about; the name only while that room is public and open). Older fields are unchanged. The app drops a kind it does not know.
+- `get_notification_preferences()` returns eight switches: `directMessages`, `roomMessages`, `mentions`, `reactions` (now also covers feed reactions), `follows`, `achievements`, `community` (joins and reports for rooms you run), `recommendations` (default **off**).
+- `set_notification_preferences(...)` takes eight optional values (`p_direct_messages`, `p_room_messages`, `p_mentions`, `p_reactions`, `p_follows`, `p_achievements`, `p_community`, `p_recommendations`; null leaves one as it is). A call with only the old four still works. The app sends the four newer values only when one of them changed, so it also works against a server without migration 18.
+- `touch_presence()` is unchanged to callers; inside its own safety net it may now make one room suggestion (opt-in, at most one a day, looked for at most hourly).
+- Nothing creates a notification except database triggers and that one function; browsers cannot call `notify_user`, `notification_allowed` or `recommend_room_if_due`.
+
+Errors (as before): `not_signed_in`, `rate_limited` (54000; settings 60 a minute).
+
 ## 10. Music playback synchronization (Phase 10)
 
 All routes need a configured, licensed music provider. Until then they return `503 unavailable`.

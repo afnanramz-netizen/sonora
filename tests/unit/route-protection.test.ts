@@ -319,3 +319,21 @@ describe("discovery code (rooms, tags, reports and people)", () => {
     expect(read("src/components/layout/mobile-tab-bar.tsx")).toContain('item.href !== "/people"');
   });
 });
+
+describe("notification code (the bell and its switches)", () => {
+  const files = filesUnder("src", /\.tsx?$/);
+
+  it("never reads or writes the notification tables directly: only through database functions", () => {
+    for (const file of files) expect(read(file), file).not.toMatch(/\.from\(["'](notifications|notification_preferences)["']\)/);
+  });
+
+  it("cannot make, forge or change a notification: nothing in the app calls the functions that write them", () => {
+    for (const file of files) expect(read(file), file).not.toMatch(/notify_user|notification_allowed|recommend_room_if_due|notify_after_/);
+  });
+
+  it("only lists, marks read and reads or sets your own switches", () => {
+    const calls = new Set(files.flatMap((file) => [...read(file).matchAll(/\.rpc\(\s*["']([a-z_]*notification[a-z_]*)["']/g)].map((match) => match[1])));
+    expect([...calls].sort()).toEqual(["get_notification_preferences", "list_notifications", "mark_notifications_read", "set_notification_preferences"]);
+  });
+});
+

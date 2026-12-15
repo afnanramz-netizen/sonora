@@ -33,6 +33,10 @@ const note = (id: string, extra: Partial<ChatNotification> = {}): ChatNotificati
   conversationId: null,
   messageId: null,
   messageSeq: null,
+  code: null,
+  eventId: null,
+  subjectRoomId: null,
+  subjectRoomName: null,
   ...extra,
 });
 
@@ -277,7 +281,7 @@ describe("preferences", () => {
   it("loads them and changes one at a time, undoing a change that could not be saved", async () => {
     const s = await ready();
     await s.controller.loadPreferences();
-    expect(s.snap().preferences).toEqual({ directMessages: true, roomMessages: true, mentions: true, reactions: true });
+    expect(s.snap().preferences).toEqual({ directMessages: true, roomMessages: true, mentions: true, reactions: true, follows: true, achievements: true, community: true, recommendations: false, extended: false });
     const saving = s.controller.setPreference("roomMessages", false);
     expect(s.snap().preferences!.roomMessages).toBe(false);
     await saving;
@@ -285,6 +289,18 @@ describe("preferences", () => {
     s.backend.prefError = { message: "rate_limited" };
     await s.controller.setPreference("mentions", false);
     expect(s.snap().preferences!.mentions).toBe(true);
+    expect(s.snap().notice).toMatch(/not saved/);
+  });
+
+  it("changes one of the newer switches the same way", async () => {
+    const s = await ready();
+    await s.controller.loadPreferences();
+    await s.controller.setPreference("recommendations", true);
+    expect(s.snap().preferences!.recommendations).toBe(true);
+    expect(s.backend.prefCalls).toEqual([{ recommendations: true }]);
+    s.backend.prefError = { message: "rate_limited" };
+    await s.controller.setPreference("follows", false);
+    expect(s.snap().preferences!.follows).toBe(true);
     expect(s.snap().notice).toMatch(/not saved/);
   });
 

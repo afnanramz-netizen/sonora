@@ -1,7 +1,11 @@
+import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
 
 import { describeChatError } from "@/lib/messaging/errors";
 import {
+  NOTIFICATION_KINDS,
+  SOCIAL_PREFERENCE_KEYS,
   parseConversations,
   parseFiles,
   parseMessage,
@@ -65,9 +69,41 @@ describe("parsing conversations, notifications and counts", () => {
     expect(parseSummary(null)).toEqual({ notifications: 0, directUnread: 0, rooms: {} });
   });
 
+  it("reads the newer fields of a notification, and ignores them when an older server sends none", () => {
+    const base = { id: "22222222-2222-4222-8222-222222222222", kind: "recommendation", count: 1, preview: "jazz", createdAt: "2026-12-15T10:00:00Z", readAt: null, actor: null, roomId: null, conversationId: null, messageId: null };
+    const full = parseNotifications({ items: [{ ...base, code: "tags", eventId: null, subjectRoomId: "33333333-3333-4333-8333-333333333333", subjectRoomName: "Smooth Jazz" }] }).items[0]!;
+    expect(full).toMatchObject({ code: "tags", subjectRoomId: "33333333-3333-4333-8333-333333333333", subjectRoomName: "Smooth Jazz", eventId: null });
+    const old = parseNotifications({ items: [{ ...base, kind: "room_message" }] }).items[0]!;
+    expect(old).toMatchObject({ code: null, eventId: null, subjectRoomId: null, subjectRoomName: null });
+    expect(parseNotifications({ items: [{ ...base, subjectRoomId: "not-an-id" }] }).items).toEqual([]);
+    expect(parseNotifications({ items: [{ ...base, eventId: "not-an-id" }] }).items).toEqual([]);
+    expect(parseNotifications({ items: [{ ...base, eventId: "44444444-4444-4444-8444-444444444444" }] }).items[0]!.eventId).toBe("44444444-4444-4444-8444-444444444444");
+    for (const kind of ["follow", "achievement", "feed_reaction", "room_report", "room_join", "recommendation"]) expect(parseNotifications({ items: [{ ...base, kind }] }).items, kind).toHaveLength(1);
+    expect(parseNotifications({ items: [{ ...base, kind: "advert" }] }).items).toEqual([]);
+  });
+
+  it("knows exactly the kinds the database allows", () => {
+    const sql = readFileSync("supabase/migrations/20261214300000_notifications.sql", "utf8");
+    const match = sql.match(/add constraint notifications_kind check \(\s*kind in \(([^)]*)\)/);
+    const kinds = [...(match?.[1] ?? "").matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
+    expect(kinds.sort()).toEqual([...NOTIFICATION_KINDS].sort());
+  });
+
+  it("reads the four newer switches, and says when the server does not know them", () => {
+    const all = { directMessages: true, roomMessages: true, mentions: true, reactions: false, follows: false, achievements: true, community: false, recommendations: true };
+    expect(parsePreferences(all)).toEqual({ ...all, extended: true });
+    const flipped = { directMessages: false, roomMessages: false, mentions: false, reactions: false, follows: false, achievements: false, community: false, recommendations: true };
+    expect(parsePreferences(flipped)).toEqual({ ...flipped, extended: true });
+    expect(parsePreferences({ ...all, follows: true, achievements: true, community: true, recommendations: false })).toMatchObject({ follows: true, achievements: true, community: true, recommendations: false });
+    expect(parsePreferences({ directMessages: true, roomMessages: true, mentions: true, reactions: true }).extended).toBe(false);
+    expect(parsePreferences({ follows: true }).extended).toBe(false); // half an answer is not an update
+    expect(parsePreferences({ follows: "no", recommendations: "yes" })).toMatchObject({ follows: true, recommendations: false, extended: false });
+    expect(SOCIAL_PREFERENCE_KEYS).toEqual(["follows", "achievements", "community", "recommendations"]);
+  });
+
   it("defaults every preference to on", () => {
-    expect(parsePreferences({})).toEqual({ directMessages: true, roomMessages: true, mentions: true, reactions: true });
-    expect(parsePreferences({ roomMessages: false, mentions: "no" })).toEqual({ directMessages: true, roomMessages: false, mentions: true, reactions: true });
+    expect(parsePreferences({})).toEqual({ directMessages: true, roomMessages: true, mentions: true, reactions: true, follows: true, achievements: true, community: true, recommendations: false, extended: false });
+    expect(parsePreferences({ roomMessages: false, mentions: "no" })).toEqual({ directMessages: true, roomMessages: false, mentions: true, reactions: true, follows: true, achievements: true, community: true, recommendations: false, extended: false });
   });
 
   it("parses search results and file lists, skipping broken entries", () => {

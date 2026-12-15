@@ -106,6 +106,11 @@ export class SupabaseInboxBackend implements InboxBackend {
         p_room_messages: patch.roomMessages ?? null,
         p_mentions: patch.mentions ?? null,
         p_reactions: patch.reactions ?? null,
+        // The newer switches are sent only when one was changed (a server that has not had the update does not know them).
+        ...(patch.follows !== undefined ? { p_follows: patch.follows } : {}),
+        ...(patch.achievements !== undefined ? { p_achievements: patch.achievements } : {}),
+        ...(patch.community !== undefined ? { p_community: patch.community } : {}),
+        ...(patch.recommendations !== undefined ? { p_recommendations: patch.recommendations } : {}),
       }),
     );
   }

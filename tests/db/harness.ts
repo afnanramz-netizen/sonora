@@ -32,6 +32,7 @@ export const MIGRATIONS = {
   achievements: read("supabase/migrations/20261214270000_achievements.sql"),
   socialFeed: read("supabase/migrations/20261214280000_social_feed.sql"),
   discovery: read("supabase/migrations/20261214290000_discovery.sql"),
+  notifications: read("supabase/migrations/20261214300000_notifications.sql"),
   // Library tables the profile reads (recent plays, followed artists). Not part of the older stacks.
   library: read("supabase/migrations/20261213190000_liked_and_recent_tracks.sql"),
   catalog: read("supabase/migrations/20261213230000_saved_albums_followed_artists.sql"),

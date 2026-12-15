@@ -1,8 +1,8 @@
 # SONORA Phase 10E: discovery and communities
 
-**Status:** built and tested as far as one person can (2026-12-15); **waiting for your approval.** **Migration 17 was run by you on the live project on 2026-12-15 ("Success. No rows returned") and I read it back from the dashboard** (section 5 says exactly what that proves). **Nothing is committed or published.** No tag, report or suggestion has ever existed for a real room or a real person: nothing here has run for real accounts (sections 5 to 7 are exact about what was and was not).
+**Status:** **Approved by you on 2026-12-15** ("Approve 10 E"). Built 2026-12-15; **committed as `485adcc` and published.** **Migration 17 was run by you on the live project on 2026-12-15 ("Success. No rows returned") and I read it back from the dashboard** (section 5 says exactly what that proves). **The approval did not come with a reported real test, so it is still NOT confirmed live:** at the last read of your database (2026-12-15, estimated row counts) every table steps 10A to 10E add was still empty (friendships, follows, blocks, privacy rows, listening records, achievements, feed items and reactions, room reports: all 0), and `rooms` held only your two private rooms. In particular **no tag, report or suggestion has ever existed for a real room or a real person** (sections 5 to 7 are exact about what was and was not).
 
-This is the fifth of six steps of Phase 10 (see [PHASE10_PLAN.md](PHASE10_PLAN.md)). **Steps 10A to 10D are published and approved** (2026-12-15), though none has had its real two-person test. 10E extends the rooms, friends, follows and privacy that already exist; it adds **no second room engine**: a "community" is simply a public room. The notifications for follows, reactions, reports and recommendations are step 10F and are **not** built.
+This is the fifth of six steps of Phase 10 (see [PHASE10_PLAN.md](PHASE10_PLAN.md)). **Steps 10A to 10D were published and approved** (2026-12-15), though none has had its real two-person test. 10E extends the rooms, friends, follows and privacy that already exist; it adds **no second room engine**: a "community" is simply a public room. The notifications for follows, reactions, reports and recommendations are step 10F and are **not** built.
 
 ## 1. What you get
 
@@ -70,7 +70,7 @@ Everything in sections 1 to 3 is built. **Not tested against a real Supabase pro
 - follow and add friend from a People card between two real accounts.
 
 ## 6. How to test it (with your brother), after you run migration 17
-1. **Migration 17: done** (run 2026-12-15 and read back). **Publish** if you want the live site to have People, tags and reporting (you tell me; nothing is committed yet).
+1. **Migration 17: done** (run 2026-12-15 and read back). **Published** (`485adcc`), so the live site has People, tags and reporting.
 2. **Tags:** create a **public Spotify room** (not private) with two or three tags. It appears under Rooms, Discover rooms, with its tags. Search for one of the tags, filter by it, and click a tag on the card. Edit the tags in the room's settings.
 3. **Sorts and counts:** open the Trending and Popular sorts. Have your brother join: the card shows "1 joined in the last day"; if he plays music in it with the page visible, "listening now" counts him.
 4. **Your friends here:** with the two of you friends, his card for your room (or yours for his) says "<name> is here".
@@ -95,6 +95,6 @@ Then tell me, and I will read `rooms.tags` and `room_reports` back from your das
 - The pre-existing flaky test (`listening-engine-migration`, "puts each new song after the last one") was not touched.
 
 ## 8. What I need from you
-- Say whether 10E is approved, or what to change.
-- When you want to try it: migration 17 is already run; **commit and publish** (you tell me; nothing is committed yet).
+- 10E is approved (2026-12-15). The real test is still open: when you run it, tell me and I will read `rooms.tags` and `room_reports` back from your dashboard.
+- To try it: migration 17 is run and the code is published, so it is ready for the real test in section 6.
 - The GIPHY key and the two-person Phase 9 test, and the real two-account tests of 10A to 10D, are still open from before.

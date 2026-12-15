@@ -18,6 +18,7 @@ import {
   type ChatNotification,
   type ChatSummary,
   type NotificationPreferences,
+  type PreferenceKey,
 } from "@/lib/messaging/types";
 
 import type { InboxBackend, InboxEventKind } from "./types";
@@ -356,7 +357,7 @@ export class InboxController {
     }
   }
 
-  async setPreference(key: keyof NotificationPreferences, value: boolean): Promise<void> {
+  async setPreference(key: PreferenceKey, value: boolean): Promise<void> {
     const backend = this.backend;
     const before = this.snapshot.preferences;
     if (!backend || !before) return;

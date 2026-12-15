@@ -149,7 +149,7 @@ export function parseConversations(value: unknown): ChatConversation[] {
 // ---------------------------------------------------------------------------
 // Notifications and summary
 // ---------------------------------------------------------------------------
-export const NOTIFICATION_KINDS = ["direct_message", "room_message", "mention", "reaction"] as const;
+export const NOTIFICATION_KINDS = ["direct_message", "room_message", "mention", "reaction", "follow", "achievement", "feed_reaction", "room_report", "room_join", "recommendation"] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
 export const notificationSchema = z.object({
@@ -166,6 +166,13 @@ export const notificationSchema = z.object({
   messageId: uuid.nullable(),
   /** The message's number, so a link can open the right page of history. */
   messageSeq: z.number().nullable().optional().transform((value) => value ?? null),
+  /** The achievement or report reason, or why a room is suggested ("friends" or "tags"). Only on the newer kinds. */
+  code: z.string().nullable().optional().transform((value) => value ?? null),
+  /** The feed item a reaction was on. */
+  eventId: uuid.nullable().optional().transform((value) => value ?? null),
+  /** The room a suggestion is about (you are not in it). Only while it is still public and open. */
+  subjectRoomId: uuid.nullable().optional().transform((value) => value ?? null),
+  subjectRoomName: z.string().nullable().optional().transform((value) => value ?? null),
 });
 export type ChatNotification = z.infer<typeof notificationSchema>;
 
@@ -209,15 +216,49 @@ export interface NotificationPreferences {
   readonly directMessages: boolean;
   readonly roomMessages: boolean;
   readonly mentions: boolean;
+  /** Reactions to your chat messages AND to your feed items. */
   readonly reactions: boolean;
+  readonly follows: boolean;
+  readonly achievements: boolean;
+  /** Reports about, and people joining, rooms you run. */
+  readonly community: boolean;
+  /** "A room you might like": off until you switch it on. */
+  readonly recommendations: boolean;
+  /** True when the server knows the four newer switches (so the page may offer them). */
+  readonly extended: boolean;
 }
 
-export const DEFAULT_PREFERENCES: NotificationPreferences = { directMessages: true, roomMessages: true, mentions: true, reactions: true };
+/** The switches a person can flip (not the "extended" marker). */
+export type PreferenceKey = Exclude<keyof NotificationPreferences, "extended">;
+export const SOCIAL_PREFERENCE_KEYS = ["follows", "achievements", "community", "recommendations"] as const satisfies readonly PreferenceKey[];
+
+export const DEFAULT_PREFERENCES: NotificationPreferences = {
+  directMessages: true,
+  roomMessages: true,
+  mentions: true,
+  reactions: true,
+  follows: true,
+  achievements: true,
+  community: true,
+  recommendations: false,
+  extended: false,
+};
 
 export function parsePreferences(value: unknown): NotificationPreferences {
   const record = (typeof value === "object" && value !== null ? value : {}) as Record<string, unknown>;
-  const flag = (key: string) => (typeof record[key] === "boolean" ? (record[key] as boolean) : true);
-  return { directMessages: flag("directMessages"), roomMessages: flag("roomMessages"), mentions: flag("mentions"), reactions: flag("reactions") };
+  const flag = (key: string, fallback = true) => (typeof record[key] === "boolean" ? (record[key] as boolean) : fallback);
+  return {
+    directMessages: flag("directMessages"),
+    roomMessages: flag("roomMessages"),
+    mentions: flag("mentions"),
+    reactions: flag("reactions"),
+    follows: flag("follows"),
+    achievements: flag("achievements"),
+    community: flag("community"),
+    recommendations: flag("recommendations", false),
+    // A server that has not had the update sends only the four chat keys.
+    extended: typeof record.follows === "boolean" && typeof record.recommendations === "boolean",
+  };
 }
 
 // ---------------------------------------------------------------------------
