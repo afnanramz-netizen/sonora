@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, CheckCheck, Link2, Paperclip, Pencil, Pin, PinOff, Reply, RotateCcw, Trash2, X } from "lucide-react";
+import { Check, CheckCheck, Flag, Link2, Paperclip, Pencil, Pin, PinOff, Reply, RotateCcw, Trash2, X } from "lucide-react";
 import { memo, useId, useRef, useState } from "react";
 
 import { Avatar } from "@/components/ui/avatar";
@@ -25,6 +25,7 @@ export interface MessageActions {
   saveEdit(messageId: string, text: string): Promise<{ ok: boolean; reason?: string }>;
   cancelEdit(): void;
   askDelete(message: ChatMessage): void;
+  report(message: ChatMessage): void;
   react(messageId: string, emoji: string): void;
   pin(messageId: string, pinned: boolean): void;
   copyLink(message: ChatMessage): void;
@@ -292,6 +293,11 @@ export const MessageBubble = memo(function MessageBubble({ message, viewerId, vi
           {canPin && variant === "room" && !frozen ? (
             <ToolButton label={pinned ? "Unpin message" : "Pin message"} onClick={() => actions.pin(message.id, !pinned)}>
               {pinned ? <PinOff className="size-4" aria-hidden="true" /> : <Pin className="size-4" aria-hidden="true" />}
+            </ToolButton>
+          ) : null}
+          {!mine ? (
+            <ToolButton label="Report message" onClick={() => actions.report(message)}>
+              <Flag className="size-4" aria-hidden="true" />
             </ToolButton>
           ) : null}
           {mine || canModerate ? (

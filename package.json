@@ -1,6 +1,6 @@
 {
   "name": "sonora",
-  "version": "0.1.0",
+  "version": "0.12.0-rc.1",
   "private": true,
   "description": "SONORA: listen together, stay connected.",
   "engines": {
@@ -15,7 +15,11 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "perf:db": "vitest run --config vitest.perf.config.mts",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "e2e:live": "node scripts/e2e-live.mjs",
+    "perf:lab": "playwright test -c playwright.perf.config.ts",
+    "launch:check": "node scripts/launch-check.mjs",
+    "e2e:cross": "SONORA_CROSS_BROWSER=1 playwright test --project=firefox --project=webkit --project=webkit-phone"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",

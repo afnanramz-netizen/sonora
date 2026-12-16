@@ -405,6 +405,13 @@ Note on the Supabase **publishable** key: it is meant to be public. It is safe *
 - **Unused secrets removed** (`SUPABASE_SECRET_KEY`, LiveKit, music provider): the app reads no Supabase secret key anywhere, and tests forbid it.
 - **Known gaps:** CSP scripts still allow inline code (nonces would stop SONORA's cached pages working); app-wide YouTube and GIPHY quotas are not protected by per-person limits; signed-out routes rely on Supabase's per-address limits; no CAPTCHA; "Realtime: allow public access to channels" is still on in the dashboard.
 
+### 14v. Account trust (Phase 12B)
+
+- **Deleting an account** (`public.delete_my_account`, migration 21) needs the person's own username and a password sign-in in the last 10 minutes, checked **in the database**, so someone who stole a session and calls the function directly is still stopped. The app asks for the password (checked with a throw-away client), removes the person's files through Storage first (any failure stops everything), then calls the function. Every foreign key to `auth.users` cascades or sets null; a test fails if a future migration adds one that would block a deletion, and another scans **every uuid column of every table** after a deletion for leftovers.
+- **Download my data** (`export_my_data`) reads only the caller's rows; other people appear only as usernames and what they wrote (including notification previews of their messages) is left out. POST only, same-site only, never cached, three an hour.
+- **Reports about people and messages** (`report_user`, `report_message`): no browser rights on the tables; you can only report someone you could already see or meet (so it cannot be used to find out who has an account); a copy of a reported message is kept; the reported person never sees who reported. Read by the owner in the dashboard: [MODERATION.md](MODERATION.md).
+- **Known gaps:** deleting an account cannot remove files **other people** uploaded in a direct conversation with the person (Storage only lets the uploader delete a chat file); an owner query finds them. `last_sign_in_at` as proof of a recent password sign-in is **untested on a live project** (a failure refuses the deletion, it never allows a wrong one). Nobody is notified when a person or message report arrives.
+
 ## 15. Browser security headers and CSP
 
 - Built now: `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`, `Permissions-Policy` (camera, geolocation and payment off; microphone and display capture for our own origin only).

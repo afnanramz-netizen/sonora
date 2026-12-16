@@ -6,8 +6,9 @@ import { isSupabaseConfigured } from "@/config/env.public";
 import { AuthShell } from "@/features/auth/components/auth-shell";
 import { ForgotPasswordForm } from "@/features/auth/components/forgot-password-form";
 import { FormSkeleton } from "@/features/auth/components/form-skeleton";
+import { publicPage } from "@/lib/seo/metadata";
 
-export const metadata: Metadata = { title: "Reset your password" };
+export const metadata: Metadata = publicPage({ title: "Reset your password", path: "/forgot-password", listed: false });
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 

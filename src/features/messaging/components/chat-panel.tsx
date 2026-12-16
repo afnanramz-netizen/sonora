@@ -7,6 +7,8 @@ import { useToast } from "@/components/providers/toast-provider";
 import { FeatureErrorBoundary } from "@/components/shared/feature-error-boundary";
 import { FeatureFailed } from "@/components/shared/feature-failed";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { reportMessageAction } from "@/features/reports/actions";
+import { ReportDialog } from "@/features/reports/components/report-dialog";
 import { messagePath } from "@/lib/messaging/text";
 import { messageSummary, shorten } from "@/lib/messaging/thread-state";
 import type { ChatMessage, SharedFile, ThreadScope } from "@/lib/messaging/types";
@@ -63,6 +65,7 @@ function ChatPanelInner({ scope, people, viewerUsername, variant, canModerate, f
   const { controller, snapshot } = useThread(scope);
   const [view, setView] = useState<View>("chat");
   const [deleting, setDeleting] = useState<ChatMessage | null>(null);
+  const [reporting, setReporting] = useState<ChatMessage | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [showPins, setShowPins] = useState(false);
   const [highlight, setHighlight] = useState<{ id: string; nonce: number } | null>(null);
@@ -133,6 +136,7 @@ function ChatPanelInner({ scope, people, viewerUsername, variant, canModerate, f
       saveEdit: (id, text) => controller.saveEdit(id, text),
       cancelEdit: () => controller.cancelEdit(),
       askDelete: (message) => setDeleting(message),
+      report: (message) => setReporting(message),
       react: (id, emoji) => void controller.react(id, emoji),
       pin: (id, pinned) => void controller.pin(id, pinned),
       copyLink: (message) => {
@@ -284,6 +288,16 @@ function ChatPanelInner({ scope, people, viewerUsername, variant, canModerate, f
       >
         {deleting ? <p className="line-clamp-3 rounded-control border border-border bg-ink/5 px-3 py-2 text-sm text-ink-muted">{shorten(messageSummary(deleting), 200)}</p> : null}
       </ConfirmDialog>
+
+      <ReportDialog
+        open={reporting !== null}
+        onClose={() => setReporting(null)}
+        subject="message"
+        title="Report this message"
+        description={reporting ? `From ${reporting.sender.displayName}: "${shorten(messageSummary(reporting), 80)}". A person reads every report. They are not told it was you, and SONORA keeps a copy of what the message said.` : "A person reads every report."}
+        thanks="Thank you. A person will read it. You can also block the person from their profile."
+        send={({ reason, details }) => (reporting ? reportMessageAction({ messageId: reporting.id, reason, details }) : Promise.resolve({ ok: false as const, error: { code: "not_found" as const, message: "That message is no longer available." } }))}
+      />
     </div>
   );
 }

@@ -7,8 +7,9 @@ import { AuthShell } from "@/features/auth/components/auth-shell";
 import { FormSkeleton } from "@/features/auth/components/form-skeleton";
 import { LoginForm } from "@/features/auth/components/login-form";
 import { safeNextPath } from "@/lib/auth/redirect";
+import { publicPage } from "@/lib/seo/metadata";
 
-export const metadata: Metadata = { title: "Sign in" };
+export const metadata: Metadata = publicPage({ title: "Sign in", path: "/login", listed: false });
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 

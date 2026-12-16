@@ -4,8 +4,8 @@ Written 2026-12-15 (Phase 11F, audit finding M10: "migrations only go forward, n
 
 ## 1. The honest summary
 
-- SONORA has **20 migrations** in `supabase/migrations/`. They only go forward: Supabase runs what is in that folder in file-name order, and nothing in the project can undo one by itself.
-- **Two of the twenty have a rollback script that was rehearsed:** migration 19 (security hardening) and migration 20 (query performance), in `supabase/rollbacks/`. The rehearsal is a test (`tests/db/rollback-rehearsal.test.ts`): it builds the database up to the step before, records every function, index, policy and right, applies the migration, applies the rollback, and checks that everything matches the record. **It runs in an embedded Postgres, not on Supabase**, so it proves the SQL is right, not that Supabase will accept it.
+- SONORA has **21 migrations** in `supabase/migrations/`. They only go forward: Supabase runs what is in that folder in file-name order, and nothing in the project can undo one by itself.
+- **Three of the twenty-one have a rollback script that was rehearsed:** migration 19 (security hardening), migration 20 (query performance) and migration 21 (account trust, Phase 12B), in `supabase/rollbacks/`. The rehearsal is a test (`tests/db/rollback-rehearsal.test.ts`): it builds the database up to the step before, records every function, index, policy and right, applies the migration, applies the rollback, and checks that everything matches the record. **It runs in an embedded Postgres, not on Supabase**, so it proves the SQL is right, not that Supabase will accept it.
 - **For migrations 1 to 18 there are only the notes below** (what each one added and what undoing it would mean). They were **not rehearsed**, and undoing most of them destroys data. For those, the real safety net is a **backup taken before you run anything** (see [BACKUP_AND_RECOVERY.md](BACKUP_AND_RECOVERY.md)). Right now there is no automatic backup on your plan.
 - The rollback scripts are **not migrations**. They live in `supabase/rollbacks/`, which Supabase never reads, so nothing can run them by accident. You paste one into the SQL Editor by hand if you decide to undo.
 
@@ -28,16 +28,17 @@ Written 2026-12-15 (Phase 11F, audit finding M10: "migrations only go forward, n
 | It succeeded but the site is wrong (rooms or chat refuse, a page errors) | Migration 19 or 20 are the recent ones: run its rollback (section 4). For an older one, restore from the export (section 5), unless the migration only added things the old code ignores (then leaving it is safe). |
 | You are not sure | Do nothing further and ask. A second migration on top of a wrong state makes the problem harder to read. |
 
-## 4. The two rehearsed rollbacks
+## 4. The three rehearsed rollbacks
 
 | Migration | Rollback script | What it does | What it does not touch | Risk after |
 | --- | --- | --- | --- | --- |
+| **21** account trust | `supabase/rollbacks/20261215100000_account_trust.down.sql` | Removes the five functions (`report_user`, `report_message`, `export_my_data`, `my_storage_objects`, `delete_my_account`) and the two report tables with their indexes. | Every account, profile, message, room and file; reports about **rooms**. | **Deletes the person and message reports that were filed (export them first, docs/MODERATION.md). It cannot undo an account deletion that already happened.** After it, "Delete account", "Download my data" and Report for people and messages answer "not available yet". |
 | **20** query performance | `supabase/rollbacks/20261214320000_query_performance.down.sql` | Puts the four functions (`get_chat_summary`, `search_messages`, `discover_rooms`, `discover_people`) back to their earlier text, puts the old partial feed index back, drops the three new indexes. | Any table, row or other function. Nothing is deleted. | The app works as before migration 20: slower on big data, unread counts exact (not capped at 100). No code change needed. |
 | **19** security hardening | `supabase/rollbacks/20261214310000_security_hardening.down.sql` | Gives signed-in people their old right to call the ten helper functions, points the 31 policies back at the public helpers, removes the private copies (and the `private` schema if empty), removes `api_take()`. | Any table or row (counters written by `api_take` stay in `chat_budget`, small, they expire). | **Re-opens audit finding M2** (a signed-in person can ask whether someone else is in a room whose id they know). The new code calls `api_take()` and keeps working without it (it fails open to the old per-server limits), but redeploying the code from before 11A is cleaner. **Undo 20 before 19** (20 does not depend on 19, but the order of the file names is the order of the story). |
 
 How they were checked (`tests/db/rollback-rehearsal.test.ts`): the database is built to the step before; a record is made of every function (its full text), every index, every policy (its rule text) and every execute right on the ten helpers and the four functions; the migration is applied; the rollback is applied; the record is made again and compared. Each script is also run twice (safe to repeat).
 
-## 5. The other 18 migrations: what each added, and what undoing means
+## 5. Every migration: what each added, and what undoing means
 
 "Undo" here means the objects to remove, **in reverse order of what depends on what**. It is an outline, not a script, and **it was not rehearsed**. Removing a table removes everything in it for good.
 
@@ -63,6 +64,7 @@ How they were checked (`tests/db/rollback-rehearsal.test.ts`): the database is b
 | 18 | notifications for social | columns on `notifications` and `notification_preferences`; 8 triggers | In notifications | Drop the triggers and added columns. |
 | 19 | security hardening | `private` schema and ten wrappers, `api_take`, 31 policies repointed | No | **Rollback script, rehearsed** (section 4). |
 | 20 | query performance | 3 indexes, 4 functions replaced | No | **Rollback script, rehearsed** (section 4). |
+| 21 | account trust | `user_reports`, `message_reports`; 5 functions | **Yes** (reports) | **Rollback script, rehearsed** (section 4). Deleting the tables drops the reports. |
 
 ## 6. A rule for future migrations
 

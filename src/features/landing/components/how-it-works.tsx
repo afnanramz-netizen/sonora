@@ -13,18 +13,19 @@ import { Container } from "@/components/layout/container";
 import { Reveal } from "@/components/shared/reveal";
 
 const steps = [
-  { title: "Create a room", body: "Name it, pick a mood and choose who may come in." },
-  { title: "Invite your friends", body: "Share one link. Friends join with a tap." },
-  { title: "Listen together", body: "Everyone hears the same moment, together." },
+  { title: "Create a room", body: "Name it, choose YouTube or Spotify as its music, and decide who may come in." },
+  { title: "Invite your friends", body: "Share an invite link, or invite people you are already friends with." },
+  { title: "Add songs and press play", body: "Everyone can add to the queue. The host and moderators run the playback." },
 ] as const;
 
-const tiles: ReadonlyArray<{ label: string; href: string; icon: LucideIcon }> = [
-  { label: "Shared Rooms", href: "/rooms", icon: Headphones },
-  { label: "Voice Chat", href: "/rooms/chill-vibes", icon: Mic },
-  { label: "Screen Sharing", href: "/rooms/chill-vibes", icon: MonitorUp },
-  { label: "Reactions", href: "/rooms/chill-vibes", icon: MessageCircleHeart },
-  { label: "Discover Music", href: "/discover", icon: Compass },
-  { label: "Friends", href: "/friends", icon: Users },
+/** Each tile jumps to its section further down this page. */
+export const howItWorksTiles: ReadonlyArray<{ label: string; href: string; icon: LucideIcon }> = [
+  { label: "Shared Rooms", href: "#listening", icon: Headphones },
+  { label: "Voice Chat", href: "#voice", icon: Mic },
+  { label: "Screen Sharing", href: "#screen", icon: MonitorUp },
+  { label: "Messages", href: "#friends", icon: MessageCircleHeart },
+  { label: "Music Search", href: "#discover", icon: Compass },
+  { label: "Friends", href: "#friends", icon: Users },
 ];
 
 export function HowItWorks() {
@@ -36,7 +37,7 @@ export function HowItWorks() {
             How SONORA works
           </h2>
           <p className="mt-4 text-lg leading-8 text-ink-muted">
-            Three simple steps from an empty room to a shared moment.
+            Three steps from an empty room to listening together.
           </p>
         </Reveal>
 
@@ -59,7 +60,7 @@ export function HowItWorks() {
         </ol>
 
         <ul className="mt-16 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6 lg:gap-4">
-          {tiles.map((tile, index) => (
+          {howItWorksTiles.map((tile, index) => (
             <Reveal as="li" key={tile.label} delay={index * 0.06}>
               <Link
                 href={tile.href}

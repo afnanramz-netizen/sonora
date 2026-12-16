@@ -7,8 +7,9 @@ import { AuthShell } from "@/features/auth/components/auth-shell";
 import { FormSkeleton } from "@/features/auth/components/form-skeleton";
 import { ResetPasswordForm } from "@/features/auth/components/reset-password-form";
 import { getAuthUser } from "@/lib/auth/session";
+import { publicPage } from "@/lib/seo/metadata";
 
-export const metadata: Metadata = { title: "Choose a new password" };
+export const metadata: Metadata = publicPage({ title: "Choose a new password", path: "/reset-password", listed: false });
 
 /**
  * The new-password form is shown only if the SERVER finds a valid session,

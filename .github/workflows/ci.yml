@@ -1,0 +1,88 @@
+# The automatic checks (Phase 12A). They run on every pull request and every push to main, on GitHub's own
+# computers. Nothing here deploys anything and nothing here needs a secret: the build uses placeholder settings
+# only, so this workflow never touches the real database or the real site.
+#
+# To make a failing check BLOCK a merge, turn on branch protection in GitHub (Settings, Branches) and require the
+# check named "Checks and browser tests". See docs/RELEASING.md.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# A newer run on the same branch replaces an older one that has not finished.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# The least this workflow may do: read the code.
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Checks and browser tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # Placeholder settings for the build and the browser tests. They are not secrets and point at nothing real
+      # (the .invalid ending can never resolve to a real address). The sign-in pages then say accounts are not
+      # set up, and the browser tests only open pages that need no account.
+      NEXT_PUBLIC_APP_URL: http://127.0.0.1:3402
+      NEXT_PUBLIC_SUPABASE_URL: https://ci-placeholder.invalid
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_placeholder
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install (exactly what package-lock.json says)
+        run: npm ci
+
+      - name: Types
+        run: npm run typecheck
+
+      - name: Code style
+        run: npm run lint
+
+      - name: Unit and database tests
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      - name: Install the test browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Browser tests
+        run: npm run e2e
+
+      - name: Keep the browser test report if something failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-test-report
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  audit:
+    name: Known vulnerabilities in dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # Fails when a package SONORA ships has a known high or critical problem. Not a required check: a new
+      # advisory can appear at any time and should not block an unrelated fix; read it and decide.
+      - name: Audit shipped packages
+        run: npm audit --omit=dev --audit-level=high

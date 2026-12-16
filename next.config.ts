@@ -1,5 +1,8 @@
 import type { NextConfig } from "next";
+import { PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_BUILD } from "next/constants";
 
+import environments from "./config/environments.json";
+import { assertBuildEnvironment, warnDevelopmentEnvironment } from "./config/environment-check";
 import { buildContentSecurityPolicy } from "./src/lib/security/csp";
 
 /**
@@ -56,4 +59,18 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+/**
+ * Next.js calls this with the phase it is in. At the start of `next build` the environment check runs (Phase 12A):
+ * a production or preview build with wrong settings STOPS here with a plain-language list of what to fix, instead of
+ * being published half-working. `next dev` only warns (for example when this copy is connected to the production
+ * database). See config/environment-check.ts and docs/ENVIRONMENTS.md.
+ */
+export default function config(phase: string): NextConfig {
+  // Next.js loads this file again in each of its worker processes; the marker keeps the check (and its printout) to once.
+  if (!process.env.SONORA_ENV_CHECKED) {
+    if (phase === PHASE_PRODUCTION_BUILD) assertBuildEnvironment(process.env, environments.production);
+    if (phase === PHASE_DEVELOPMENT_SERVER) warnDevelopmentEnvironment(process.env, environments.production);
+    if (phase === PHASE_PRODUCTION_BUILD || phase === PHASE_DEVELOPMENT_SERVER) process.env.SONORA_ENV_CHECKED = "1";
+  }
+  return nextConfig;
+}

@@ -85,6 +85,7 @@ function difference(a: Record_, b: Record_): string[] {
 const cases = [
   { migration: "20261214310000_security_hardening.sql", rollback: "20261214310000_security_hardening.down.sql", number: 19 },
   { migration: "20261214320000_query_performance.sql", rollback: "20261214320000_query_performance.down.sql", number: 20 },
+  { migration: "20261215100000_account_trust.sql", rollback: "20261215100000_account_trust.down.sql", number: 21 },
 ];
 
 const open: PGlite[] = [];
@@ -93,7 +94,7 @@ afterAll(async () => {
 });
 
 describe("rollback scripts exist for exactly the migrations that claim one", () => {
-  it("has a script next to no migration but the two rehearsed here, and each is named after its migration", () => {
+  it("has a script next to no migration but the three rehearsed here, and each is named after its migration", () => {
     const scripts = readdirSync(ROLLBACKS).filter((file) => file.endsWith(".down.sql")).sort();
     expect(scripts).toEqual(cases.map((c) => c.rollback));
     for (const c of cases) expect(FILES).toContain(c.migration);
@@ -163,5 +164,22 @@ describe("what each rehearsal records is meaningful (a record that cannot see a 
     ]);
     expect(lines.filter((line) => line.startsWith("index added:"))).toHaveLength(3);
     expect(lines.filter((line) => line.startsWith("index removed:"))).toEqual(["index removed: public.activity_events_actor_idx"]);
+  }, 120_000);
+
+  it("migration 21 is visible as: five functions added, the eight indexes of two new tables, and no policy or right changed", async () => {
+    const db = await createDb(FILES.slice(0, 20).map((file) => sql(MIGRATIONS, file)));
+    open.push(db);
+    const a = await record(db);
+    await db.exec(sql(MIGRATIONS, cases[2]!.migration));
+    const lines = difference(a, await record(db));
+    expect(lines.filter((line) => line.startsWith("function added:")).map((line) => line.replace(/\(.*/, "")).sort()).toEqual([
+      "function added: public.delete_my_account",
+      "function added: public.export_my_data",
+      "function added: public.my_storage_objects",
+      "function added: public.report_message",
+      "function added: public.report_user",
+    ]);
+    expect(lines.filter((line) => line.startsWith("index added:"))).toHaveLength(8);
+    expect(lines.filter((line) => line.startsWith("policy ") || line.startsWith("who may run changed"))).toEqual([]);
   }, 120_000);
 });

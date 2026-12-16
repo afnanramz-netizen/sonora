@@ -1,5 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 
+/**
+ * The key that moves to the NEXT thing. Safari's default is different: Tab visits only text fields, and Option+Tab visits links and
+ * buttons too (a setting, "Press Tab to highlight each item", changes it). Playwright's WebKit behaves the same, so in WebKit these tests
+ * press Option+Tab, which is what a Safari keyboard user who wants to reach every control does.
+ */
+const nextKey = (browserName: string) => (browserName === "webkit" ? "Alt+Tab" : "Tab");
+
 /** What the person focusing with the keyboard would see: is there a visible focus indicator? */
 async function focusIndicator(page: Page) {
   return page.evaluate(() => {
@@ -23,9 +30,15 @@ async function focusIndicator(page: Page) {
 }
 
 test.describe("keyboard use", () => {
-  test("the first Tab offers 'Skip to main content', and pressing Enter moves into the page", async ({ page }) => {
+  // Safari on an iPhone has no Tab key navigation without an external keyboard, so walking the form by Tab is not a thing a phone user does.
+  test.beforeEach(({ browserName, isMobile }) => {
+    test.skip(browserName === "webkit" && isMobile, "iPhone Safari has no Tab navigation without an external keyboard");
+  });
+
+  test("the first Tab offers 'Skip to main content', and pressing Enter moves into the page", async ({ page, browserName }) => {
     await page.goto("/login");
-    await page.keyboard.press("Tab");
+    await page.waitForLoadState("networkidle"); // WebKit can lose the first keys while the page is still starting up
+    await page.keyboard.press(nextKey(browserName));
     const skip = page.getByRole("link", { name: "Skip to main content" });
     await expect(skip).toBeFocused();
     expect((await focusIndicator(page))?.visible).toBe(true);
@@ -33,11 +46,12 @@ test.describe("keyboard use", () => {
     expect(await page.evaluate(() => location.hash)).toBe("#main");
   });
 
-  test("the sign-in form can be completed with the keyboard alone, and every stop shows where you are", async ({ page }) => {
+  test("the sign-in form can be completed with the keyboard alone, and every stop shows where you are", async ({ page, browserName }) => {
     await page.goto("/login");
+    await page.waitForLoadState("networkidle"); // WebKit can lose the first keys while the page is still starting up
     const stops: string[] = [];
     for (let step = 0; step < 20; step += 1) {
-      await page.keyboard.press("Tab");
+      await page.keyboard.press(nextKey(browserName));
       const indicator = await focusIndicator(page);
       if (!indicator) break; // past the last control: focus has left the page (to the browser's own bar)
       expect(indicator.visible, `no focus indicator on ${indicator.tag} "${indicator.name}"`).toBe(true);
@@ -74,11 +88,13 @@ test.describe("keyboard use", () => {
     await expect(page.getByRole("button", { name: "Hide password" })).toBeVisible();
   });
 
-  test("a dialog on the home page can be opened and closed by keyboard, and focus returns to where it was", async ({ page }) => {
+  test("a dialog on the home page (the menu on a narrow window) can be opened and closed by keyboard, and focus returns to where it was", async ({ page }) => {
     test.setTimeout(90_000); // the home page draws a 3D scene in software here, which makes every key press slow
+    // The home page has no other pop-up for a visitor; the menu drawer is one, and it is shown below the large-screen width.
+    await page.setViewportSize({ width: 800, height: 900 });
     await page.goto("/");
     await page.waitForLoadState("networkidle");
-    const open = page.getByRole("button", { name: "Create a Room" }).first();
+    const open = page.getByRole("button", { name: "Open menu" });
     await open.focus();
     await page.keyboard.press("Enter");
     const dialog = page.locator("dialog[open]");

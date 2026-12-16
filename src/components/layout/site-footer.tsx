@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { Logo } from "@/components/brand/logo";
 import { Container } from "@/components/layout/container";
+import { LEGAL_PAGES } from "@/config/legal";
 import { siteConfig } from "@/config/site";
 
 const columns = [
@@ -27,16 +28,20 @@ const columns = [
     title: "Project",
     links: [
       { label: "Build status", href: "/status" },
-      { label: "Dashboard preview", href: "/dashboard" },
+      { label: "Your dashboard", href: "/dashboard" },
     ],
   },
-] as const;
+  {
+    title: "Legal and help",
+    links: LEGAL_PAGES.map((page) => ({ label: page.title, href: page.href })),
+  },
+];
 
 export function SiteFooter() {
   return (
     <footer className="mt-24 border-t border-border">
       <Container size="wide" className="py-12">
-        <div className="grid gap-10 md:grid-cols-[1.4fr_repeat(3,1fr)]">
+        <div className="grid gap-10 md:grid-cols-[1.4fr_repeat(4,1fr)]">
           <div>
             <Logo />
             <p className="mt-4 max-w-xs font-display text-2xl leading-snug text-ink">
@@ -65,11 +70,12 @@ export function SiteFooter() {
         </div>
         <div className="chrome-line mt-10" />
         <p className="mt-6 max-w-3xl text-sm leading-6 text-ink-faint">
-          SONORA is a work in progress. Accounts and profiles are real, but every room, listener,
-          track, count and conversation shown is demonstration content: nothing else is live, and
-          no music or voice is streamed.
+          SONORA is in early access and still being tested with a small group. Accounts, rooms,
+          voice, screen sharing and messages are real. Anything marked sample or demo, such as some
+          cards on the landing page and Home, is made-up content. SONORA does not host or sell
+          music: tracks play through each listener&apos;s own YouTube or Spotify player.
         </p>
-        <p className="mt-2 text-sm text-ink-faint">© 2026 SONORA preview</p>
+        <p className="mt-2 text-sm text-ink-faint">© 2026 SONORA</p>
       </Container>
     </footer>
   );

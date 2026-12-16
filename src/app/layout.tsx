@@ -3,6 +3,7 @@ import { Instrument_Serif, Manrope } from "next/font/google";
 import type { ReactNode } from "react";
 
 import { AppProviders } from "@/components/providers/app-providers";
+import { isIndexingAllowed } from "@/config/indexing";
 import { getAppUrl, siteConfig } from "@/config/site";
 import { THEME_COLORS, themeInitScript } from "@/lib/theme/theme";
 
@@ -32,8 +33,11 @@ export const metadata: Metadata = {
     template: `%s · ${siteConfig.name}`,
   },
   description: siteConfig.description,
-  // Not launched yet. Revisit when the public site goes live.
-  robots: { index: false, follow: false },
+  // Hidden from search engines until the launch is approved (SONORA_ALLOW_INDEXING=true; see src/config/indexing.ts).
+  robots: isIndexingAllowed() ? { index: true, follow: true } : { index: false, follow: false },
+  // The sharing card (the image is src/app/opengraph-image.tsx, found automatically).
+  openGraph: { type: "website", siteName: siteConfig.name, title: `${siteConfig.name}: ${siteConfig.tagline}`, description: siteConfig.description, locale: "en_US" },
+  twitter: { card: "summary_large_image", title: `${siteConfig.name}: ${siteConfig.tagline}`, description: siteConfig.description },
 };
 
 export const viewport: Viewport = {

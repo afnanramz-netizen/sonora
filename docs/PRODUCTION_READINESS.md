@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | **A portfolio demo, shown to you and a few friends you invite one or two at a time** | **Yes, with the known limits in section 3** | The accounts, rooms, chat, friends, feed, notifications and library work and were checked in your real browser; the security rules were attack-tested; failures are now visible. |
 | **A closed beta with tens of people** | **Not yet.** Five things stand in the way (section 2, "blockers") | Sign-up emails stop after two an hour, there is no backup of anyone's data, capacity has never been measured, voice and screen sharing may not connect on strict networks, and nobody is told when something breaks. |
-| **An open public launch** | **No** | Everything above, plus: the browser-security policy is not enforced, bots can create accounts, there is no privacy policy or terms page, and no process for abuse reports at scale. |
+| **An open public launch** | **No** | Everything above, plus: the browser-security policy is not enforced, bots can create accounts, the legal pages are unreviewed drafts, and the process for abuse reports depends on one person looking each day. |
 
 Nothing in this document says SONORA is "production ready". It says what was done, what the evidence is, and what is left, so that you decide with the facts.
 
@@ -53,7 +53,7 @@ Legend: **Fixed** = changed in code or database and tested; **Mitigated** = redu
 | M4 | Realtime "public access to channels" is on | **Open: your action** | Every channel join the app makes asks for a private channel (a test proves it), so switching the public path off should be safe; you flip it and check live updates. | [ENVIRONMENT_CHECKLIST.md](ENVIRONMENT_CHECKLIST.md) |
 | M5 | CAPTCHA and leaked-password protection off | **Open: your decision** | Documented. Not built (needs a Turnstile key and secret from you). | [ENVIRONMENT_CHECKLIST.md](ENVIRONMENT_CHECKLIST.md) |
 | M6 | `/status` page said untrue things | **Fixed** | Rewritten to what works and what does not, including "not load tested". | [PHASE11A_SECURITY.md](PHASE11A_SECURITY.md) |
-| M7 | No browser-level tests | **Mitigated** | A Playwright suite (Chromium; desktop and phone size; **86 tests**) for everything a visitor can open without signing in: the accessibility audit in both themes, keyboard use, dialogs, reduced motion, responsive layouts from 320 to 1920 pixels, protected pages, headers, the public routes. **Signed-in pages and real WebRTC between two browsers are not covered** (that needs test accounts on the test project). | [PHASE11F_ACCESSIBILITY_TESTS_READINESS.md](PHASE11F_ACCESSIBILITY_TESTS_READINESS.md) |
+| M7 | No browser-level tests | **Mitigated** | A Playwright suite (Chromium; desktop and phone size; **86 tests**) for everything a visitor can open without signing in: the accessibility audit in both themes, keyboard use, dialogs, reduced motion, responsive layouts from 320 to 1920 pixels, protected pages, headers, the public routes. **Signed-in pages and real WebRTC between two browsers are not covered** (that needs test accounts on the test project). Since Phase 12D the same tests also run in Firefox and WebKit (`npm run e2e:cross`; the suite is now 178 tests in Chromium, 89 more each in Firefox and WebKit) and a lab page-speed check with budgets exists (`npm run perf:lab`). | [PHASE11F_ACCESSIBILITY_TESTS_READINESS.md](PHASE11F_ACCESSIBILITY_TESTS_READINESS.md) |
 | M8 | Images not optimised | **Fixed** | Lazy loading and async decoding added; covers and avatars were already shrunk in the browser (to 1280 x 720 and 256 pixels, WebP) before upload. | [PHASE11C_FRONTEND_REALTIME.md](PHASE11C_FRONTEND_REALTIME.md) |
 | M9 | Shallow health check | **Fixed** | `/api/health/ready`: database and sign-in service really answer; "ready" or "degraded" and nothing else; one real check per 10 seconds. Verified against your real project. | [PHASE11D_RELIABILITY.md](PHASE11D_RELIABILITY.md) |
 | M10 | Migrations only go forward | **Mitigated** | A checklist, notes for all 20, and **rehearsed rollbacks for migrations 19 and 20**. The other 18 are notes only (undoing most destroys data: restore from a backup, which does not exist yet). No staging project to rehearse on. | [MIGRATION_ROLLBACK.md](MIGRATION_ROLLBACK.md) |
@@ -82,8 +82,8 @@ All fixed unless said otherwise; each was found by running the real thing, not b
 - **Signed-in pages in the browser suite.** The accessibility audit was run by hand on the signed-in pages in your real browser (clean at the end); the automated suite covers only the public side.
 - **Email deliverability**, the **Spotify and YouTube dashboards**, and every **Vercel and Supabase dashboard setting** I could not read (see the checklist).
 - **A restore.** No backup exists to restore from.
-- **Legal and policy:** no privacy policy, terms of service, cookie notice or data-deletion promise page exists. For anything beyond friends you know, that needs an owner's decision (and, depending on where people live, advice).
-- **Abuse at scale:** reports of rooms exist; a person to read them, and rules, do not.
+- **Legal and policy:** since Phase 12B there are **draft** Privacy, Terms, Community Guidelines, Cookies, Copyright and Contact pages, "Delete account" and "Download my data" (all **waiting for migration 21 and a live test**), and reports for people and messages. The pages are drafts with marked gaps (who operates SONORA, which country, a support address, a minimum age) and need a review by someone qualified for your country before any launch.
+- **Abuse at scale:** reports of rooms, people and messages exist, with a written routine ([MODERATION.md](MODERATION.md)); nobody is notified when one arrives, and the person to read them is you.
 
 ## 7. Evidence at the end of Phase 11
 
@@ -96,3 +96,8 @@ All fixed unless said otherwise; each was found by running the real thing, not b
 | `npm audit` | 0 known vulnerabilities |
 | Real checks in your browser | Live connection (sockets and tokens), a real room, error pages and boundaries, the readiness answer, the accessibility audit on every main page |
 | What the live site shows today | Everything described here is published (latest commit `8b28d79`, 2026-12-15) |
+
+## Update after Phase 12 (2026-12-16)
+
+The verdict table at the top still stands: **a few invited friends, yes; a closed beta, not yet; an open launch, no.** What Phase 12 changed: the build refuses wrong settings; the legal pages, account deletion, data download and reporting exist (**as drafts and never run on a live project**); the landing page is honest; the speed and browsers were measured (signed out only); and the launch is now a written, checkable list. What it did **not** change: no backups, the sign-up email sender (which, for people outside your team, **does not deliver at all** on Supabase's built-in service), the live proof of anything signed-in, capacity, and a person reading reports. The decision page is [DEPLOYMENT_APPROVAL.md](DEPLOYMENT_APPROVAL.md); the 17 blockers are in [LAUNCH_CHECKLIST.md](LAUNCH_CHECKLIST.md).
+

@@ -33,6 +33,18 @@ test.describe("signed out", () => {
     expect(JSON.stringify(await response.json())).not.toMatch(/eyJ|accessToken":"/);
   });
 
+  test("'Download my data' gives a visitor nothing: refused from another site, refused when signed out, and a plain link cannot start it", async ({ request, baseURL }) => {
+    const url = "/api/v1/account/export";
+    const foreign = await request.post(url, { headers: { origin: "https://evil.example" } });
+    expect(foreign.status()).toBe(403);
+    const signedOut = await request.post(url, { headers: { origin: new URL(baseURL!).origin } });
+    expect(signedOut.status()).toBe(401);
+    expect(signedOut.headers()["cache-control"]).toContain("no-store");
+    expect(signedOut.headers()["content-disposition"]).toBeUndefined();
+    expect(JSON.stringify(await signedOut.json())).not.toMatch(/"account"|"profile"|email/);
+    expect((await request.get(url)).status()).toBe(405);
+  });
+
   test("an error report from outside a SONORA page is ignored: 204, empty", async ({ request }) => {
     const response = await request.post("/api/v1/client-error", { data: { where: "e2e.check", name: "Error", message: "from a test" } });
     expect(response.status()).toBe(204);

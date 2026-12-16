@@ -1,4 +1,5 @@
 import { AudioLines } from "lucide-react";
+import type { Metadata } from "next";
 
 import { Container } from "@/components/layout/container";
 import { FadeIn } from "@/components/shared/fade-in";
@@ -6,8 +7,9 @@ import { PendingList, ReadyList } from "@/components/shared/status-list";
 import { Badge } from "@/components/ui/badge";
 import { pendingEntries, readyEntries } from "@/config/foundation-status";
 import { siteConfig } from "@/config/site";
+import { publicPage } from "@/lib/seo/metadata";
 
-export const metadata = { title: "Build status" };
+export const metadata: Metadata = publicPage({ title: "Build status", path: "/status", description: "What works in SONORA today, what is limited, and what does not exist yet." });
 
 /**
  * The public status page: what works today and what does not, in plain words.

@@ -15,6 +15,13 @@ import { defineConfig } from "@playwright/test";
  */
 const PORT = 3402;
 
+/**
+ * Other browsers (Phase 12D): `npm run e2e:cross` adds Firefox and WebKit (the engine of Safari; Playwright's own build, not Safari
+ * itself) at desktop size, and WebKit at phone size. They are switched on by a setting so the ordinary run and GitHub's checks, which
+ * install only Chromium, are unchanged.
+ */
+const CROSS = process.env.SONORA_CROSS_BROWSER === "1";
+
 export default defineConfig({
   testDir: "tests/e2e",
   testMatch: "**/*.spec.ts",
@@ -27,6 +34,13 @@ export default defineConfig({
   projects: [
     { name: "desktop", use: { viewport: { width: 1280, height: 800 } } },
     { name: "phone", use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
+    ...(CROSS
+      ? [
+          { name: "firefox", use: { browserName: "firefox" as const, viewport: { width: 1280, height: 800 } } },
+          { name: "webkit", use: { browserName: "webkit" as const, viewport: { width: 1280, height: 800 } } },
+          { name: "webkit-phone", use: { browserName: "webkit" as const, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
+        ]
+      : []),
   ],
   webServer: {
     command: `npx next start -p ${PORT} -H 127.0.0.1`,

@@ -1,8 +1,8 @@
 import { ChromeRibbon } from "@/components/decor/chrome-ribbon";
 import { Container } from "@/components/layout/container";
-import { CreateRoomButton } from "@/components/rooms/create-room-button";
 import { Reveal } from "@/components/shared/reveal";
-import { Button } from "@/components/ui/button";
+
+import { LandingActions } from "./landing-actions";
 
 export function FinalCta() {
   return (
@@ -29,10 +29,7 @@ export function FinalCta() {
               Open a room, share the link and press play.
             </p>
             <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
-              <CreateRoomButton>Create Your First Room</CreateRoomButton>
-              <Button href="/discover" variant="secondary" size="lg">
-                Explore Music
-              </Button>
+              <LandingActions first="Create your account" />
             </div>
           </div>
         </Reveal>

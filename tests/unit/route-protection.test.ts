@@ -137,8 +137,8 @@ describe("Server Actions: every action checks who is acting", () => {
   // Any source file that starts with "use server", whatever it is called.
   const files = filesUnder("src", /\.tsx?$/).filter((file) => read(file).trimStart().startsWith('"use server"'));
 
-  it("finds the action files (auth, library, catalog, rooms, room admin, invitations, friends, playlists, profiles, social, insights, achievements, feed, discovery)", () => {
-    expect(files.length).toBe(14);
+  it("finds the action files (auth, library, catalog, rooms, room admin, invitations, friends, playlists, profiles, social, insights, achievements, feed, discovery, account, reports)", () => {
+    expect(files.length).toBe(16);
   });
 
   for (const file of files) {

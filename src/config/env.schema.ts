@@ -62,6 +62,10 @@ export const serverEnvSchema = z.object({
   VOICE_TURN_CREDENTIAL: optionalSecret,
   VOICE_TURN_SECRET: optionalSecret,
   VOICE_TURN_TTL_SECONDS: z.preprocess(blankToUndefined, z.coerce.number().int().min(300).max(86_400).optional()),
+  // Search engines (Phase 12A): exactly "true" lets them list the public pages. Read by src/config/indexing.ts
+  // straight from process.env (robots.txt, the sitemap and the page tags must not import server-only code).
+  // Declared here so the list of settings, .env.example and the tests stay one list. Not a secret.
+  SONORA_ALLOW_INDEXING: z.preprocess(blankToUndefined, z.string().trim().max(10).optional()),
   // GIF search in chat (Phase 9): a free GIPHY API key from developers.giphy.com. Server only.
   GIPHY_API_KEY: optionalSecret,
   // Chat file uploads (Phase 9): the largest file in megabytes, 1 to 50 (the Storage

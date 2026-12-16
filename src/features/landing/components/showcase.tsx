@@ -6,13 +6,14 @@ import { Reveal } from "@/components/shared/reveal";
 import { cn } from "@/lib/utils/cn";
 
 import {
+  ChatPreview,
   DiscoverPreview,
   ListeningPreview,
   ScreenSharePreview,
   VoicePreview,
 } from "./showcase-mocks";
 
-interface Feature {
+export interface Feature {
   id: string;
   eyebrow: string;
   title: string;
@@ -21,46 +22,55 @@ interface Feature {
   visual: ReactNode;
 }
 
-const features: readonly Feature[] = [
+/** Exported so a test can check every claim (and every number) against the code. */
+export const showcaseFeatures: readonly Feature[] = [
   {
     id: "listening",
     eyebrow: "Shared listening",
-    title: "One moment, heard together",
-    body: "Everyone in the room is on the same second of the same song. Hosts press play, and the whole room follows.",
-    points: ["A shared queue the room can add to", "Host and co-host playback controls", "Late joiners land on the right second"],
+    title: "One queue, listened to together",
+    body: "Everyone in the room adds songs to a shared queue, and the host and moderators press play. In a YouTube room, each person who follows the host hears the same song at the same moment. In a Spotify room everyone plays the queue on their own Premium account.",
+    points: ["A shared queue the whole room can add to", "Host and moderator playback controls", "YouTube rooms: follow the host with one switch"],
     visual: <ListeningPreview />,
   },
   {
     id: "voice",
     eyebrow: "Voice chat",
     title: "Talk over the music, not around it",
-    body: "Crystal-clear voice sits alongside the track, with clear indicators for who is speaking and who is muted.",
-    points: ["Speaking rings on every avatar", "One-tap mute and deafen", "Host controls for busy rooms"],
+    body: "Voice runs directly between the browsers in the room, so SONORA does not record it or store it. Everyone can see who is speaking and who is muted.",
+    points: ["Speaking rings on every avatar", "One-tap mute, or join listen-only", "Up to 8 people in a voice chat"],
     visual: <VoicePreview />,
   },
   {
     id: "screen",
     eyebrow: "Screen sharing",
-    title: "Show lyrics, visuals or the whole vibe",
-    body: "Share a window with the room when it helps, and stop with a single click. Sharing is always visible and always optional.",
-    points: ["A clear banner while anyone is sharing", "Hosts decide who can share", "Nothing is ever recorded"],
+    title: "Show lyrics, visuals or whatever helps",
+    body: "Share a window or your screen with the room, and stop with a single click. It is always optional and SONORA never records it. Sharing starts from a computer; phones and tablets can watch.",
+    points: ["Up to 6 people can watch at once", "The host and moderators can end a share", "No sound is sent with the picture, so the music never plays twice"],
     visual: <ScreenSharePreview />,
   },
   {
     id: "discover",
-    eyebrow: "Music discovery",
+    eyebrow: "Music search",
     title: "Find the next song worth sharing",
-    body: "Browse by mood, genre and what your friends are playing right now, then take it straight into a room.",
-    points: ["Playlists and collections by mood", "See what friends are listening to", "Save tracks to your library"],
+    body: "Search YouTube and Spotify, see what is popular, save tracks to your own library and playlists, then add them to a room's queue.",
+    points: ["Search for songs, artists and albums", "Liked songs, playlists and a library of your own", "See what friends who share their listening are playing"],
     visual: <DiscoverPreview />,
+  },
+  {
+    id: "friends",
+    eyebrow: "Friends and messages",
+    title: "Keep the conversation going",
+    body: "Add friends and message them privately, and chat inside every room with replies, reactions, emoji, stickers and GIFs. Block anyone you do not want to hear from; they are not told.",
+    points: ["Private conversations and room chat", "Reactions, stickers and GIFs", "Your privacy settings decide who sees what"],
+    visual: <ChatPreview />,
   },
 ];
 
 export function Showcase() {
   return (
     <div className="mt-20 space-y-20 sm:mt-28 sm:space-y-28">
-      {features.map((feature, index) => (
-        <section key={feature.id} aria-labelledby={`${feature.id}-heading`}>
+      {showcaseFeatures.map((feature, index) => (
+        <section key={feature.id} id={feature.id} aria-labelledby={`${feature.id}-heading`} className="scroll-mt-24">
           <Container size="wide">
             <div className="grid items-center gap-10 lg:grid-cols-2 lg:gap-16">
               <Reveal className={cn(index % 2 === 1 && "lg:order-2")}>

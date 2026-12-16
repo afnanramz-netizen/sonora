@@ -125,6 +125,11 @@ describe("hot paths on generated data", () => {
     await measure("list_my_follows following", me, `select public.list_my_follows('following')`);
     await measure("list_blocks", me, `select * from public.list_blocks()`);
     await measure("get_my_privacy", me, `select public.get_my_privacy()`);
+    // Phase 12B: the account functions. The download is measured for a typical person and for the person who wrote the most messages.
+    const busiest = (await db.query<{ sender_id: string }>(`select sender_id from public.messages group by sender_id order by count(*) desc limit 1`)).rows[0]!.sender_id;
+    await measure("export_my_data (typical person)", me, `select public.export_my_data()`);
+    await measure("export_my_data (busiest writer)", busiest, `select public.export_my_data()`);
+    await measure("my_storage_objects (typical person)", me, `select public.my_storage_objects(0, 500)`);
     await measure("touch_presence", me, `select public.touch_presence()`);
     // The reads the web app makes straight on tables (Row Level Security applies).
     await measure("table: my rooms (room_members + rooms)", me, `select r.id, r.name, m.role from public.room_members m join public.rooms r on r.id = m.room_id where m.user_id = $1 order by m.joined_at desc limit 50`, [me]);
@@ -155,6 +160,32 @@ describe("hot paths on generated data", () => {
       }
     }
 
+    // Phase 12B: the whole "Delete account" function (its checks, the cascade, the clean-up), once each, for a light person, a typical one,
+    // the person who hosts the most rooms and the person who wrote the most messages. Supabase stops a browser's database call after
+    // 8 seconds, so anything near that would fail for real people. Single runs, undone afterwards.
+    const biggestHost = (await db.query<{ host_id: string }>(`select host_id from public.rooms group by host_id order by count(*) desc limit 1`)).rows[0]!.host_id;
+    for (const [label, person] of [
+      ["light person", uid(U - 1)],
+      ["typical person", me],
+      ["host of the most rooms", biggestHost],
+      ["writer of the most messages", busiest],
+    ] as const) {
+      try {
+        const username = (await db.query<{ username: string }>(`select username from public.profiles where id = $1`, [person])).rows[0]!.username;
+        await db.exec("begin");
+        await db.query(`update auth.users set last_sign_in_at = now() where id = $1`, [person]);
+        await db.query(`delete from public.chat_budget`);
+        const start = performance.now();
+        await asUser(person, () => db.query(`select public.delete_my_account($1)`, [username]));
+        const ms = performance.now() - start;
+        await db.exec("rollback");
+        results.push({ name: `delete_my_account (${label})`, ms: Math.round(ms * 10) / 10, rows: "", note: "single run" });
+      } catch (error) {
+        await db.exec("rollback").catch(() => {});
+        results.push({ name: `delete_my_account (${label})`, ms: -1, rows: "", note: (error as Error).message.slice(0, 90) });
+      }
+    }
+
     const sorted = [...results].sort((a, b) => b.ms - a.ms);
     const text = ["| call | ms | answer | note |", "| --- | ---: | --- | --- |", ...sorted.map((r) => `| ${r.name} | ${r.ms} | ${r.rows} | ${r.note} |`)].join("\n");
     console.log("\n" + text + "\n");
@@ -179,6 +210,13 @@ describe("hot paths on generated data", () => {
         ["discover_rooms newest", 40],
         ["discover_rooms page 10", 40],
         ["cascade: delete a person", 45],
+        // Phase 12B. Supabase stops a browser's database call after 8,000 ms; these are far below that, and a change that makes
+        // them grow with the whole database would show here.
+        ["export_my_data (typical person)", 60],
+        ["export_my_data (busiest writer)", 60],
+        ["delete_my_account (host of the most rooms)", 150],
+        ["delete_my_account (writer of the most messages)", 150],
+        ["delete_my_account (typical person)", 100],
       ];
       for (const [name, limit] of budgets) {
         const row = results.find((r) => r.name === name);
