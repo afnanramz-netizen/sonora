@@ -11,10 +11,10 @@ import { getViewer } from "@/lib/auth/session";
 function GuestActions({ first }: { first: string }) {
   return (
     <>
-      <Button href="/signup" size="lg">
+      <Button href="/signup" size="lg" data-magnetic="">
         {first}
       </Button>
-      <Button href="/login" variant="secondary" size="lg">
+      <Button href="/login" variant="secondary" size="lg" data-magnetic="">
         Sign in
       </Button>
     </>
@@ -26,10 +26,10 @@ async function MemberOrGuestActions({ first }: { first: string }) {
   if (!viewer) return <GuestActions first={first} />;
   return (
     <>
-      <Button href="/dashboard" size="lg">
+      <Button href="/dashboard" size="lg" data-magnetic="">
         Open SONORA
       </Button>
-      <Button href="/rooms" variant="secondary" size="lg">
+      <Button href="/rooms" variant="secondary" size="lg" data-magnetic="">
         Your rooms
       </Button>
     </>

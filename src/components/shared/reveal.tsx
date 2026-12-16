@@ -4,9 +4,12 @@ import { motion, useReducedMotion } from "motion/react";
 import type { ReactNode } from "react";
 
 /**
- * Fades and lifts content in as it scrolls into view (once). Does nothing for
- * visitors who prefer reduced motion. The `data-fade-in` attribute lets the
- * <noscript> rule in the root layout show the content when JavaScript is off.
+ * Fades and lifts content in as it scrolls into view (once). For visitors who
+ * prefer reduced motion it is shown at once, without waiting to be scrolled to.
+ * The server and the browser must start from the same styles (only the browser
+ * knows that wish), so the wish changes what happens next, not the start. The
+ * `data-fade-in` attribute lets the <noscript> rule in the root layout show the
+ * content when JavaScript is off.
  */
 export function Reveal({
   children,
@@ -28,10 +31,11 @@ export function Reveal({
     <Component
       data-fade-in=""
       className={className}
-      initial={reduceMotion ? false : { opacity: 0, y }}
+      initial={{ opacity: 0, y }}
+      animate={reduceMotion ? { opacity: 1, y: 0 } : undefined}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "0px 0px -8% 0px" }}
-      transition={{ duration: 0.7, delay, ease: [0.2, 0.7, 0.2, 1] }}
+      transition={reduceMotion ? { duration: 0 } : { duration: 0.7, delay, ease: [0.2, 0.7, 0.2, 1] }}
     >
       {children}
     </Component>

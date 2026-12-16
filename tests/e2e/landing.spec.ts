@@ -7,7 +7,7 @@ test.describe("the landing page", () => {
   test("offers a visitor 'Create your account' and 'Sign in', and nothing about sample people or demo rooms", async ({ page }) => {
     await page.goto("/");
     await page.waitForLoadState("networkidle");
-    const hero = page.getByRole("region", { name: /Listen together/ });
+    const hero = page.getByRole("region", { name: /Every room.is a world/ });
     await expect(hero.getByRole("link", { name: "Create your account" })).toHaveAttribute("href", "/signup");
     await expect(hero.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/login");
     const body = await page.locator("main").innerText();
@@ -17,13 +17,12 @@ test.describe("the landing page", () => {
   });
 
   test("the six feature tiles jump to their sections on the same page", async ({ page }) => {
-    test.setTimeout(90_000); // the home page draws a 3D scene in software here, which makes a jump to a section slow
     await page.goto("/");
     await page.waitForLoadState("networkidle");
     for (const [tile, id] of [["Voice Chat", "voice"], ["Screen Sharing", "screen"], ["Music Search", "discover"], ["Messages", "friends"]] as const) {
       await page.getByRole("link", { name: tile }).click();
-      await expect(page).toHaveURL(new RegExp(`#${id}$`), { timeout: 20_000 });
-      await expect(page.locator(`section#${id}`)).toBeInViewport({ timeout: 20_000 });
+      await expect(page).toHaveURL(new RegExp(`#${id}$`));
+      await expect(page.locator(`section#${id}`)).toBeInViewport();
     }
   });
 

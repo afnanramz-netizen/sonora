@@ -1,0 +1,175 @@
+"use client";
+
+import { PerformanceMonitor } from "@react-three/drei";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import * as THREE from "three";
+
+import { CAMERA_FOV, layoutFor } from "@/features/universe/layout";
+import type { InteractionStore } from "@/features/universe/interaction/store";
+import type { RoomScene } from "@/features/universe/types";
+
+import { Bloom } from "./bloom";
+import { CameraController } from "./camera-controller";
+import { InteractionManager, type InteractionManagerProps } from "./interaction-manager";
+import { createMaterials } from "./materials";
+import { createPickRegistry, createPointerField } from "./pointer";
+import { SceneContext, useScene, type SceneSettings } from "./scene-context";
+import { SocialUniverse } from "./social-universe";
+
+export interface SceneStats {
+  calls: number;
+  triangles: number;
+  geometries: number;
+  textures: number;
+  frames: number;
+  /** How far each room and the core are turned, in radians. */
+  turns: string;
+  /** How hard particles are being pushed away from the pointer (0 to 0.7). */
+  push: string;
+}
+
+export interface UniverseCanvasProps extends InteractionManagerProps {
+  rooms: readonly RoomScene[];
+  tier: SceneSettings["tier"];
+  store: InteractionStore;
+  /** "Pause motion": the ambient movement stops; pointing, turning and opening still work. */
+  paused: boolean;
+  reducedMotion: boolean;
+  /** false while the scene is off screen: nothing is drawn. */
+  active: boolean;
+  parallax: boolean;
+  freeTop: number;
+  freeBottom: number;
+  onReady: () => void;
+  onSlow: () => void;
+  onLost: () => void;
+  onStats: (stats: SceneStats) => void;
+}
+
+/**
+ * Has the graphics chip prepare every shader before the first picture is drawn. Done the ordinary way, the
+ * first frame freezes the page while they are built; asked like this, the browser builds them on the side.
+ * (With the glow pass the scene is drawn into an off-screen buffer, which needs its own variants.)
+ */
+function Prepare({ offscreen, onDone }: { offscreen: boolean; onDone: () => void }) {
+  const gl = useThree((state) => state.gl);
+  const scene = useThree((state) => state.scene);
+  const camera = useThree((state) => state.camera);
+  useEffect(() => {
+    let cancelled = false;
+    const target = offscreen ? new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }) : null;
+    gl.setRenderTarget(target);
+    const pending = gl.compileAsync(scene, camera);
+    gl.setRenderTarget(null);
+    void pending
+      .catch(() => {})
+      .then(() => {
+        target?.dispose();
+        if (!cancelled) onDone();
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [gl, scene, camera, offscreen, onDone]);
+  return null;
+}
+
+type SceneProps = Pick<UniverseCanvasProps, "rooms" | "tier" | "store" | "paused" | "reducedMotion" | "parallax" | "freeTop" | "freeBottom" | "onPick" | "onAnchor" | "onReady" | "onStats"> & {
+  onPrepared: () => void;
+};
+
+/** Makes the shared materials for this scene and frees them when it goes. */
+function Scene({ rooms, tier, store, paused, reducedMotion, parallax, freeTop, freeBottom, onPick, onAnchor, onPrepared, onReady, onStats }: SceneProps) {
+  const [built, setBuilt] = useState(false);
+  const onBuilt = useCallback(() => setBuilt(true), []);
+  const aspect = useThree((state) => state.size.width / state.size.height);
+  const layout = layoutFor(aspect);
+  const materials = useMemo(() => createMaterials(), []);
+  useEffect(() => () => materials.dispose(), [materials]);
+  const picks = useMemo(() => createPickRegistry(), []);
+  const field = useMemo(() => createPointerField(), []);
+  const animate = !paused && !reducedMotion;
+  const settings = useMemo<SceneSettings>(() => ({ materials, tier, animate, reducedMotion, store, picks, field }), [materials, tier, animate, reducedMotion, store, picks, field]);
+
+  return (
+    <SceneContext.Provider value={settings}>
+      <CameraController layout={layout} freeTop={freeTop} freeBottom={freeBottom} parallax={parallax} />
+      <InteractionManager onPick={onPick} onAnchor={onAnchor} />
+      <Meter onReady={onReady} onStats={onStats} store={store} />
+      <SocialUniverse rooms={rooms} layout={layout} onBuilt={onBuilt} />
+      {built ? <Prepare offscreen={tier === "full"} onDone={onPrepared} /> : null}
+    </SceneContext.Provider>
+  );
+}
+
+/** Counts what each frame costs (all passes together), for the speed checks and the leak check. */
+function Meter({ onReady, onStats, store }: Pick<UniverseCanvasProps, "onReady" | "onStats" | "store">) {
+  const { field } = useScene();
+  const frames = useRef(0);
+  useFrame(({ gl }) => {
+    gl.info.autoReset = false;
+    frames.current += 1;
+    if (frames.current === 3) onReady();
+    if (frames.current === 6 || frames.current % 10 === 0) {
+      const turns = (["midnight", "pulse", "lounge", "core"] as const).map((key) => store.rotations[key].angle.toFixed(2)).join(",");
+      onStats({ calls: gl.info.render.calls, triangles: gl.info.render.triangles, geometries: gl.info.memory.geometries, textures: gl.info.memory.textures, frames: frames.current, turns, push: field.uPush.value.toFixed(2) });
+    }
+    gl.info.reset();
+  }, -1);
+  return null;
+}
+
+/** With motion off the picture is drawn on demand; this asks for the few frames needed to settle. */
+function SettleStill({ still, prepared }: { still: boolean; prepared: boolean }) {
+  const invalidate = useThree((state) => state.invalidate);
+  useEffect(() => {
+    if (!still || !prepared) return;
+    let left = 12;
+    let id = requestAnimationFrame(function next() {
+      invalidate();
+      if (--left > 0) id = requestAnimationFrame(next);
+    });
+    return () => cancelAnimationFrame(id);
+  }, [still, prepared, invalidate]);
+  return null;
+}
+
+export default function UniverseCanvas({ rooms, tier, store, paused, reducedMotion, active, parallax, freeTop, freeBottom, onPick, onAnchor, onReady, onSlow, onLost, onStats }: UniverseCanvasProps) {
+  const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null);
+  const [prepared, setPrepared] = useState(false);
+  const onPrepared = useCallback(() => setPrepared(true), []);
+
+  useEffect(() => {
+    if (!canvas) return;
+    const lost = (event: Event) => {
+      event.preventDefault();
+      onLost();
+    };
+    canvas.addEventListener("webglcontextlost", lost);
+    return () => canvas.removeEventListener("webglcontextlost", lost);
+  }, [canvas, onLost]);
+
+  return (
+    <Canvas
+      frameloop={!prepared || !active ? "never" : reducedMotion ? "demand" : "always"}
+      dpr={tier === "full" ? [1, 1.6] : [1, 1.25]}
+      camera={{ fov: CAMERA_FOV, near: 0.5, far: 200, position: [0, 8, 26] }}
+      gl={{ antialias: tier !== "full", alpha: false, powerPreference: "high-performance" }}
+      onCreated={({ gl }) => {
+        gl.toneMappingExposure = 1.08;
+        // Reading a shader's error log makes the page wait for it; only worth it while developing.
+        gl.debug.checkShaderErrors = process.env.NODE_ENV !== "production";
+        gl.setClearColor("#05080d");
+        setCanvas(gl.domElement);
+      }}
+      // Sideways drags turn a room; vertical ones stay the page's, so scrolling never gets stuck.
+      style={{ touchAction: "pan-y" }}
+    >
+      <Scene rooms={rooms} tier={tier} store={store} paused={paused} reducedMotion={reducedMotion} parallax={parallax} freeTop={freeTop} freeBottom={freeBottom} onPick={onPick} onAnchor={onAnchor} onPrepared={onPrepared} onReady={onReady} onStats={onStats} />
+      {tier === "full" ? <Bloom /> : null}
+      <SettleStill still={reducedMotion} prepared={prepared} />
+      {tier === "full" && !reducedMotion && !paused && active ? <PerformanceMonitor ms={300} iterations={8} bounds={() => [32, 50]} onDecline={onSlow} /> : null}
+    </Canvas>
+  );
+}
