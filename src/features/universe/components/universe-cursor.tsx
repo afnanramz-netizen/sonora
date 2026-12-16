@@ -2,8 +2,9 @@
 
 import { useEffect, useRef } from "react";
 
-import { EXAMPLE_ROOMS } from "../examples";
 import { useInteractionStore } from "../hooks/use-interaction";
+import { useRoomsStore } from "../hooks/use-universe-rooms";
+import { scenesFor } from "../rooms/adapter";
 import { useMagneticInteraction } from "../hooks/use-magnetic-interaction";
 import { usePointerEnhancements } from "../hooks/use-pointer-enhancements";
 import { usePointerPosition, type PointerPosition } from "../hooks/use-pointer-position";
@@ -22,6 +23,7 @@ export function UniverseCursor() {
   useMagneticInteraction();
   const enabled = usePointerEnhancements();
   const store = useInteractionStore();
+  const rooms = useRoomsStore();
   const root = useRef<HTMLDivElement>(null);
   const dot = useRef<HTMLDivElement>(null);
   const ring = useRef<HTMLDivElement>(null);
@@ -42,7 +44,7 @@ export function UniverseCursor() {
     const describe = (position: PointerPosition) => {
       const target = position.target instanceof Element ? position.target : null;
       const inside = position.present && Boolean(target?.closest("[data-universe-root]"));
-      const control = target?.closest("a, button, summary, [role='button']") ?? null;
+      const control = target?.closest("a, button, summary, [role='button'], [data-cursor]") ?? null;
       const interaction = store.get();
       let text = "";
       let kind = "idle";
@@ -52,7 +54,8 @@ export function UniverseCursor() {
         if (text) kind = "target";
       } else if (target?.tagName === "CANVAS" || interaction.dragging) {
         const hover = interaction.hover;
-        const person = hover?.kind === "person" ? EXAMPLE_ROOMS.find((room) => room.identity === hover.room)?.people[hover.index] : undefined;
+        const data = rooms.get();
+        const person = hover?.kind === "person" ? scenesFor(data, data.picked).find((room) => room.identity === hover.room)?.people[hover.index] : undefined;
         text = cursorLabel({ hover, selected: interaction.selected, dragging: interaction.dragging, person });
         kind = interaction.dragging ? "drag" : text ? "target" : "idle";
       }
@@ -108,7 +111,7 @@ export function UniverseCursor() {
       state.shown = false;
       delete document.documentElement.dataset.universeCursor;
     };
-  }, [enabled, store, pointer]);
+  }, [enabled, store, rooms, pointer]);
 
   if (!enabled) return null;
 

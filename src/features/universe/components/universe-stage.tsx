@@ -3,17 +3,18 @@
 import { Pause, Play } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import { SceneErrorBoundary } from "@/components/three/scene-error-boundary";
 import type { SceneStats } from "@/components/three/universe/universe-canvas";
 import { useInView, useSceneCapabilities } from "@/components/three/use-scene-capabilities";
 import { cn } from "@/lib/utils/cn";
 
-import { EXAMPLE_ROOMS } from "../examples";
 import { useHoverState, useInteractionStore } from "../hooks/use-interaction";
+import { useUniverseRooms } from "../hooks/use-universe-rooms";
 import { hasProfile, targetName, type Target } from "../interaction/targets";
 import { isSoftwareRenderer, mayAskFor3D, universeTier } from "../quality";
+import { scenesFor } from "../rooms/adapter";
 import { PreviewCard } from "./preview-card";
 
 /** three.js and the scene are a separate download, fetched only in the browser and only when they will be used. */
@@ -80,6 +81,13 @@ export function UniverseStage({ className }: { className?: string }) {
   const store = useInteractionStore();
   const interaction = useHoverState();
   const card = useRef<HTMLDivElement>(null);
+  // What the scene draws: real, visible people for someone signed in; labelled placeholders for a guest.
+  const { snapshot, views } = useUniverseRooms();
+  const scenes = useMemo(() => scenesFor(snapshot, snapshot.picked), [snapshot]);
+  const latest = useRef(scenes);
+  useEffect(() => {
+    latest.current = scenes;
+  }, [scenes]);
 
   // A click or tap on the scene. A finger first previews a figure or a cover; a mouse acts at once.
   const onPick = useCallback(
@@ -93,7 +101,7 @@ export function UniverseStage({ className }: { className?: string }) {
       } else if (target.kind === "core") {
         store.burst();
       } else if (target.kind === "person") {
-        const person = EXAMPLE_ROOMS.find((room) => room.identity === target.room)?.people[target.index];
+        const person = latest.current.find((room) => room.identity === target.room)?.people[target.index];
         if (hasProfile(person) && pointerType === "mouse") router.push(`/u/${person.username}`);
         else {
           store.select(target.room);
@@ -178,6 +186,8 @@ export function UniverseStage({ className }: { className?: string }) {
       data-hover={targetName(interaction.hover)}
       data-selected={interaction.selected ?? ""}
       data-dragging={interaction.dragging ? "true" : undefined}
+      data-viewer={snapshot.viewer}
+      data-figures={scenes.map((scene) => scene.people.length).join(",")}
       className={cn("overflow-hidden", className)}
     >
       <div role="img" aria-label="Three example listening rooms floating around a silver sphere of light in a dark sky" className="absolute inset-0">
@@ -192,7 +202,7 @@ export function UniverseStage({ className }: { className?: string }) {
             <div aria-hidden="true" className={cn("absolute inset-0 transition-opacity duration-1000", ready ? "opacity-100" : "opacity-0")}>
               <UniverseCanvas
                 key={canvas.number}
-                rooms={EXAMPLE_ROOMS}
+                rooms={scenes}
                 tier={tier === "full" ? "full" : "lite"}
                 store={store}
                 paused={paused}
@@ -216,7 +226,7 @@ export function UniverseStage({ className }: { className?: string }) {
         <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-20 bg-linear-to-t from-canvas to-transparent md:hidden" />
       </div>
 
-      {show3D && ready ? <PreviewCard ref={card} /> : null}
+      {show3D && ready ? <PreviewCard ref={card} scenes={scenes} views={views} /> : null}
 
       {show3D && ready && !capabilities.reducedMotion ? (
         <button

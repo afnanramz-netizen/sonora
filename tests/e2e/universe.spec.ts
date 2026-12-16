@@ -10,17 +10,18 @@ test.use({ reducedMotion: "reduce" });
 const stage = "[data-universe-state]";
 
 test.describe("the universe", () => {
-  test("names its three rooms in text, says they are examples, and has a still picture", async ({ page, browserName }) => {
+  test("names its three environments in text, tells a guest to sign in, and has a still picture", async ({ page, browserName }) => {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await page.goto("/");
     await page.waitForLoadState("networkidle");
 
-    const rooms = page.getByRole("list", { name: "Example rooms" }).getByRole("listitem");
+    const rooms = page.getByRole("list", { name: "Listening rooms" }).getByRole("listitem");
     await expect(rooms).toHaveCount(3);
     for (const [i, name] of ["Midnight Sessions", "Acoustic Lounge", "Electronic Pulse"].entries()) {
       await expect(rooms.nth(i)).toContainText(name);
-      await expect(rooms.nth(i)).toContainText("Example room");
+      // A visitor who is not signed in can read no rooms, and is told so rather than shown made-up ones.
+      await expect(rooms.nth(i)).toContainText("Sign in to see rooms");
     }
     await expect(page.getByText("figures and covers are placeholders, not real people or music")).toBeVisible();
     await expect(page.getByRole("img", { name: /Three example listening rooms/ })).toBeVisible();
@@ -55,22 +56,26 @@ test.describe("the universe", () => {
     expect(errors).toEqual([]);
   });
 
-  test("opens a room from its button, by keyboard too, and closes it again", async ({ page }) => {
+  test("opens an environment from its button, by keyboard too, sends a guest to sign in, and closes again", async ({ page }) => {
+    const asked: string[] = [];
+    page.on("request", (request) => void (request.url().includes("/api/v1/rooms/") ? asked.push(request.url()) : undefined));
     await page.goto("/");
     await page.waitForLoadState("networkidle");
-    const button = page.getByRole("list", { name: "Example rooms" }).getByRole("button", { name: /Electronic Pulse/ });
+    const button = page.getByRole("list", { name: "Listening rooms" }).getByRole("button", { name: /Electronic Pulse/ });
     await button.focus();
     await page.keyboard.press("Enter");
     const panel = page.getByRole("region", { name: "Electronic Pulse" });
     await expect(panel).toBeVisible();
     await expect(button).toHaveAttribute("aria-expanded", "true");
-    await expect(panel).toContainText("Nobody is here");
-    await expect(panel.getByRole("button", { name: /Listener place/ })).toHaveCount(8);
-    await expect(panel.getByRole("link", { name: "Find a room to join" })).toHaveAttribute("href", "/rooms");
-    await expect(panel.getByRole("link", { name: "Discover music" })).toHaveAttribute("href", "/discover");
+    await expect(panel).toContainText("Sign in to see the rooms that are open here");
+    await expect(panel.getByRole("link", { name: "Sign in to see rooms" })).toHaveAttribute("href", "/login?next=%2F");
+    await expect(panel.getByRole("link", { name: "Create your own room" })).toHaveAttribute("href", "/login?next=%2Frooms");
+    await expect(panel.getByRole("button", { name: "Join room" })).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(panel).toHaveCount(0);
     await expect(button).toBeFocused();
+    // A guest's browser never asks for the room list at all.
+    expect(asked).toEqual([]);
   });
 
   test("keeps the system pointer for touch and for reduced motion", async ({ page }) => {

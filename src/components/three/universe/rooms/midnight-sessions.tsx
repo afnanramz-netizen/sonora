@@ -95,7 +95,7 @@ export function MidnightSessions({ room }: { room: RoomScene }) {
         </mesh>
       </group>
 
-      <AvatarOrbit identity="midnight" people={room.people} radius={1.95} period={150} scale={1.1} />
+      {room.people.length > 0 ? <AvatarOrbit identity="midnight" people={room.people} radius={1.95} period={150} scale={1.1} /> : null}
       <FloorGlow size={5.4} color="#6d8aa8" opacity={0.2} y={0.02} />
       <FloorGlow size={9} color="#3b5f86" opacity={0.3} y={-1.45} />
       <LightBeam color={COLOR.silver} height={4.6} top={0.2} bottom={2.3} strength={0.032} />

@@ -7,7 +7,7 @@ Each stage ends with something you can look at, a report and your approval befor
 | 1. Identity, design and architecture | the documents in this folder | **approved** |
 | **2. Main 3D social sound universe** | music core, three rooms, figures, covers, connections, lighting, first camera, on the home page | **built and checked; not yet marked complete** (see below) |
 | **3. Mouse interaction** | hover and focus on rooms and listeners, room rotation, information and preview panels, cursor, magnetic buttons, click a room to open it | **built and checked in three browser engines; not yet marked complete** (see below) |
-| 4. Interactive room exploration, with real rooms and people | rooms the viewer may see, real profile information, Join | not started |
+| **4. Interactive room exploration, with real rooms and people** | real public rooms in the three environments, room preview, the existing Join and Create, real hosts and friends as figures | **built and tested; not yet marked complete**: a successful join of a real room has not been performed ([report](STAGE_4_REPORT.md)) |
 | 5. The full camera journey | the seven stations in CAMERA_AND_SCROLL_ARCHITECTURE.md | not started |
 | 6. Inside the room | the environment round the existing room page | not started |
 
@@ -34,11 +34,23 @@ Each stage ends with something you can look at, a report and your approval befor
 
 Stage 2: you sent the Stage 3 brief after seeing it; it is treated as accepted to build on, with the same items still untried.
 
-## Before Stage 4 (real people in the universe)
+## Stage 4: what still stands between "built" and "complete"
+
+| Criterion | State |
+| --- | --- |
+| Environments render, hover, cursor words, preview opens | checked in three browser engines |
+| Preview data, host, counts come from the backend; nothing invented | checked with a stand-in list through the real loading code; with the real account only the empty state could be seen (no public room exists) |
+| Private rooms respected; guests see no rooms | by the database (existing tests) and checked: a guest's browser never asks |
+| Join uses the existing action; signed-out and refused paths | checked (the action really runs and refuses) |
+| **Join succeeds and lands in the room** | **not performed**: needs a real public room and a signed-in account |
+| Create opens the existing dialog and returns | checked, including with the real account (nothing submitted) |
+| Phone, keyboard, reduced motion, no console errors | checked in emulation |
+
+## Still open from before Stage 4
 
 | What | Who |
 | --- | --- |
-| Hide blocked people's rooms in `discover_rooms` (migration) | I write it, you run it |
+| Hide blocked people's rooms in `discover_rooms` | **written and tested as migration 22; you run it** (`supabase/migrations/20261216100000_discover_block_filter.sql`) |
 | Decide what a room's member list shows about private or blocked people | you |
 | Label or remove the invented "Friends online" and "Recommended rooms" on Home | me, on your word |
 

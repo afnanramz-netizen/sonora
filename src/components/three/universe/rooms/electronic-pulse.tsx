@@ -7,7 +7,9 @@ import type { RoomScene } from "@/features/universe/types";
 
 import { AvatarOrbit } from "../avatars/avatar-orbit";
 import { ConnectionTrail } from "../connection-trails";
-import { useScene, useSceneTime } from "../scene-context";
+import { activeRoom } from "@/features/universe/interaction/store";
+
+import { useScene, useSceneTime, useSmoothDamping } from "../scene-context";
 import { FloorGlow, Ring } from "./room-architecture";
 
 const BARS = 64;
@@ -32,7 +34,8 @@ function Tier({ inner, outer, y, depth }: { inner: number; outer: number; y: num
 
 /** The ring of light bars round the room. Their rhythm runs on the room's own clock, not on any music. */
 function PulseBars() {
-  const { materials } = useScene();
+  const { materials, store } = useScene();
+  const awake = useSmoothDamping(() => (activeRoom(store.get()) === "pulse" ? 1 : 0), 0.18);
   const bars = useRef<THREE.InstancedMesh>(null);
   const geometry = useMemo(() => new THREE.BoxGeometry(0.055, 1, 0.055).translate(0, 0.5, 0), []);
   useEffect(() => () => geometry.dispose(), [geometry]);
@@ -46,7 +49,7 @@ function PulseBars() {
       // Bars in front stay low so they never hide the listeners.
       const front = Math.max(0, Math.cos(angle));
       dummy.position.set(Math.sin(angle) * BAR_RADIUS, -0.62, Math.cos(angle) * BAR_RADIUS);
-      dummy.scale.set(1, 0.14 + level * (1.15 - front * 0.8), 1);
+      dummy.scale.set(1, (0.14 + level * (1.15 - front * 0.8)) * (1 + awake.current * 0.55), 1);
       dummy.updateMatrix();
       bars.current.setMatrixAt(i, dummy.matrix);
     }
@@ -63,14 +66,20 @@ function PulseBars() {
  * a fence of moving bars, two slim masts and light running along arcs. Cyan, sharp, quick.
  */
 export function ElectronicPulse({ room }: { room: RoomScene }) {
-  const { materials } = useScene();
+  const { materials, store } = useScene();
+  const awake = useSmoothDamping(() => (activeRoom(store.get()) === "pulse" ? 1 : 0), 0.2);
+  const phase = useRef(7.3);
   const hoops = useRef<THREE.Group>(null);
   const stack = useRef<THREE.Group>(null);
   const gem = useRef<THREE.Group>(null);
   const lattice = useMemo(() => new THREE.MeshBasicMaterial({ color: "#75d8ed", wireframe: true, transparent: true, opacity: 0.45, toneMapped: false }), []);
   useEffect(() => () => lattice.dispose(), [lattice]);
 
-  useSceneTime((time) => {
+  useSceneTime((clock, delta) => {
+    // The room's own clock runs faster while it is pointed at: rings and waves answer the pointer.
+    phase.current += delta * (1 + awake.current * 1.6);
+    const time = phase.current;
+    void clock;
     hoops.current?.children.forEach((hoop, i) => {
       hoop.rotation.x = 0.55 + i * 0.95 + time * (0.22 + i * 0.07);
       hoop.rotation.y = i * 1.1 + time * (0.31 - i * 0.05);
@@ -145,7 +154,7 @@ export function ElectronicPulse({ room }: { room: RoomScene }) {
         <ConnectionTrail key={i} curve={curve} color="#75d8ed" thickness={0.012} speed={0.2 + i * 0.07} offset={i * 0.33} />
       ))}
 
-      <AvatarOrbit identity="pulse" people={room.people} radius={1.95} height={-0.12} period={70} scale={1.04} />
+      {room.people.length > 0 ? <AvatarOrbit identity="pulse" people={room.people} radius={1.95} height={-0.12} period={70} scale={1.04} /> : null}
       <FloorGlow size={6.6} color="#2f9fc4" opacity={0.24} y={0.03} />
       <FloorGlow size={9} color="#1d7ea6" opacity={0.34} y={-1.55} />
     </group>

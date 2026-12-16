@@ -12,6 +12,8 @@ export interface ScenePerson {
   readonly name: string | null;
   readonly username: string | null;
   readonly avatarUrl: string | null;
+  /** Why this person may be shown from outside the room. Absent on placeholders. */
+  readonly relation?: "host" | "moderator" | "friend";
 }
 
 export interface RoomScene {

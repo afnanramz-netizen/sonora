@@ -51,7 +51,8 @@ export function SocialUniverse({ rooms, layout, onBuilt }: { rooms: readonly Roo
     const id = window.setTimeout(() => setStep((value) => value + 1), 0);
     return () => window.clearTimeout(id);
   }, [step, steps, onBuilt]);
-  const paths = useMemo(() => rooms.map((room) => ({ identity: room.identity, curve: corePath(layout, room.identity) })), [rooms, layout]);
+  const identities = rooms.map((room) => room.identity).join(",");
+  const paths = useMemo(() => (identities.split(",") as RoomIdentity[]).map((identity) => ({ identity, curve: corePath(layout, identity) })), [identities, layout]);
 
   return (
     <>
@@ -66,7 +67,7 @@ export function SocialUniverse({ rooms, layout, onBuilt }: { rooms: readonly Roo
       {rooms.slice(0, step).map((room, i) => {
         const Environment = ENVIRONMENTS[room.identity];
         return (
-          <RoomNode key={room.id} room={room.identity} position={layout.rooms[room.identity]} phase={i * 2.1}>
+          <RoomNode key={room.identity} room={room.identity} position={layout.rooms[room.identity]} phase={i * 2.1}>
             <Environment room={room} />
           </RoomNode>
         );

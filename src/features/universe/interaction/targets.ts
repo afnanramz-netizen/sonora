@@ -62,5 +62,5 @@ export function cursorLabel(state: { hover: Target | null; selected: RoomIdentit
   if (hover.kind === "person") return hasProfile(state.person) ? "View profile" : "Preview";
   if (hover.kind === "album") return "Discover";
   if (hover.kind === "core") return "Drag to rotate";
-  return state.selected === hover.room ? "Drag to rotate" : "Explore";
+  return state.selected === hover.room ? "Drag to rotate" : "Explore room";
 }

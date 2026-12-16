@@ -1,5 +1,6 @@
 "use client";
 
+import { useFrame } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 
@@ -7,7 +8,9 @@ import type { RoomScene } from "@/features/universe/types";
 
 import { FloatingAlbum } from "../artwork/floating-album";
 import { AvatarOrbit } from "../avatars/avatar-orbit";
-import { useScene } from "../scene-context";
+import { activeRoom } from "@/features/universe/interaction/store";
+
+import { useScene, useSmoothDamping } from "../scene-context";
 import { FloorGlow, Ring } from "./room-architecture";
 
 /** The wall reaches round the back, leaving the front open so you look in. Angles: 0 = towards you. */
@@ -97,6 +100,22 @@ function Canopy() {
  * ROOM 03, Acoustic Lounge: an enclosed circle. A curved slat wall and open ribbed roof round two curved
  * sofas and a low table, warm light from floor lamps, and framed covers hanging inside. Close and calm.
  */
+/** The light warms slowly while the lounge is pointed at: a wide amber pool that fades in and out. */
+function WarmthOnHover() {
+  const { materials, store } = useScene();
+  const awake = useSmoothDamping(() => (activeRoom(store.get()) === "lounge" ? 1 : 0), 0.35);
+  const glow = useRef<THREE.Mesh>(null);
+  useFrame(() => {
+    if (glow.current) (glow.current.material as THREE.MeshBasicMaterial).opacity = awake.current * 0.42;
+  });
+  return (
+    <mesh ref={glow} position={[0, 0.03, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+      <planeGeometry args={[6.4, 6.4]} />
+      <meshBasicMaterial map={materials.textures.glow} color="#e09a4a" transparent opacity={0} depthWrite={false} blending={THREE.AdditiveBlending} />
+    </mesh>
+  );
+}
+
 export function AcousticLounge({ room }: { room: RoomScene }) {
   const { materials } = useScene();
 
@@ -118,6 +137,7 @@ export function AcousticLounge({ room }: { room: RoomScene }) {
 
       <SlatWall />
       <Canopy />
+      <WarmthOnHover />
 
       <Sofa from={Math.PI + 0.32} length={1.7} />
       <Sofa from={Math.PI - 2.02} length={1.7} />
@@ -147,17 +167,17 @@ export function AcousticLounge({ room }: { room: RoomScene }) {
       ))}
 
       <group position={[0, 1.85, -2.15]}>
-        <FloatingAlbum variant={2} size={0.95} phase={0.4} />
+        <FloatingAlbum variant={2} size={0.95} phase={0.4} near="lounge" />
       </group>
       <group position={[-1.7, 1.55, -1.55]} rotation={[0, 0.7, 0]}>
-        <FloatingAlbum variant={5} size={0.66} phase={1.9} />
+        <FloatingAlbum variant={5} size={0.66} phase={1.9} near="lounge" />
       </group>
       <group position={[1.7, 1.55, -1.55]} rotation={[0, -0.7, 0]}>
-        <FloatingAlbum variant={0} size={0.66} phase={3.1} />
+        <FloatingAlbum variant={0} size={0.66} phase={3.1} near="lounge" />
       </group>
 
       {/* Seated round the table; they keep their places. */}
-      <AvatarOrbit identity="lounge" people={room.people} radius={1.68} height={0.06} pose="seated" angles={SEATS} />
+      {room.people.length > 0 ? <AvatarOrbit identity="lounge" people={room.people} radius={1.68} height={0.06} pose="seated" angles={SEATS} /> : null}
       <FloorGlow size={5.2} color="#c89560" opacity={0.3} y={0.015} />
       <FloorGlow size={9} color="#7a6450" opacity={0.3} y={-1.5} />
     </group>

@@ -5,9 +5,9 @@ import type { Ref } from "react";
 import { Avatar } from "@/components/ui/avatar";
 import { hueFromId } from "@/lib/profiles/profile";
 
-import { EXAMPLE_ROOMS } from "../examples";
 import { useHoverState } from "../hooks/use-interaction";
 import { hasProfile, type Target } from "../interaction/targets";
+import { statusLine, type EnvironmentView } from "../rooms/adapter";
 import type { RoomScene, ScenePerson } from "../types";
 
 export interface Preview {
@@ -18,26 +18,30 @@ export interface Preview {
   readonly person?: ScenePerson & { username: string };
 }
 
+const RELATION = { host: "Host", moderator: "Co-host", friend: "Your friend" } as const;
+
 /**
- * The words for whatever is pointed at. A figure without a profile is called a placeholder and nothing else: no
- * name, no activity, no "online". Only a person with a real username is offered a profile.
+ * The words for whatever is pointed at. An environment says what is truly in it. A figure with a profile shows
+ * the person's name and why you can see them; a figure without one is called a placeholder and nothing else: no
+ * name, no activity, no "online".
  */
-export function previewFor(target: Target | null, rooms: readonly RoomScene[] = EXAMPLE_ROOMS): Preview | null {
+export function previewFor(target: Target | null, scenes: readonly RoomScene[], views: readonly EnvironmentView[]): Preview | null {
   if (!target || target.kind === "core") return null;
   if (target.kind === "album") return { eyebrow: "Placeholder cover", title: "Find music", note: "No real track here. Open Discover to search." };
-  const room = rooms.find((entry) => entry.identity === target.room);
-  if (!room) return null;
-  if (target.kind === "room") return { eyebrow: room.example ? "Example room" : "Room", title: room.name, note: "Click to explore. Drag to turn." };
-  const person = room.people[target.index];
-  if (hasProfile(person)) return { eyebrow: room.name, title: person.name ?? person.username, note: `@${person.username}`, person };
-  return { eyebrow: room.name, title: `Listener place ${target.index + 1}`, note: "A placeholder, not a real person." };
+  const scene = scenes.find((entry) => entry.identity === target.room);
+  const view = views.find((entry) => entry.identity === target.room);
+  if (!scene || !view) return null;
+  if (target.kind === "room") return { eyebrow: statusLine(view), title: view.name, note: view.status === "rooms" ? `Showing ${scene.name}. Click to explore.` : "Click to explore. Drag to turn." };
+  const person = scene.people[target.index];
+  if (hasProfile(person)) return { eyebrow: `${RELATION[person.relation ?? "friend"]} · ${scene.name}`, title: person.name ?? person.username, note: `@${person.username}`, person };
+  return { eyebrow: view.name, title: `Listener place ${target.index + 1}`, note: "A placeholder, not a real person." };
 }
 
 /** The small card beside what is pointed at. It only repeats what the panel and buttons offer by keyboard. */
-export function PreviewCard({ ref }: { ref: Ref<HTMLDivElement> }) {
+export function PreviewCard({ ref, scenes, views }: { ref: Ref<HTMLDivElement>; scenes: readonly RoomScene[]; views: readonly EnvironmentView[] }) {
   const { hover, selected, dragging } = useHoverState();
   // An opened room already has its panel.
-  const preview = hover?.kind === "room" && hover.room === selected ? null : previewFor(dragging ? null : hover);
+  const preview = hover?.kind === "room" && hover.room === selected ? null : previewFor(dragging ? null : hover, scenes, views);
 
   return (
     <div ref={ref} aria-hidden="true" data-universe-preview={preview ? "shown" : "hidden"} className={`pointer-events-none absolute top-0 left-0 z-20 w-56 rounded-card border border-line-strong bg-surface/95 px-4 py-3 text-left shadow-lg transition-opacity duration-200 ${preview ? "opacity-100" : "opacity-0"}`}>
