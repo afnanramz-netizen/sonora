@@ -17,14 +17,15 @@ export interface InteractionState {
   readonly live3D: boolean;
 }
 
-export function createInteractionStore() {
+/** `coreLimit`: how far the centre may be turned, in radians (the home page's music core turns freely). */
+export function createInteractionStore(coreLimit = Number.POSITIVE_INFINITY) {
   let state: InteractionState = { hover: null, selected: null, focus: null, dragging: false, live3D: false };
   const listeners = new Set<() => void>();
   const rotations: Record<RoomIdentity | "core", Rotation> = {
     midnight: createRotation(),
     pulse: createRotation(),
     lounge: createRotation(),
-    core: createRotation(Number.POSITIVE_INFINITY),
+    core: createRotation(coreLimit),
   };
   /** When each room was last opened (or the core last clicked), for the ripples; 0 = never. */
   const pulses: Record<RoomIdentity | "core", number> = { midnight: 0, pulse: 0, lounge: 0, core: 0 };

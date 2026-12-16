@@ -5,7 +5,7 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 
-import { CAMERA_FOV, damp, layoutFor, STAGE_LAYOUT } from "@/features/universe/layout";
+import { CAMERA_FOV, damp, DESTINATION_LAYOUT, layoutFor, STAGE_LAYOUT } from "@/features/universe/layout";
 import type { InteractionStore } from "@/features/universe/interaction/store";
 import type { RoomScene } from "@/features/universe/types";
 
@@ -15,6 +15,7 @@ import { InteractionManager, type InteractionManagerProps } from "./interaction-
 import { createMaterials } from "./materials";
 import { createPickRegistry, createPointerField } from "./pointer";
 import { SceneContext, setMusicLevel, useScene, type SceneSettings } from "./scene-context";
+import { DestinationScene, type DestinationSpec } from "./destination-scene";
 import { RoomStageScene } from "./room-stage-scene";
 import { SocialUniverse } from "./social-universe";
 
@@ -43,7 +44,7 @@ export interface UniverseCanvasProps extends InteractionManagerProps {
    * Draw one room filling the picture (the header of its own page) instead of the whole universe. `playing` is the
    * room's real shared playback: true, false, or null when there is no shared state to show (Spotify rooms).
    */
-  single?: { playing: boolean | null };
+  single?: { playing: boolean | null; destination?: DestinationSpec };
   /** false while the scene is off screen: nothing is drawn. */
   active: boolean;
   parallax: boolean;
@@ -92,7 +93,7 @@ function Scene({ rooms, tier, store, paused, reducedMotion, single, parallax, fr
   const [built, setBuilt] = useState(false);
   const onBuilt = useCallback(() => setBuilt(true), []);
   const aspect = useThree((state) => state.size.width / state.size.height);
-  const layout = single ? STAGE_LAYOUT : layoutFor(aspect);
+  const layout = single?.destination ? DESTINATION_LAYOUT : single ? STAGE_LAYOUT : layoutFor(aspect);
   const music = useRef(single ? 0 : 1);
   const materials = useMemo(() => createMaterials(), []);
   useEffect(() => () => materials.dispose(), [materials]);
@@ -104,11 +105,17 @@ function Scene({ rooms, tier, store, paused, reducedMotion, single, parallax, fr
   return (
     <SceneContext.Provider value={settings}>
       {/* In a room's wide header the room stands to the right, clear of its name on the left. */}
-      <CameraController layout={layout} freeTop={freeTop} freeBottom={freeBottom} shiftX={single ? (aspect > 1.9 ? 0.23 : aspect > 1.3 ? 0.14 : 0) : 0} parallax={parallax} />
+      <CameraController layout={layout} freeTop={freeTop} freeBottom={freeBottom} shiftX={single ? (aspect > 1.9 ? 0.23 : aspect > 1.3 && !single.destination ? 0.14 : 0) : 0} parallax={parallax} />
       <InteractionManager onPick={onPick} onAnchor={onAnchor} />
       <Meter onReady={onReady} onStats={onStats} store={store} />
       {single ? <MusicLevel level={music} playing={single.playing === true} instantly={reducedMotion} /> : null}
-      {single ? <RoomStageScene room={rooms[0]!} layout={layout} onBuilt={onBuilt} /> : <SocialUniverse rooms={rooms} layout={layout} onBuilt={onBuilt} />}
+      {single?.destination ? (
+        <DestinationScene spec={single.destination} people={rooms[0]?.people ?? []} layout={layout} onBuilt={onBuilt} />
+      ) : single ? (
+        <RoomStageScene room={rooms[0]!} layout={layout} onBuilt={onBuilt} />
+      ) : (
+        <SocialUniverse rooms={rooms} layout={layout} onBuilt={onBuilt} />
+      )}
       {built ? <Prepare offscreen={tier === "full"} onDone={onPrepared} /> : null}
     </SceneContext.Provider>
   );

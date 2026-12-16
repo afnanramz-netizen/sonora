@@ -122,7 +122,7 @@ export function sheenTexture(): THREE.CanvasTexture {
  * track is shown or implied. Provider artwork (Spotify, YouTube) must never be fed into the 3D scene: their
  * rules forbid tilting, lighting or overlaying it.
  */
-export function placeholderCover(variant: number): THREE.CanvasTexture {
+export function placeholderCover(variant: number, labelled = true): THREE.CanvasTexture {
   const size = 512;
   const [element, ctx] = canvas(size);
   const palettes = [
@@ -200,9 +200,11 @@ export function placeholderCover(variant: number): THREE.CanvasTexture {
     ctx.stroke();
   }
 
-  ctx.fillStyle = "rgba(240,244,246,0.85)";
-  ctx.font = "600 19px Manrope, system-ui, sans-serif";
-  ctx.fillText("PLACEHOLDER", 26, size - 26);
+  if (labelled) {
+    ctx.fillStyle = "rgba(240,244,246,0.85)";
+    ctx.font = "600 19px Manrope, system-ui, sans-serif";
+    ctx.fillText("PLACEHOLDER", 26, size - 26);
+  }
 
   const texture = new THREE.CanvasTexture(element);
   texture.colorSpace = THREE.SRGBColorSpace;

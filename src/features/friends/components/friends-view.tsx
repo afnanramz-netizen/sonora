@@ -19,6 +19,9 @@ import { removeFriendshipAction, respondFriendRequestAction } from "@/features/f
 import { MessageFriendButton } from "@/features/messaging/components/message-friend-button";
 
 import { AddFriendModal } from "./add-friend-modal";
+import { DestinationStage } from "@/features/universe/destinations/destination-stage";
+import { friendFigures, friendsCaption } from "@/features/universe/destinations/destination-data";
+
 import { useFriends } from "../use-friends";
 
 type FriendTab = "friends" | "requests" | "sent";
@@ -129,6 +132,14 @@ export function FriendsView({ initial }: { initial: FriendsOverview }) {
             <UserPlus className="size-4" aria-hidden="true" /> Add friend
           </Button>
         }
+      />
+
+      <DestinationStage
+        kind="friends"
+        caption={friendsCaption(overview.friends.length, overview.incoming.length)}
+        people={friendFigures(overview.friends)}
+        onCore={() => setAdding(true)}
+        coreHint="Add a friend"
       />
 
       {failure ? (

@@ -18,13 +18,13 @@ import { placeholderCover, sheenTexture } from "../textures";
  * back. The picture is SONORA's own placeholder. Do not pass Spotify or YouTube artwork here (their rules forbid
  * tilting or covering it); a host's own room cover is the only real picture that may go in later.
  */
-export function FloatingAlbum({ variant, size = 1, phase = 0, index, near }: { variant: number; size?: number; phase?: number; index?: number; near?: RoomIdentity }) {
+export function FloatingAlbum({ variant, size = 1, phase = 0, index, near, plain = false }: { variant: number; size?: number; phase?: number; index?: number; near?: RoomIdentity; /** A decorative panel, not a stand-in for an album: no "PLACEHOLDER" word. */ plain?: boolean }) {
   const { materials, picks, store, field, reducedMotion } = useScene();
   const group = useRef<THREE.Group>(null);
   const tilt = useRef<THREE.Group>(null);
-  const shell = useRef<THREE.Mesh>(null);
+  const hit = useRef<THREE.Mesh>(null);
   const sheen = useRef<THREE.Mesh>(null);
-  const cover = useMemo(() => placeholderCover(variant), [variant]);
+  const cover = useMemo(() => placeholderCover(variant, !plain), [variant, plain]);
   const shine = useMemo(() => sheenTexture(), []);
   useEffect(() => () => void (cover.dispose(), shine.dispose()), [cover, shine]);
 
@@ -74,7 +74,7 @@ export function FloatingAlbum({ variant, size = 1, phase = 0, index, near }: { v
   }, -0.9);
 
   useEffect(() => {
-    const mesh = shell.current;
+    const mesh = hit.current;
     if (!mesh || index === undefined) return;
     return picks.add({
       object: mesh,
@@ -89,7 +89,14 @@ export function FloatingAlbum({ variant, size = 1, phase = 0, index, near }: { v
   }, [picks, index, size]);
 
   return (
-    <group ref={group}>
+    <>
+      {/* What the pointer is tested against stays put while the case lifts and tilts, so a hovered case can
+          never slide out from under the pointer and flicker. */}
+      <mesh ref={hit}>
+        <boxGeometry args={[size * 1.3, size * 1.3, size * 0.5]} />
+        <meshBasicMaterial visible={false} />
+      </mesh>
+      <group ref={group}>
       <group ref={tilt}>
         {/* The inner box and its picture. */}
         <RoundedBox args={[size * 1.06, size * 1.06, size * 0.06]} radius={size * 0.02} smoothness={2} material={materials.matte} position={[0, 0, -size * 0.045]} />
@@ -98,12 +105,13 @@ export function FloatingAlbum({ variant, size = 1, phase = 0, index, near }: { v
           <meshStandardMaterial map={cover} emissiveMap={cover} emissive="#ffffff" emissiveIntensity={0.42} roughness={0.35} metalness={0.1} envMapIntensity={0.5} />
         </mesh>
         {/* The clear case round it, and the light it catches. */}
-        <RoundedBox ref={shell} args={[size * 1.13, size * 1.13, size * 0.17]} radius={size * 0.03} smoothness={3} material={materials.case} position={[0, 0, -size * 0.01]} />
+        <RoundedBox args={[size * 1.13, size * 1.13, size * 0.17]} radius={size * 0.03} smoothness={3} material={materials.case} position={[0, 0, -size * 0.01]} />
         <mesh ref={sheen} position={[0, 0, size * 0.078]}>
           <planeGeometry args={[size * 1.1, size * 1.1]} />
           <meshBasicMaterial map={shine} transparent opacity={0.16} depthWrite={false} blending={THREE.AdditiveBlending} />
         </mesh>
       </group>
-    </group>
+      </group>
+    </>
   );
 }

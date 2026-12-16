@@ -59,6 +59,9 @@ export const STAGE_LAYOUT: UniverseLayout = {
   target: [0, 0.95, 0],
 };
 
+/** A destination (Discover, Friends, Library) in the band under its page's heading: framed closer than a room. */
+export const DESTINATION_LAYOUT: UniverseLayout = { ...STAGE_LAYOUT, spanWidth: 8.4, spanHeight: 5.1, target: [0, 1.3, 0] };
+
 export const TALL_BELOW_ASPECT = 1.05;
 
 export function layoutFor(aspect: number): UniverseLayout {

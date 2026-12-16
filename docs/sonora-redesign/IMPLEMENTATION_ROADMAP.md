@@ -9,7 +9,8 @@ Each stage ends with something you can look at, a report and your approval befor
 | **3. Mouse interaction** | hover and focus on rooms and listeners, room rotation, information and preview panels, cursor, magnetic buttons, click a room to open it | **built and checked in three browser engines; not yet marked complete** (see below) |
 | **4. Interactive room exploration, with real rooms and people** | real public rooms in the three environments, room preview, the existing Join and Create, real hosts and friends as figures | **built and tested; not yet marked complete**: a successful join of a real room has not been performed ([report](STAGE_4_REPORT.md)) |
 | **5. The immersive listening room** | the room's own 3D environment as the header of the real room page, with the members who are here and the room's real playback state; existing player, chat and queue kept | **built, tested, and seen working in one real room (look only); not yet marked complete**: a playing room and several people at once not seen for real ([report](STAGE_5_REPORT.md)) |
-| 6. The full camera journey | the seven stations in CAMERA_AND_SCROLL_ARCHITECTURE.md (order to be confirmed with the Stage 6 brief) | not started |
+| **6. Discover, Friends and Library as three connected places** | a 3D band on each of the three real pages: a gallery, a ring of your real friends, a wall of shelves for the library's sections; each calls the page's own actions | **built, tested, and seen working on the three real pages (look only); not yet marked complete**: never seen with real friends, no real phone or tablet ([report](STAGE_6_REPORT.md)) |
+| 7. The camera journey | the stations in CAMERA_AND_SCROLL_ARCHITECTURE.md, joined by one scroll-driven camera | in progress |
 
 ## Stage 2: what still stands between "built" and "complete"
 

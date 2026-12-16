@@ -15,6 +15,9 @@ import { MAX_QUERY_LENGTH, MIN_QUERY_LENGTH, normalizeQuery } from "@/lib/music/
 import { SEARCH_TYPES, SOURCE_LABEL, TYPE_LABEL, type SearchSource, type SearchType } from "@/lib/music/search/types";
 import { spotifyStatusMessage, type SpotifyStatus } from "@/lib/music/spotify/status";
 
+import { focusSearch, showResults } from "@/features/universe/destinations/destination-data";
+import { DestinationStage } from "@/features/universe/destinations/destination-stage";
+
 import { PopularMusic } from "./popular-music";
 import { ProviderSection } from "./provider-section";
 import { RecentSearches } from "./recent-searches";
@@ -125,6 +128,8 @@ export function SearchHome({ initial }: { initial: InitialSearch }) {
           </Button>
         }
       />
+
+      <DestinationStage kind="discover" caption="Search songs, artists, albums and playlists" onCore={focusSearch} coreHint="Search music" onPanel={showResults} panelHint="See what is below" className="mt-0" />
 
       {spotifyNotice ? (
         <FormAlert tone={spotifyNotice.tone === "error" ? "danger" : spotifyNotice.tone === "success" ? "success" : "info"}>

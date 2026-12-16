@@ -16,6 +16,8 @@ import { PlaylistsTab } from "@/features/playlists/components/playlists-tab";
 import type { LibraryProvider, LikedOrder } from "@/lib/library/track-ref";
 
 import { clearRecentAction } from "../actions";
+import { DestinationStage } from "@/features/universe/destinations/destination-stage";
+
 import type { LibraryTab } from "../tabs";
 
 import { TrackCollection } from "./track-collection";
@@ -83,6 +85,14 @@ export function LibraryHome({ initialTab = "liked" }: { initialTab?: LibraryTab 
             Sample content (demo)
           </Button>
         }
+      />
+
+      <DestinationStage
+        kind="library"
+        caption={`Showing: ${TABS.find((entry) => entry.id === tab)?.label ?? "your library"}`}
+        spots={TABS.map((entry) => ({ id: entry.id, label: String(entry.label) }))}
+        active={tab}
+        onSpot={(id) => setTab(id as LibraryTab)}
       />
 
       <div className="mt-8 flex flex-col gap-4">

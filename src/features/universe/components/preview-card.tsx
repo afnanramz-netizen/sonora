@@ -26,7 +26,7 @@ const RELATION = { host: "Host", moderator: "Co-host", friend: "Your friend", me
  * name, no activity, no "online".
  */
 export function previewFor(target: Target | null, scenes: readonly RoomScene[], views: readonly EnvironmentView[]): Preview | null {
-  if (!target || target.kind === "core") return null;
+  if (!target || target.kind === "core" || target.kind === "spot") return null;
   if (target.kind === "album") return { eyebrow: "Placeholder cover", title: "Find music", note: "No real track here. Open Discover to search." };
   const scene = scenes.find((entry) => entry.identity === target.room);
   const view = views.find((entry) => entry.identity === target.room);
