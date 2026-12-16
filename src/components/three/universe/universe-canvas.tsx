@@ -5,7 +5,7 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 
-import { CAMERA_FOV, layoutFor } from "@/features/universe/layout";
+import { CAMERA_FOV, damp, layoutFor, STAGE_LAYOUT } from "@/features/universe/layout";
 import type { InteractionStore } from "@/features/universe/interaction/store";
 import type { RoomScene } from "@/features/universe/types";
 
@@ -14,7 +14,8 @@ import { CameraController } from "./camera-controller";
 import { InteractionManager, type InteractionManagerProps } from "./interaction-manager";
 import { createMaterials } from "./materials";
 import { createPickRegistry, createPointerField } from "./pointer";
-import { SceneContext, useScene, type SceneSettings } from "./scene-context";
+import { SceneContext, setMusicLevel, useScene, type SceneSettings } from "./scene-context";
+import { RoomStageScene } from "./room-stage-scene";
 import { SocialUniverse } from "./social-universe";
 
 export interface SceneStats {
@@ -27,6 +28,8 @@ export interface SceneStats {
   turns: string;
   /** How hard particles are being pushed away from the pointer (0 to 0.7). */
   push: string;
+  /** How strongly the music-like motion is moving (0 to 1). */
+  music: string;
 }
 
 export interface UniverseCanvasProps extends InteractionManagerProps {
@@ -36,6 +39,11 @@ export interface UniverseCanvasProps extends InteractionManagerProps {
   /** "Pause motion": the ambient movement stops; pointing, turning and opening still work. */
   paused: boolean;
   reducedMotion: boolean;
+  /**
+   * Draw one room filling the picture (the header of its own page) instead of the whole universe. `playing` is the
+   * room's real shared playback: true, false, or null when there is no shared state to show (Spotify rooms).
+   */
+  single?: { playing: boolean | null };
   /** false while the scene is off screen: nothing is drawn. */
   active: boolean;
   parallax: boolean;
@@ -75,37 +83,52 @@ function Prepare({ offscreen, onDone }: { offscreen: boolean; onDone: () => void
   return null;
 }
 
-type SceneProps = Pick<UniverseCanvasProps, "rooms" | "tier" | "store" | "paused" | "reducedMotion" | "parallax" | "freeTop" | "freeBottom" | "onPick" | "onAnchor" | "onReady" | "onStats"> & {
+type SceneProps = Pick<UniverseCanvasProps, "rooms" | "tier" | "store" | "paused" | "reducedMotion" | "single" | "parallax" | "freeTop" | "freeBottom" | "onPick" | "onAnchor" | "onReady" | "onStats"> & {
   onPrepared: () => void;
 };
 
 /** Makes the shared materials for this scene and frees them when it goes. */
-function Scene({ rooms, tier, store, paused, reducedMotion, parallax, freeTop, freeBottom, onPick, onAnchor, onPrepared, onReady, onStats }: SceneProps) {
+function Scene({ rooms, tier, store, paused, reducedMotion, single, parallax, freeTop, freeBottom, onPick, onAnchor, onPrepared, onReady, onStats }: SceneProps) {
   const [built, setBuilt] = useState(false);
   const onBuilt = useCallback(() => setBuilt(true), []);
   const aspect = useThree((state) => state.size.width / state.size.height);
-  const layout = layoutFor(aspect);
+  const layout = single ? STAGE_LAYOUT : layoutFor(aspect);
+  const music = useRef(single ? 0 : 1);
   const materials = useMemo(() => createMaterials(), []);
   useEffect(() => () => materials.dispose(), [materials]);
   const picks = useMemo(() => createPickRegistry(), []);
   const field = useMemo(() => createPointerField(), []);
   const animate = !paused && !reducedMotion;
-  const settings = useMemo<SceneSettings>(() => ({ materials, tier, animate, reducedMotion, store, picks, field }), [materials, tier, animate, reducedMotion, store, picks, field]);
+  const settings = useMemo<SceneSettings>(() => ({ materials, tier, animate, reducedMotion, store, picks, field, music }), [materials, tier, animate, reducedMotion, store, picks, field]);
 
   return (
     <SceneContext.Provider value={settings}>
-      <CameraController layout={layout} freeTop={freeTop} freeBottom={freeBottom} parallax={parallax} />
+      {/* In a room's wide header the room stands to the right, clear of its name on the left. */}
+      <CameraController layout={layout} freeTop={freeTop} freeBottom={freeBottom} shiftX={single ? (aspect > 1.9 ? 0.23 : aspect > 1.3 ? 0.14 : 0) : 0} parallax={parallax} />
       <InteractionManager onPick={onPick} onAnchor={onAnchor} />
       <Meter onReady={onReady} onStats={onStats} store={store} />
-      <SocialUniverse rooms={rooms} layout={layout} onBuilt={onBuilt} />
+      {single ? <MusicLevel level={music} playing={single.playing === true} instantly={reducedMotion} /> : null}
+      {single ? <RoomStageScene room={rooms[0]!} layout={layout} onBuilt={onBuilt} /> : <SocialUniverse rooms={rooms} layout={layout} onBuilt={onBuilt} />}
       {built ? <Prepare offscreen={tier === "full"} onDone={onPrepared} /> : null}
     </SceneContext.Provider>
   );
 }
 
+/** Eases the music level toward the room's real playback state, and asks for frames while it changes. */
+function MusicLevel({ level, playing, instantly }: { level: { current: number }; playing: boolean; instantly: boolean }) {
+  useFrame(({ invalidate }, delta) => {
+    const goal = playing ? 1 : 0;
+    if (level.current === goal) return;
+    const next = instantly ? goal : damp(level.current, goal, Math.min(delta, 0.05), 0.35);
+    setMusicLevel(level, Math.abs(next - goal) < 0.004 ? goal : next);
+    invalidate();
+  }, -1.3);
+  return null;
+}
+
 /** Counts what each frame costs (all passes together), for the speed checks and the leak check. */
 function Meter({ onReady, onStats, store }: Pick<UniverseCanvasProps, "onReady" | "onStats" | "store">) {
-  const { field } = useScene();
+  const { field, music } = useScene();
   const frames = useRef(0);
   useFrame(({ gl }) => {
     gl.info.autoReset = false;
@@ -113,7 +136,7 @@ function Meter({ onReady, onStats, store }: Pick<UniverseCanvasProps, "onReady" 
     if (frames.current === 3) onReady();
     if (frames.current === 6 || frames.current % 10 === 0) {
       const turns = (["midnight", "pulse", "lounge", "core"] as const).map((key) => store.rotations[key].angle.toFixed(2)).join(",");
-      onStats({ calls: gl.info.render.calls, triangles: gl.info.render.triangles, geometries: gl.info.memory.geometries, textures: gl.info.memory.textures, frames: frames.current, turns, push: field.uPush.value.toFixed(2) });
+      onStats({ calls: gl.info.render.calls, triangles: gl.info.render.triangles, geometries: gl.info.memory.geometries, textures: gl.info.memory.textures, frames: frames.current, turns, push: field.uPush.value.toFixed(2), music: music.current.toFixed(2) });
     }
     gl.info.reset();
   }, -1);
@@ -135,7 +158,7 @@ function SettleStill({ still, prepared }: { still: boolean; prepared: boolean })
   return null;
 }
 
-export default function UniverseCanvas({ rooms, tier, store, paused, reducedMotion, active, parallax, freeTop, freeBottom, onPick, onAnchor, onReady, onSlow, onLost, onStats }: UniverseCanvasProps) {
+export default function UniverseCanvas({ rooms, tier, store, paused, reducedMotion, single, active, parallax, freeTop, freeBottom, onPick, onAnchor, onReady, onSlow, onLost, onStats }: UniverseCanvasProps) {
   const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null);
   const [prepared, setPrepared] = useState(false);
   const onPrepared = useCallback(() => setPrepared(true), []);
@@ -166,7 +189,7 @@ export default function UniverseCanvas({ rooms, tier, store, paused, reducedMoti
       // Sideways drags turn a room; vertical ones stay the page's, so scrolling never gets stuck.
       style={{ touchAction: "pan-y" }}
     >
-      <Scene rooms={rooms} tier={tier} store={store} paused={paused} reducedMotion={reducedMotion} parallax={parallax} freeTop={freeTop} freeBottom={freeBottom} onPick={onPick} onAnchor={onAnchor} onPrepared={onPrepared} onReady={onReady} onStats={onStats} />
+      <Scene rooms={rooms} tier={tier} store={store} paused={paused} reducedMotion={reducedMotion} single={single} parallax={parallax} freeTop={freeTop} freeBottom={freeBottom} onPick={onPick} onAnchor={onAnchor} onPrepared={onPrepared} onReady={onReady} onStats={onStats} />
       {tier === "full" ? <Bloom /> : null}
       <SettleStill still={reducedMotion} prepared={prepared} />
       {tier === "full" && !reducedMotion && !paused && active ? <PerformanceMonitor ms={300} iterations={8} bounds={() => [32, 50]} onDecline={onSlow} /> : null}

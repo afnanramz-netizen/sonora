@@ -19,7 +19,7 @@ import { MidnightSessions } from "./rooms/midnight-sessions";
 import { RoomNode } from "./rooms/room-node";
 import { useScene } from "./scene-context";
 
-const ENVIRONMENTS = { midnight: MidnightSessions, pulse: ElectronicPulse, lounge: AcousticLounge } as const;
+export const ENVIRONMENTS = { midnight: MidnightSessions, pulse: ElectronicPulse, lounge: AcousticLounge } as const;
 
 /** A path of light from the music core to a room, arriving above its centre. */
 function corePath(layout: UniverseLayout, identity: RoomIdentity): THREE.Curve<THREE.Vector3> {

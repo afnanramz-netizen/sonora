@@ -27,7 +27,7 @@ import type { RoomsStore } from "../rooms/rooms-store";
 import { ROOM_PANEL_ID, roomButtonId } from "./room-selector";
 
 const STALE_ON_OPEN_MS = 30_000;
-const RELATION = { host: "Host", moderator: "Co-host", friend: "Your friend" } as const;
+const RELATION = { host: "Host", moderator: "Co-host", friend: "Your friend", member: "Member" } as const;
 
 /** One real room: only what the room list returns to someone who has not joined. */
 function RoomDetails({ view, room, rooms }: { view: EnvironmentView; room: DiscoverRoom; rooms: RoomsStore }) {

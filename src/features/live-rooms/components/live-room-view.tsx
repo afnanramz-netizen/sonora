@@ -21,6 +21,9 @@ import { useRoomItemDetails } from "@/features/live-rooms/hooks/use-room-item-de
 import { useRoomSessionStore } from "@/features/room-session/room-session-provider";
 import { RoomChatCard } from "@/features/messaging/components/room-chat-card";
 import { useRoomSession } from "@/features/room-session/use-room-session";
+import { RoomStage } from "@/features/universe/room-stage/room-stage";
+import { stagePeople, stagePlaying } from "@/features/universe/room-stage/stage-people";
+import { FIGURE_LIMIT, identityFor } from "@/features/universe/rooms/adapter";
 import { ScreenPanel } from "@/features/screen/components/screen-panel";
 import { VoicePanel } from "@/features/voice/components/voice-panel";
 import { getSourceCapabilities } from "@/lib/music/sources/capabilities";
@@ -60,6 +63,12 @@ function songIdsToResolve(queue: RoomSnapshot["queue"], events: RoomSnapshot["ev
  * the buttons offer is decided by the viewer's role (src/lib/rooms/permissions.ts),
  * and the database enforces the same rules again on every action.
  */
+/** Clicking the room in its 3D header brings the music (player, queue) into view. */
+function showMusic() {
+  const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  document.getElementById("room-music")?.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
+}
+
 export function LiveRoomView({
   initial,
   live,
@@ -106,6 +115,9 @@ export function LiveRoomView({
     queue.find((item) => item.providerItemId === providerItemId)?.label ?? details[providerItemId]?.track?.title ?? null;
   const presenceLive = status === "live";
   const onlineHere = presenceLive ? members.filter((member) => onlineIds.has(member.userId)).length : 0;
+  // The room's 3D environment (the same one the universe shows for it), with the real members who are here.
+  const stageIdentity = identityFor({ category: room.category, tags: community?.tags ?? [] });
+  const stageFigures = stagePeople(members, onlineIds, presenceLive, FIGURE_LIMIT[stageIdentity]);
 
   if (removed) {
     return (
@@ -161,7 +173,9 @@ export function LiveRoomView({
       <section className="relative mt-2 overflow-hidden rounded-card border border-border-strong" aria-labelledby="room-title">
         <RoomCover roomId={room.id} coverUrl={room.coverUrl} className="absolute inset-0" iconClassName="size-16 opacity-60" />
         <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/55 to-black/25" aria-hidden="true" />
-        <div className="relative flex min-h-64 flex-col justify-end gap-4 p-5 text-white sm:p-8">
+        <RoomStage className="absolute inset-0" identity={stageIdentity} roomName={room.name} people={stageFigures} playing={stagePlaying(room.source, playback, presenceLive)} onShowMusic={showMusic} />
+        {/* Clicks pass through this text to the scene behind it; nothing in it is a control. */}
+        <div className="pointer-events-none relative flex min-h-64 flex-col justify-end gap-4 p-5 text-white sm:p-8 md:min-h-[27rem]">
           <div className="flex flex-wrap items-center gap-2">
             <SourceBadge source={room.source} showMode />
             <Badge tone="neutral" onMedia>{room.category}</Badge>
@@ -273,7 +287,7 @@ export function LiveRoomView({
       ) : null}
 
       <div className="mt-8 grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
-        <div className="min-w-0">
+        <div id="room-music" className="min-w-0 scroll-mt-24">
           {room.source === "youtube" ? (
             <YouTubeRoom
               roomId={room.id}

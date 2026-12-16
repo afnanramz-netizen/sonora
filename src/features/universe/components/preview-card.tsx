@@ -18,7 +18,7 @@ export interface Preview {
   readonly person?: ScenePerson & { username: string };
 }
 
-const RELATION = { host: "Host", moderator: "Co-host", friend: "Your friend" } as const;
+const RELATION = { host: "Host", moderator: "Co-host", friend: "Your friend", member: "Member" } as const;
 
 /**
  * The words for whatever is pointed at. An environment says what is truly in it. A figure with a profile shows

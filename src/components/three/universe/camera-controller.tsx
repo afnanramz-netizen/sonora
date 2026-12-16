@@ -25,12 +25,15 @@ export function CameraController({
   layout,
   freeTop,
   freeBottom,
+  shiftX = 0,
   parallax,
 }: {
   layout: UniverseLayout;
   /** Share of the picture's height covered at the top and bottom by page text. */
   freeTop: number;
   freeBottom: number;
+  /** Moves the scene sideways in the picture, as a share of its width (positive = to the right). */
+  shiftX?: number;
   parallax: boolean;
 }) {
   const { store, reducedMotion } = useScene();
@@ -71,7 +74,7 @@ export function CameraController({
 
   useLayoutEffect(() => {
     // Shift the picture down (or up) so the universe sits between the headline and the room names.
-    camera.setViewOffset(width, height, 0, (-(freeTop - freeBottom) / 2) * height, width, height);
+    camera.setViewOffset(width, height, -shiftX * width, (-(freeTop - freeBottom) / 2) * height, width, height);
     camera.updateProjectionMatrix();
     frame();
     invalidate();

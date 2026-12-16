@@ -49,6 +49,16 @@ export const TALL_LAYOUT: UniverseLayout = {
   target: [0, -1.1, 0],
 };
 
+/** One room filling the header of its own page. Every room sits at the centre: only one is drawn. */
+export const STAGE_LAYOUT: UniverseLayout = {
+  core: [0, 40, -60],
+  rooms: { midnight: [0, 0, 0], lounge: [0, 0, 0], pulse: [0, 0, 0] },
+  albums: [],
+  spanWidth: 7.8,
+  spanHeight: 6.3,
+  target: [0, 0.95, 0],
+};
+
 export const TALL_BELOW_ASPECT = 1.05;
 
 export function layoutFor(aspect: number): UniverseLayout {

@@ -34,7 +34,7 @@ function Tier({ inner, outer, y, depth }: { inner: number; outer: number; y: num
 
 /** The ring of light bars round the room. Their rhythm runs on the room's own clock, not on any music. */
 function PulseBars() {
-  const { materials, store } = useScene();
+  const { materials, store, music } = useScene();
   const awake = useSmoothDamping(() => (activeRoom(store.get()) === "pulse" ? 1 : 0), 0.18);
   const bars = useRef<THREE.InstancedMesh>(null);
   const geometry = useMemo(() => new THREE.BoxGeometry(0.055, 1, 0.055).translate(0, 0.5, 0), []);
@@ -49,7 +49,7 @@ function PulseBars() {
       // Bars in front stay low so they never hide the listeners.
       const front = Math.max(0, Math.cos(angle));
       dummy.position.set(Math.sin(angle) * BAR_RADIUS, -0.62, Math.cos(angle) * BAR_RADIUS);
-      dummy.scale.set(1, (0.14 + level * (1.15 - front * 0.8)) * (1 + awake.current * 0.55), 1);
+      dummy.scale.set(1, (0.14 + level * music.current * (1.15 - front * 0.8)) * (1 + awake.current * 0.55), 1);
       dummy.updateMatrix();
       bars.current.setMatrixAt(i, dummy.matrix);
     }
@@ -66,7 +66,7 @@ function PulseBars() {
  * a fence of moving bars, two slim masts and light running along arcs. Cyan, sharp, quick.
  */
 export function ElectronicPulse({ room }: { room: RoomScene }) {
-  const { materials, store } = useScene();
+  const { materials, store, music } = useScene();
   const awake = useSmoothDamping(() => (activeRoom(store.get()) === "pulse" ? 1 : 0), 0.2);
   const phase = useRef(7.3);
   const hoops = useRef<THREE.Group>(null);
@@ -77,7 +77,7 @@ export function ElectronicPulse({ room }: { room: RoomScene }) {
 
   useSceneTime((clock, delta) => {
     // The room's own clock runs faster while it is pointed at: rings and waves answer the pointer.
-    phase.current += delta * (1 + awake.current * 1.6);
+    phase.current += delta * (1 + awake.current * 1.6) * (0.08 + 0.92 * music.current);
     const time = phase.current;
     void clock;
     hoops.current?.children.forEach((hoop, i) => {

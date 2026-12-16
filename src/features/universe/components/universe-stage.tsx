@@ -3,67 +3,23 @@
 import { Pause, Play } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { SceneErrorBoundary } from "@/components/three/scene-error-boundary";
 import type { SceneStats } from "@/components/three/universe/universe-canvas";
-import { useInView, useSceneCapabilities } from "@/components/three/use-scene-capabilities";
+import { useInView } from "@/components/three/use-scene-capabilities";
 import { cn } from "@/lib/utils/cn";
 
 import { useHoverState, useInteractionStore } from "../hooks/use-interaction";
 import { useUniverseRooms } from "../hooks/use-universe-rooms";
 import { hasProfile, targetName, type Target } from "../interaction/targets";
-import { isSoftwareRenderer, mayAskFor3D, universeTier } from "../quality";
+import { useCovered, useUniverseDevice } from "../hooks/use-universe-device";
+import { mayAskFor3D, universeTier } from "../quality";
 import { scenesFor } from "../rooms/adapter";
 import { PreviewCard } from "./preview-card";
 
 /** three.js and the scene are a separate download, fetched only in the browser and only when they will be used. */
 const UniverseCanvas = dynamic(() => import("@/components/three/universe/universe-canvas"), { ssr: false });
-
-let softwareDrawing: boolean | undefined;
-
-/** Asks a throw-away context what draws it, once, then lets it go. */
-function detectSoftwareDrawing(): boolean {
-  if (softwareDrawing !== undefined) return softwareDrawing;
-  try {
-    const gl = document.createElement("canvas").getContext("webgl2");
-    const info = gl?.getExtension("WEBGL_debug_renderer_info");
-    softwareDrawing = gl ? isSoftwareRenderer(String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER))) : false;
-    gl?.getExtension("WEBGL_lose_context")?.loseContext();
-  } catch {
-    softwareDrawing = false;
-  }
-  return softwareDrawing;
-}
-
-const never = () => () => {};
-
-/** How much of the stage the page's own text covers, top and bottom (0 when the text sits beside it). */
-function useCovered(stage: React.RefObject<HTMLDivElement | null>) {
-  const [covered, setCovered] = useState({ top: 0, bottom: 0 });
-  useEffect(() => {
-    const element = stage.current;
-    const section = element?.closest("section");
-    if (!element || !section || typeof ResizeObserver === "undefined") return;
-    const measure = () => {
-      const box = element.getBoundingClientRect();
-      if (!box.height) return;
-      const above = section.querySelector("[data-universe-overlay='top']")?.getBoundingClientRect();
-      const below = section.querySelector("[data-universe-overlay='bottom']")?.getBoundingClientRect();
-      const overlaps = (other: DOMRect | undefined) => Boolean(other && other.bottom > box.top + 1 && other.top < box.bottom - 1);
-      const top = overlaps(above) ? Math.max(0, above!.bottom - box.top) / box.height : 0;
-      const bottom = overlaps(below) ? Math.max(0, box.bottom - below!.top) / box.height : 0;
-      const round = (value: number) => Math.round(value * 100) / 100;
-      setCovered((previous) => (previous.top === round(top) && previous.bottom === round(bottom) ? previous : { top: round(top), bottom: round(bottom) }));
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    for (const overlay of section.querySelectorAll("[data-universe-overlay]")) observer.observe(overlay);
-    return () => observer.disconnect();
-  }, [stage]);
-  return covered;
-}
 
 /**
  * The stage of the universe. A still picture is always there first; the live 3D fades in over it once it has
@@ -72,9 +28,7 @@ function useCovered(stage: React.RefObject<HTMLDivElement | null>) {
  */
 export function UniverseStage({ className }: { className?: string }) {
   const stage = useRef<HTMLDivElement>(null);
-  const basics = useSceneCapabilities();
-  const software = useSyncExternalStore(never, detectSoftwareDrawing, () => false);
-  const capabilities = { ...basics, software };
+  const capabilities = useUniverseDevice();
   const inView = useInView(stage);
   const covered = useCovered(stage);
   const router = useRouter();

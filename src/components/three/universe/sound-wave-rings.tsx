@@ -20,6 +20,7 @@ export function SoundWaveRing({
   width = 0.02,
   opacity = 0.85,
   tilt = [0, 0, 0],
+  level,
 }: {
   radius: number;
   color: string;
@@ -29,6 +30,8 @@ export function SoundWaveRing({
   width?: number;
   opacity?: number;
   tilt?: [number, number, number];
+  /** Scales the wave: 0 leaves a flat, still ring. */
+  level?: { current: number };
 }) {
   const geometry = useMemo(() => {
     const buffer = new THREE.BufferGeometry();
@@ -54,7 +57,7 @@ export function SoundWaveRing({
       const angle = (i / SEGMENTS) * Math.PI * 2;
       // Two bursts travel round the ring; between them it lies quiet.
       const burst = Math.pow(Math.max(0, Math.cos(angle - time * speed)), 6) + 0.6 * Math.pow(Math.max(0, Math.cos(angle + Math.PI * 0.85 - time * speed)), 8);
-      const lift = Math.sin(angle * waves + time * speed * 6) * amplitude * burst;
+      const lift = Math.sin(angle * waves + time * speed * 6) * amplitude * burst * (level ? level.current : 1);
       const x = Math.sin(angle) * radius;
       const z = Math.cos(angle) * radius;
       const half = width / 2 + Math.abs(lift) * 0.02;
