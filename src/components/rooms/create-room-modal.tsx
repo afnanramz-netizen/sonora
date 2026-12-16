@@ -25,6 +25,7 @@ import { createLiveRoomSchema } from "@/lib/validation/rooms";
 import { firstErrors } from "@/lib/validation/forms";
 import { parseInput } from "@/lib/validation/parse";
 import { ROOM_CATEGORIES, type RoomCategory } from "@/types/content";
+import { attempt } from "@/lib/actions/attempt";
 
 /**
  * "Create a room" dialog. This makes a REAL room in the database: the host
@@ -97,7 +98,7 @@ export function CreateRoomModal({
     setErrors({});
 
     startTransition(async () => {
-      const result = await createRoomAction(parsed.data);
+      const result = await attempt(() => createRoomAction(parsed.data));
       if (!result.ok) {
         setErrors(firstErrors(result.error.fieldErrors ?? {}));
         setFormError(result.error.message);

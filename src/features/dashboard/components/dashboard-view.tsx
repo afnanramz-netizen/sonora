@@ -88,6 +88,8 @@ export function DashboardView({ activity }: { activity: ReactNode }) {
 
           <section aria-labelledby="recommended-heading">
             <SectionHeading id="recommended-heading" title="Recommended rooms" href="/rooms" />
+            {/* These cards come from the sample catalogue, like the tracks above: say so. */}
+            <p className="mt-1 text-xs text-ink-faint">Sample rooms (demo). Your real rooms are under Rooms.</p>
             {recommended.length > 0 ? (
               <ul className="mt-5 grid gap-5 md:grid-cols-2 2xl:grid-cols-3">
                 {recommended.map((room) => (
@@ -111,6 +113,7 @@ export function DashboardView({ activity }: { activity: ReactNode }) {
         <aside className="min-w-0 space-y-8" aria-label="Friends and activity">
           <GlassCard as="section" aria-labelledby="online-heading" padded>
             <SectionHeading id="online-heading" title="Friends online" href="/friends" linkLabel="All" />
+            <p className="mt-1 text-xs text-ink-faint">Sample people (demo). Your real friends are under Friends.</p>
             <ul className="mt-4 -mx-2 space-y-0.5">
               {onlineFriends.slice(0, 5).map((friend) => (
                 <FriendRow key={friend.id} friend={friend} />

@@ -79,7 +79,7 @@ function Canopy() {
         const angle = WALL_FROM + (i / 8) * WALL_LENGTH;
         const at = (radius: number, y: number) => new THREE.Vector3(Math.sin(angle) * radius, y, Math.cos(angle) * radius);
         const top = 1.05 + Math.sin((i / 8) * Math.PI) * 1.15;
-        return new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(at(2.86, top), at(2.75, top + 1.15), at(1.15, 3.2)), 32, 0.017, 8, false);
+        return new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(at(2.86, top), at(2.75, top + 1.15), at(1.15, 3.2)), 24, 0.017, 6, false);
       }),
     [],
   );
@@ -150,7 +150,7 @@ export function AcousticLounge({ room }: { room: RoomScene }) {
         <Ring key={radius} radius={radius} tube={0.006} material={materials.lineWarm} y={0.346} />
       ))}
       <mesh material={materials.chrome} position={[0, 0.72, 0]}>
-        <sphereGeometry args={[0.2, 40, 28]} />
+        <sphereGeometry args={[0.2, 32, 22]} />
       </mesh>
 
       {/* Two floor lamps. */}

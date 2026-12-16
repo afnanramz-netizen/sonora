@@ -78,7 +78,7 @@ export function MidnightSessions({ room }: { room: RoomScene }) {
 
       {/* One tall thin ring standing behind the sculpture. */}
       <mesh material={materials.chrome} position={[0, 1.55, -0.75]} rotation={[0, 0.18, 0]}>
-        <torusGeometry args={[1.72, 0.022, 12, 160]} />
+        <torusGeometry args={[1.72, 0.022, 8, 128]} />
       </mesh>
 
       {/* The central sculpture: a mirror sphere with one orbit line. */}
@@ -87,11 +87,11 @@ export function MidnightSessions({ room }: { room: RoomScene }) {
       </mesh>
       <Ring radius={0.47} tube={0.011} material={materials.lineSilver} y={0.19} />
       <mesh ref={sphere} material={materials.chrome} position={[0, 1.28, 0]}>
-        <sphereGeometry args={[0.52, 64, 48]} />
+        <sphereGeometry args={[0.52, 48, 36]} />
       </mesh>
       <group position={[0, 1.28, 0]} rotation={[-Math.PI / 2 + 0.3, 0.16, 0]}>
         <mesh ref={orbit} material={materials.lineSilver}>
-          <torusGeometry args={[0.86, 0.008, 8, 128, Math.PI * 1.75]} />
+          <torusGeometry args={[0.86, 0.008, 4, 96, Math.PI * 1.75]} />
         </mesh>
       </group>
 

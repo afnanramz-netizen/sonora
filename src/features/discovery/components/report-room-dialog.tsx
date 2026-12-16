@@ -12,6 +12,7 @@ import { TextArea } from "@/components/ui/text-area";
 import { REPORT_DETAILS_MAX, REPORT_REASONS, type ReportReason } from "@/lib/rooms/settings";
 
 import { reportRoomAction } from "../actions";
+import { attempt } from "@/lib/actions/attempt";
 
 /**
  * "Report this room": pick why, add a few words if you like, send. The host and
@@ -38,7 +39,7 @@ export function ReportRoomDialog({ open, onClose, roomId, roomName }: { open: bo
     }
     setError(null);
     startTransition(async () => {
-      const result = await reportRoomAction({ roomId, reason, details });
+      const result = await attempt(() => reportRoomAction({ roomId, reason, details }));
       if (!result.ok) {
         setError(result.error.fieldErrors?.details?.[0] ?? result.error.message);
         return;

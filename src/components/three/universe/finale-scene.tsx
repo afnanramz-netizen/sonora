@@ -14,7 +14,7 @@ import { damp, type UniverseLayout } from "@/features/universe/layout";
 import { Atmosphere } from "./atmosphere";
 import { LightingSystem } from "./lighting-system";
 import { COLOR } from "./materials";
-import { BANDS, ENERGY_FRAGMENT, ENERGY_VERTEX } from "./music-core";
+import { bandRows, BANDS, ENERGY_FRAGMENT, ENERGY_VERTEX } from "./music-core";
 import { ParticleField } from "./particle-field";
 import { BEAM_FRAGMENT, BEAM_VERTEX, Ring } from "./rooms/room-architecture";
 import { useScene, useSceneTime, useSmoothDamping } from "./scene-context";
@@ -261,13 +261,13 @@ function SoundSculpture({ look, own }: { look: Look; own: FinaleMaterials }) {
       <group ref={spin}>
         <group rotation={[0.16, 0, -0.11]}>
           <mesh>
-            <sphereGeometry args={[SPHERE_RADIUS * 0.9, 64, 48]} />
+            <sphereGeometry args={[SPHERE_RADIUS * 0.9, 48, 32]} />
             <shaderMaterial ref={energy} vertexShader={ENERGY_VERTEX} fragmentShader={ENERGY_FRAGMENT} uniforms={uniforms} />
           </mesh>
           <group ref={bands}>
             {BANDS.map((band) => (
               <mesh key={band.from} material={own.shell}>
-                <sphereGeometry args={[SPHERE_RADIUS, 96, 10, 0, Math.PI * 2 * band.sweep, band.from * Math.PI, (band.to - band.from) * Math.PI]} />
+                <sphereGeometry args={[SPHERE_RADIUS, 96, bandRows(band), 0, Math.PI * 2 * band.sweep, band.from * Math.PI, (band.to - band.from) * Math.PI]} />
               </mesh>
             ))}
           </group>

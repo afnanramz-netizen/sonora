@@ -40,12 +40,18 @@ export function QueueSheet({ open, onClose }: { open: boolean; onClose: () => vo
 
   useEffect(() => {
     if (!open) return;
+    // Remember what had the focus (the button that opened the panel), and hand the focus back when the panel closes:
+    // otherwise a keyboard or screen-reader user is dropped at the top of the page.
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     closeRef.current?.focus();
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      if (opener?.isConnected) opener.focus();
+    };
   }, [open, onClose]);
 
   if (!open || !current || player.suspended) return null;

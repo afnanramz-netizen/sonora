@@ -12,7 +12,7 @@ Each stage ends with something you can look at, a report and your approval befor
 | **6. Discover, Friends and Library as three connected places** | a 3D band on each of the three real pages: a gallery, a ring of your real friends, a wall of shelves for the library's sections; each calls the page's own actions | **built, tested, and seen working on the three real pages (look only); not yet marked complete**: never seen with real friends, no real phone or tablet ([report](STAGE_6_REPORT.md)) |
 | **7. The camera journey** | the home page's hero as one scroll-driven camera journey through seven stations (entrance, rooms, Discover, Friends, Library, listening, the whole world), with the three places and lit walkways added to the world; scrolling is only read, never taken over | **approved by you as built, 2026-12-16.** Built and tested in three browser engines (all 22 acceptance tests of the brief); a real phone, tablet, screen reader and listening room are still untried (see below; [report](STAGE_7_REPORT.md)) |
 | **8. The final scene** | the site's footer as the SONORA sound sculpture over a mirror platform, with a power control that turns it into grains of light and back; the brand's closing words and the footer's links; reached from the journey's last stop | **approved by you as built, 2026-12-16.** Built and tested in three browser engines (all 22 acceptance tests of the brief); a real phone, tablet, screen reader and listening room are still untried (see below; [report](STAGE_8_REPORT.md)) |
-| 9. (your next brief) | | not started |
+| **9. Final audit, optimization and production readiness** | a full audit (security, page states, accessibility, code, 3D cost, deployment); 15 findings fixed; the 3D drawn at about half its former cost; the deployment guide and the final summary | **approved by you as built, 2026-12-17.** Built and tested; what the table below calls untried or yours is still untried or yours (see below; [report](STAGE_9_REPORT.md), [deployment guide](PRODUCTION_DEPLOYMENT_GUIDE.md), [final summary](FINAL_PROJECT_SUMMARY.md)) |
 
 ## Stage 2: what still stands between "built" and "complete"
 
@@ -78,6 +78,21 @@ Stage 7: you approved it as built on 2026-12-16. Every line above that says "emu
 | Whether it **feels** like the ending you wanted | **approved by you, 2026-12-16** |
 
 Stage 8: you approved it as built on 2026-12-16. Every line above that says "emulation only", "stand-in", "not tried" or "not available" is still exactly that. Stage 8 is not committed or pushed.
+
+## Stage 9: what still stands between "built" and "complete"
+
+| Criterion | State |
+| --- | --- |
+| Full audit, with findings ranked | done: no critical finding; 4 high, 12 medium, 13 low |
+| Critical and high findings fixed | 2 of the 4 high ones fixed (dropped connections during actions; the unsteady keyboard test). The other 2 are yours: a rate limit or CAPTCHA on sign-in, and migration 21 |
+| 3D optimized without a visible change | done and measured: about half the triangles, a quarter to a third fewer draw calls, same frame rate |
+| All automated checks | pass on the final code, in three browser engines |
+| Regression of sign-in, rooms, music, chat, social | by automated tests and by looking at the signed-in pages; **not** by live sign-up, a second person, or live calls to the music services |
+| Real devices, branded browsers, a screen reader | **not tried** |
+| Deployment guide and final summary | written |
+| Production readiness | ready to publish as the hidden early-access site it is; **not** ready for an open launch: the launch check's six blockers are all owner items |
+
+Stage 9: you approved it as built on 2026-12-17. That closes the nine-stage roadmap as built. It does not change the readiness line above: the two open high findings, the migrations, the launch check's six blockers and everything marked "not tried" are still open. Stage 9 is not committed or pushed, and Stages 4 to 9 are not merged: the live site still shows Stages 1 to 3.
 
 ## Still open from before Stage 4
 

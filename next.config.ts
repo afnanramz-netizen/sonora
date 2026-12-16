@@ -21,6 +21,9 @@ const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "X-Frame-Options", value: "DENY" },
+  // Browsers that have reached SONORA over https once keep using https for two years. (Vercel sends this for its own
+  // addresses already; saying it here covers a domain of your own too. A browser ignores it on plain-http localhost.)
+  { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
   {
     key: "Permissions-Policy",
     value:

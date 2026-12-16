@@ -47,6 +47,8 @@ export function InteractionManager({ onPick, onAnchor }: InteractionManagerProps
     const element = gl.domElement;
     const ndc = new THREE.Vector2((pointer.current.x / element.clientWidth) * 2 - 1, -(pointer.current.y / element.clientHeight) * 2 + 1);
     raycaster.current.setFromCamera(ndc, camera);
+    // Things kept out of the mirror floor's reflection live on another layer; the pointer finds them all the same.
+    raycaster.current.layers.enableAll();
     const hits: Hit[] = [];
     const found: THREE.Intersection[] = [];
     for (const pickable of picks.all) {

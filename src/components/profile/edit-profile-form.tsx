@@ -14,6 +14,7 @@ import { updateProfileAction } from "@/features/profiles/actions";
 import { GENRE_SUGGESTIONS, INTEREST_SUGGESTIONS } from "@/features/profiles/suggestions";
 import { MAX_TAGS, MAX_TAG_LENGTH, editProfileFormSchema, firstErrors } from "@/lib/validation/forms";
 import { parseInput } from "@/lib/validation/parse";
+import { attempt } from "@/lib/actions/attempt";
 
 /**
  * Edits the signed-in person's real profile: picture, name, username, bio,
@@ -67,7 +68,7 @@ export function EditProfileForm({
     setFormError(null);
 
     startSaving(async () => {
-      const result = await updateProfileAction(input);
+      const result = await attempt(() => updateProfileAction(input));
       if (!result.ok) {
         const found = firstErrors(result.error.fieldErrors);
         setErrors(found);

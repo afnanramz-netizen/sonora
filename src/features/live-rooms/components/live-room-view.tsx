@@ -42,6 +42,7 @@ import { ReportRoomDialog } from "@/features/discovery/components/report-room-di
 import { SourceBadge } from "./source-badge";
 import { SpotifyRoom } from "./spotify-room";
 import { YouTubeRoom } from "./youtube-room";
+import { attempt } from "@/lib/actions/attempt";
 
 const SHOWN_AVATARS = 7;
 /** How many recent "started a song" lines get a title looked up. */
@@ -137,7 +138,7 @@ export function LiveRoomView({
   async function leave() {
     setBusy(true);
     setError(null);
-    const result = await leaveRoomAction({ roomId: room.id });
+    const result = await attempt(() => leaveRoomAction({ roomId: room.id }));
     setBusy(false);
     setConfirmLeave(false);
     if (!result.ok) {

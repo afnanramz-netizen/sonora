@@ -1,5 +1,6 @@
 import { Disc3, User } from "lucide-react";
-import Image from "next/image";
+
+import { ArtworkImage } from "@/components/music/artwork-image";
 
 import type { CatalogKind } from "@/lib/library/catalog-ref";
 import { cn } from "@/lib/utils/cn";
@@ -24,22 +25,18 @@ export function CatalogArt({
   className?: string;
 }) {
   const Fallback = kind === "artist" ? User : Disc3;
+  // Shown when there is no picture, and when the picture's address no longer works.
+  const missing = (
+    <span className="flex size-full items-center justify-center text-ink-faint" aria-hidden="true">
+      <Fallback className={large ? "size-12" : "size-6"} />
+    </span>
+  );
   return (
     <div className={cn("relative shrink-0 overflow-hidden bg-ink/10", large ? "rounded-[8px]" : "rounded-[4px]", className)}>
       {url ? (
-        <Image
-          src={url}
-          alt=""
-          fill
-          sizes={large ? "(max-width: 640px) 60vw, 240px" : "96px"}
-          unoptimized
-          className="object-contain"
-          referrerPolicy="no-referrer"
-        />
+        <ArtworkImage key={url} src={url} sizes={large ? "(max-width: 640px) 60vw, 240px" : "96px"} fallback={missing} />
       ) : (
-        <span className="flex size-full items-center justify-center text-ink-faint" aria-hidden="true">
-          <Fallback className={large ? "size-12" : "size-6"} />
-        </span>
+        missing
       )}
     </div>
   );

@@ -99,13 +99,13 @@ export function FloatingAlbum({ variant, size = 1, phase = 0, index, near, plain
       <group ref={group}>
       <group ref={tilt}>
         {/* The inner box and its picture. */}
-        <RoundedBox args={[size * 1.06, size * 1.06, size * 0.06]} radius={size * 0.02} smoothness={2} material={materials.matte} position={[0, 0, -size * 0.045]} />
+        <RoundedBox args={[size * 1.06, size * 1.06, size * 0.06]} radius={size * 0.02} smoothness={2} bevelSegments={2} material={materials.matte} position={[0, 0, -size * 0.045]} />
         <mesh position={[0, 0, 0]}>
           <planeGeometry args={[size, size]} />
           <meshStandardMaterial map={cover} emissiveMap={cover} emissive="#ffffff" emissiveIntensity={0.42} roughness={0.35} metalness={0.1} envMapIntensity={0.5} />
         </mesh>
         {/* The clear case round it, and the light it catches. */}
-        <RoundedBox args={[size * 1.13, size * 1.13, size * 0.17]} radius={size * 0.03} smoothness={3} material={materials.case} position={[0, 0, -size * 0.01]} />
+        <RoundedBox args={[size * 1.13, size * 1.13, size * 0.17]} radius={size * 0.03} smoothness={3} bevelSegments={2} material={materials.case} position={[0, 0, -size * 0.01]} />
         <mesh ref={sheen} position={[0, 0, size * 0.078]}>
           <planeGeometry args={[size * 1.1, size * 1.1]} />
           <meshBasicMaterial map={shine} transparent opacity={0.16} depthWrite={false} blending={THREE.AdditiveBlending} />

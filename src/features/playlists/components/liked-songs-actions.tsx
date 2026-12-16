@@ -18,6 +18,7 @@ import { useMyPlaylists } from "../use-my-playlists";
 
 import { CopyLinkButton } from "./copy-link-button";
 import { PlaylistCover } from "./playlist-cover";
+import { attempt } from "@/lib/actions/attempt";
 
 const MIGRATION_FILE = "supabase/migrations/20261213210000_playlists.sql";
 const SHARE_OPTIONS = SHAREABLE_VISIBILITIES.map((value) => ({ value, label: VISIBILITY_LABEL[value], description: VISIBILITY_HELP[value] }));
@@ -63,7 +64,7 @@ function AddLikedDialog({ open, onClose, provider }: { open: boolean; onClose: (
     setFailure(null);
     setNothingNew(null);
     startWork(async () => {
-      const result = await addLikedToPlaylistAction({ playlistId, provider });
+      const result = await attempt(() => addLikedToPlaylistAction({ playlistId, provider }));
       setBusyId(null);
       if (!result.ok) {
         setFailure(result.error.message);
@@ -160,7 +161,7 @@ function ShareLikedForm({ onClose, provider }: { onClose: () => void; provider: 
     event.preventDefault();
     setError(null);
     startSharing(async () => {
-      const result = await shareLikedSongsAction({ name, visibility, provider });
+      const result = await attempt(() => shareLikedSongsAction({ name, visibility, provider }));
       if (!result.ok) {
         setError(result.error.fieldErrors?.name ? { field: "name", message: result.error.fieldErrors.name[0]! } : { message: result.error.message });
         return;

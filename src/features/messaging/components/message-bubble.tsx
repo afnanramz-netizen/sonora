@@ -100,7 +100,7 @@ function EditBox({ message, actions }: { message: ChatMessage; actions: MessageA
             void save();
           }
         }}
-        className="field-sizing-content block max-h-48 min-h-10 w-full resize-none rounded-control border border-border-strong bg-canvas/40 px-3 py-2 text-[15px] leading-6 text-ink outline-none focus:border-accent"
+        className="field-sizing-content block max-h-48 min-h-10 w-full resize-none rounded-control border border-border-strong bg-canvas/40 px-3 py-2 text-[15px] leading-6 text-ink outline-none focus:border-accent focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_25%,transparent)]"
       />
       <div id={hintId} className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-ink-muted">
         <span>Enter to save · Esc to cancel</span>

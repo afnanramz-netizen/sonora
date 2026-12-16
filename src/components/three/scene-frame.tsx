@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { useTheme } from "@/components/providers/theme-provider";
 import { cn } from "@/lib/utils/cn";
@@ -49,6 +49,16 @@ function SceneFrame({
 
   // Phones, tablets and slow connections keep the still picture (see scene-policy.ts).
   const canRender3D = shouldLoad3D(capabilities) && !failed;
+
+  // If the graphics chip takes the picture away (a lost WebGL context), nothing is thrown: the canvas simply goes
+  // blank. Listening on the way down catches it whatever canvas the scene made, and the still picture comes back.
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    const lost = () => setFailed(true);
+    container.addEventListener("webglcontextlost", lost, true);
+    return () => container.removeEventListener("webglcontextlost", lost, true);
+  }, []);
 
   const sceneProps = {
     theme,

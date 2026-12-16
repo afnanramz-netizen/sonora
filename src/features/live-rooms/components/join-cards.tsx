@@ -18,6 +18,7 @@ import type { LinkPreview, LiveRoomSummary, RoomCommunity } from "@/lib/rooms/ty
 
 import { RoomCover } from "./room-cover";
 import { SourceBadge } from "./source-badge";
+import { attempt } from "@/lib/actions/attempt";
 
 /** A public room the viewer has not joined: say what it is, then let them choose to join. */
 export function JoinPublicRoom({ room, community = null }: { room: LiveRoomSummary; community?: RoomCommunity | null }) {
@@ -30,7 +31,7 @@ export function JoinPublicRoom({ room, community = null }: { room: LiveRoomSumma
   function join() {
     setError(null);
     startTransition(async () => {
-      const result = await joinRoomAction({ roomId: room.id });
+      const result = await attempt(() => joinRoomAction({ roomId: room.id }));
       if (!result.ok) {
         setError(result.error.message);
         return;
@@ -90,7 +91,7 @@ export function JoinWithInvite({ secret, preview }: { secret: string; preview: L
   function join() {
     setError(null);
     startTransition(async () => {
-      const result = await joinByCodeAction({ code: secret });
+      const result = await attempt(() => joinByCodeAction({ code: secret }));
       if (!result.ok) {
         setError(result.error.message);
         return;
@@ -157,7 +158,7 @@ export function JoinByCodeForm() {
     event.preventDefault();
     setError(null);
     startTransition(async () => {
-      const result = await joinByCodeAction({ code: value });
+      const result = await attempt(() => joinByCodeAction({ code: value }));
       if (!result.ok) {
         setError(result.error.fieldErrors?.code?.[0] ?? result.error.message);
         return;

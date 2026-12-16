@@ -57,6 +57,12 @@ export const ENERGY_FRAGMENT = /* glsl */ `
 `;
 
 /** Bands of the shell: from, to (share of the way from top to bottom), how far round, and how fast it turns. */
+/**
+ * How many rows of faces a band of the shell needs from top to bottom: a narrow band is nearly flat that way, so two
+ * or three are enough; the caps need more. (Ten for every band drew 15,000 triangles where 6,000 look the same.)
+ */
+export const bandRows = (band: { from: number; to: number }) => Math.max(2, Math.round((band.to - band.from) * 40));
+
 export const BANDS = [
   { from: 0.0, to: 0.165, sweep: 1, turn: 0 },
   { from: 0.19, to: 0.265, sweep: 0.86, turn: 0.11 },
@@ -123,13 +129,13 @@ export function MusicCore() {
       <group ref={spin}>
       <group rotation={[0.16, 0, -0.11]}>
         <mesh>
-          <sphereGeometry args={[RADIUS * 0.9, 64, 48]} />
+          <sphereGeometry args={[RADIUS * 0.9, 48, 32]} />
           <shaderMaterial ref={energy} vertexShader={ENERGY_VERTEX} fragmentShader={ENERGY_FRAGMENT} uniforms={uniforms} />
         </mesh>
         <group ref={bands}>
           {BANDS.map((band) => (
             <mesh key={band.from} material={materials.silverCore}>
-              <sphereGeometry args={[RADIUS, 96, 10, 0, Math.PI * 2 * band.sweep, band.from * Math.PI, (band.to - band.from) * Math.PI]} />
+              <sphereGeometry args={[RADIUS, 96, bandRows(band), 0, Math.PI * 2 * band.sweep, band.from * Math.PI, (band.to - band.from) * Math.PI]} />
             </mesh>
           ))}
         </group>
@@ -144,7 +150,7 @@ export function MusicCore() {
       </group>
       <group rotation={[0.2, 0, -0.14]}>
         <mesh material={materials.chrome} rotation={[-Math.PI / 2, 0, 0]}>
-          <torusGeometry args={[1.86, 0.02, 10, 160]} />
+          <torusGeometry args={[1.86, 0.02, 8, 128]} />
         </mesh>
       </group>
       <ParticleField count={tier === "full" ? 420 : 300} inner={1.9} outer={3.5} thickness={1.5} color={COLOR.cyan} size={0.055} speed={0.05} seed={11} />

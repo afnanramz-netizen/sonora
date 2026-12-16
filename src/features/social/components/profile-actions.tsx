@@ -2,7 +2,7 @@
 
 import { Ban, Check, Clock, Flag, Loader2, MoreHorizontal, UserCheck, UserMinus, UserPlus, UserRoundPlus, UserRoundX } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 
 import { useToast } from "@/components/providers/toast-provider";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,7 @@ import type { ActionResult } from "@/types/result";
 import type { FullProfile, LimitedProfile } from "@/lib/social/types";
 
 import { blockUserAction, followUserAction, unfollowUserAction } from "../actions";
+import { attempt } from "@/lib/actions/attempt";
 
 type Subject = Pick<FullProfile | LimitedProfile, "id" | "username" | "displayName" | "relationship" | "friendshipId">;
 
@@ -28,7 +29,7 @@ function useProfileAction() {
   const run = (action: () => Promise<ActionResult<unknown>>, success?: { title: string; description?: string }) => {
     setBusy(true);
     startTransition(async () => {
-      const result = await action();
+      const result = await attempt(action);
       setBusy(false);
       if (!result.ok) {
         toast({ title: "That did not work", description: result.error.message, tone: "warning" });
@@ -106,15 +107,45 @@ export function MoreMenu({ subject, canRemoveFriend = false }: { subject: Subjec
   const [open, setOpen] = useState(false);
   const [confirm, setConfirm] = useState<"block" | "unfriend" | null>(null);
   const [reporting, setReporting] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+
+  // A menu is used with the keyboard too: opening it puts the focus on its first choice, the arrow keys move between
+  // the choices, Escape closes it and hands the focus back to its button, and a press anywhere else closes it.
+  useEffect(() => {
+    const element = root.current;
+    if (!open || !element) return;
+    const choices = () => [...element.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+    choices()[0]?.focus();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+        element.querySelector<HTMLElement>("button[aria-haspopup]")?.focus();
+      } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        const list = choices();
+        const at = list.indexOf(document.activeElement as HTMLElement);
+        list[(at + (event.key === "ArrowDown" ? 1 : -1) + list.length) % list.length]?.focus();
+      }
+    };
+    const onPress = (event: PointerEvent) => {
+      if (!element.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onPress);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onPress);
+    };
+  }, [open]);
 
   return (
-    <div className="relative">
+    <div ref={root} className="relative">
       <Button variant="ghost" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((value) => !value)} className="px-3">
         <MoreHorizontal className="size-5" aria-hidden="true" />
         <span className="sr-only">More about {subject.displayName}</span>
       </Button>
       {open ? (
-        <div role="menu" className="glass absolute right-0 z-20 mt-2 w-56 rounded-card p-1.5 shadow-lg" onKeyDown={(event) => event.key === "Escape" && setOpen(false)}>
+        <div role="menu" className="glass absolute right-0 z-20 mt-2 w-56 rounded-card p-1.5 shadow-lg">
           {canRemoveFriend && subject.friendshipId ? (
             <button role="menuitem" type="button" onClick={() => { setOpen(false); setConfirm("unfriend"); }} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-ink hover:bg-ink/10">
               <UserMinus className="size-4 text-ink-muted" aria-hidden="true" /> Remove friend

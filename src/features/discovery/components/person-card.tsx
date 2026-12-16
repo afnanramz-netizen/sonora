@@ -13,6 +13,7 @@ import { followUserAction, unfollowUserAction } from "@/features/social/actions"
 import { reasonLines, type ReasonLine } from "@/lib/people/present";
 import type { PersonRelationship, SuggestedPerson } from "@/lib/people/types";
 import { hueFromId } from "@/lib/profiles/profile";
+import { attempt } from "@/lib/actions/attempt";
 
 const REASON_ICON: Record<ReasonLine["kind"], typeof Users> = {
   mutual: Users,
@@ -49,7 +50,7 @@ export function PersonCard({ person }: { person: SuggestedPerson }) {
 
   async function addFriend() {
     setBusy("friend");
-    const result = await sendFriendRequestAction({ username: person.username });
+    const result = await attempt(() => sendFriendRequestAction({ username: person.username }));
     setBusy(null);
     if (!result.ok) {
       toast({ title: "That did not work", description: result.error.message, tone: "warning" });

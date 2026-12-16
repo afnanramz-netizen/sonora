@@ -23,6 +23,7 @@ import { DestinationStage } from "@/features/universe/destinations/destination-s
 import { friendFigures, friendsCaption } from "@/features/universe/destinations/destination-data";
 
 import { useFriends } from "../use-friends";
+import { attempt } from "@/lib/actions/attempt";
 
 type FriendTab = "friends" | "requests" | "sent";
 
@@ -60,7 +61,7 @@ export function FriendsView({ initial }: { initial: FriendsOverview }) {
   function respond(request: FriendRequest, accept: boolean) {
     setBusyId(request.requestId);
     startTransition(async () => {
-      const result = await respondFriendRequestAction({ friendshipId: request.requestId, accept });
+      const result = await attempt(() => respondFriendRequestAction({ friendshipId: request.requestId, accept }));
       setBusyId(null);
       if (!result.ok) {
         toast({ title: result.error.message, tone: "warning" });
@@ -79,7 +80,7 @@ export function FriendsView({ initial }: { initial: FriendsOverview }) {
   function remove(id: string, name: string, kind: "friend" | "request") {
     setBusyId(id);
     startTransition(async () => {
-      const result = await removeFriendshipAction({ friendshipId: id });
+      const result = await attempt(() => removeFriendshipAction({ friendshipId: id }));
       setBusyId(null);
       setConfirmingRemove(null);
       if (!result.ok) {

@@ -18,6 +18,7 @@ import { ElectronicPulse } from "./rooms/electronic-pulse";
 import { MidnightSessions } from "./rooms/midnight-sessions";
 import { RoomNode } from "./rooms/room-node";
 import { useScene } from "./scene-context";
+import { OutOfMirror } from "./out-of-mirror";
 
 export const ENVIRONMENTS = { midnight: MidnightSessions, pulse: ElectronicPulse, lounge: AcousticLounge } as const;
 
@@ -66,11 +67,14 @@ export function SocialUniverse({ rooms, layout, onBuilt }: { rooms: readonly Roo
 
       {rooms.slice(0, step).map((room, i) => {
         const Environment = ENVIRONMENTS[room.identity];
-        return (
+        const node = (
           <RoomNode key={room.identity} room={room.identity} position={layout.rooms[room.identity]} phase={i * 2.1}>
             <Environment room={room} />
           </RoomNode>
         );
+        // Only the Midnight room has a mirror floor, and it mirrors itself and the core above it. The two other
+        // rooms are too far to the side to show in it, so they are not drawn a second time for it.
+        return room.identity === "midnight" ? node : <OutOfMirror key={room.identity}>{node}</OutOfMirror>;
       })}
 
       {paths.map(({ identity, curve }, i) => (

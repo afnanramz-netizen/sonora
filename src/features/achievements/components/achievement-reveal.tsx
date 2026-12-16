@@ -11,6 +11,7 @@ import type { UnseenAchievement } from "@/lib/achievements/types";
 
 import { getUnseenAchievementsAction, markAchievementsSeenAction } from "../actions";
 import { AchievementBadge } from "./achievement-badge";
+import { attempt } from "@/lib/actions/attempt";
 
 const CHECK_EVERY_MS = 60_000;
 const FIRST_CHECK_MS = 4_000;
@@ -31,7 +32,7 @@ export function AchievementReveal() {
     let cancelled = false;
     const check = async () => {
       if (stopped.current || document.visibilityState !== "visible") return;
-      const result = await getUnseenAchievementsAction();
+      const result = await attempt(() => getUnseenAchievementsAction());
       if (cancelled) return;
       if (!result.ok) {
         if (result.error.code === "unavailable" || result.error.code === "unauthenticated") stopped.current = true;

@@ -13,6 +13,7 @@ import { PRESET_LABEL, rangeSearch } from "@/lib/insights/ranges";
 import { RANGE_PRESETS, type InsightsRange } from "@/lib/insights/types";
 
 import { clearListeningHistoryAction, setTimeZoneAction } from "../actions";
+import { attempt } from "@/lib/actions/attempt";
 
 /** The range choices as plain links (they work without scripts), plus a custom pair of dates. */
 export function RangePicker({ range, today }: { range: InsightsRange; today: string }) {
@@ -81,7 +82,7 @@ export function TimeZoneNote({ storedZone, effectiveZone }: { storedZone: string
   const use = async () => {
     if (!device) return;
     setBusy(true);
-    const result = await setTimeZoneAction({ zone: device });
+    const result = await attempt(() => setTimeZoneAction({ zone: device }));
     setBusy(false);
     if (!result.ok) {
       toast({ title: "Your time zone was not changed", description: result.error.message, tone: "warning" });
@@ -112,7 +113,7 @@ export function ClearHistory({ hasHistory }: { hasHistory: boolean }) {
 
   const clear = async () => {
     setBusy(true);
-    const result = await clearListeningHistoryAction();
+    const result = await attempt(() => clearListeningHistoryAction());
     setBusy(false);
     setOpen(false);
     if (!result.ok) {

@@ -23,6 +23,7 @@ import { CoverPicker } from "./cover-picker";
 import { RoomReportsPanel } from "@/features/discovery/components/room-reports-panel";
 
 import { RoomOptionsFields, type RoomOptionValues } from "./room-options-fields";
+import { attempt } from "@/lib/actions/attempt";
 
 type Danger = "close" | "delete" | "code" | null;
 
@@ -76,7 +77,7 @@ export function RoomSettingsModal({
     }
     setErrors({});
     startTransition(async () => {
-      const result = await updateRoomSettingsAction(parsed.data);
+      const result = await attempt(() => updateRoomSettingsAction(parsed.data));
       if (!result.ok) {
         setErrors(firstErrors(result.error.fieldErrors ?? {}));
         setFormError(result.error.message);
@@ -105,10 +106,10 @@ export function RoomSettingsModal({
     startTransition(async () => {
       const result =
         which === "close"
-          ? await closeRoomAction({ roomId: room.id })
+          ? await attempt(() => closeRoomAction({ roomId: room.id }))
           : which === "delete"
-            ? await deleteRoomAction({ roomId: room.id })
-            : await retireRoomCodeAction({ roomId: room.id });
+            ? await attempt(() => deleteRoomAction({ roomId: room.id }))
+            : await attempt(() => retireRoomCodeAction({ roomId: room.id }));
       setDanger(null);
       if (!result.ok) {
         setFormError(result.error.message);

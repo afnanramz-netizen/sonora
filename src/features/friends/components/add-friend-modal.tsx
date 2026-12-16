@@ -9,6 +9,7 @@ import { TextField } from "@/components/ui/text-field";
 import { sendFriendRequestAction } from "@/features/friends/actions";
 import { addFriendFormSchema, firstErrors } from "@/lib/validation/forms";
 import { parseInput } from "@/lib/validation/parse";
+import { attempt } from "@/lib/actions/attempt";
 
 /** "Add friend": a real request, asked for by username. The other person answers it. */
 export function AddFriendModal({
@@ -39,7 +40,7 @@ export function AddFriendModal({
     }
     setError(undefined);
     startTransition(async () => {
-      const result = await sendFriendRequestAction({ username: checked.data.username });
+      const result = await attempt(() => sendFriendRequestAction({ username: checked.data.username }));
       if (!result.ok) {
         setError(result.error.fieldErrors?.username?.[0] ?? result.error.message);
         return;

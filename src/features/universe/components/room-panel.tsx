@@ -25,6 +25,7 @@ import { useUniverseRooms } from "../hooks/use-universe-rooms";
 import { availabilityOf, FIGURE_LIMIT, shownRoom, visiblePeople, type EnvironmentView } from "../rooms/adapter";
 import type { RoomsStore } from "../rooms/rooms-store";
 import { ROOM_PANEL_ID, roomButtonId } from "./room-selector";
+import { attempt } from "@/lib/actions/attempt";
 
 const STALE_ON_OPEN_MS = 30_000;
 const RELATION = { host: "Host", moderator: "Co-host", friend: "Your friend", member: "Member" } as const;
@@ -44,7 +45,7 @@ function RoomDetails({ view, room, rooms }: { view: EnvironmentView; room: Disco
     setFailure(null);
     startJoin(async () => {
       try {
-        const result = await joinRoomAction({ roomId: room.id });
+        const result = await attempt(() => joinRoomAction({ roomId: room.id }));
         if (!result.ok) {
           setFailure({ roomId: room.id, message: result.error.message });
           rooms.reload(); // it may have filled up or closed meanwhile

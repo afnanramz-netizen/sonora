@@ -16,6 +16,7 @@ import { Bloom } from "./bloom";
 import { CameraController } from "./camera-controller";
 import { InteractionManager, type InteractionManagerProps } from "./interaction-manager";
 import { JourneyWorld } from "./journey-world";
+import { BEYOND_MIRROR_LAYER, OutOfMirror } from "./out-of-mirror";
 import { createMaterials } from "./materials";
 import { createPickRegistry, createPointerField } from "./pointer";
 import { SceneContext, setMusicLevel, useScene, type SceneSettings } from "./scene-context";
@@ -70,6 +71,11 @@ export interface UniverseCanvasProps extends InteractionManagerProps {
   onSlow: () => void;
   onLost: () => void;
   onStats: (stats: SceneStats) => void;
+}
+
+/** The scene's own camera also sees what is kept out of the mirror floor's reflection (out-of-mirror.tsx). */
+function seeBeyondMirror(camera: THREE.Camera): void {
+  camera.layers.enable(BEYOND_MIRROR_LAYER);
 }
 
 /**
@@ -139,7 +145,11 @@ function Scene({ rooms, tier, store, paused, reducedMotion, single, journey, fin
       ) : (
         <SocialUniverse rooms={rooms} layout={layout} onBuilt={onBuilt} />
       )}
-      {journey && !single && !finale ? <JourneyWorld journey={journey} layout={layout} /> : null}
+      {journey && !single && !finale ? (
+        <OutOfMirror>
+          <JourneyWorld journey={journey} layout={layout} />
+        </OutOfMirror>
+      ) : null}
       {built ? <Prepare offscreen={tier === "full"} onDone={onPrepared} /> : null}
     </SceneContext.Provider>
   );
@@ -211,7 +221,8 @@ export default function UniverseCanvas({ rooms, tier, store, paused, reducedMoti
       dpr={tier === "full" ? [1, 1.6] : [1, 1.25]}
       camera={{ fov: CAMERA_FOV, near: 0.5, far: 200, position: [0, 8, 26] }}
       gl={{ antialias: tier !== "full", alpha: false, powerPreference: "high-performance" }}
-      onCreated={({ gl }) => {
+      onCreated={({ gl, camera }) => {
+        seeBeyondMirror(camera);
         gl.toneMappingExposure = 1.08;
         // Reading a shader's error log makes the page wait for it; only worth it while developing.
         gl.debug.checkShaderErrors = process.env.NODE_ENV !== "production";

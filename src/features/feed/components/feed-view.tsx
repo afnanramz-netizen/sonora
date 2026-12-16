@@ -18,6 +18,7 @@ import { FEED_FILTERS, type FeedCursor, type FeedFilter, type FeedItem, type Fee
 import { hideActivityAction, loadFeedPageAction, toggleReactionAction } from "../actions";
 import { ActivityCard, Sentence } from "./activity-card";
 import { ListeningNow } from "./listening-now";
+import { attempt } from "@/lib/actions/attempt";
 
 const FILTER_LABELS = FEED_FILTERS.map((filter) => FILTER_LABEL[filter]);
 
@@ -57,7 +58,7 @@ export function FeedView({ viewerId, initial, listening }: { viewerId: string; i
     setPhase("switching");
     setError(null);
     setFresh(false);
-    const result = await loadFeedPageAction({ filter: target, cursor: null });
+    const result = await attempt(() => loadFeedPageAction({ filter: target, cursor: null }));
     if (id !== request.current) return;
     working.current = false;
     setPhase("idle");
@@ -90,7 +91,7 @@ export function FeedView({ viewerId, initial, listening }: { viewerId: string; i
     const target = filterRef.current;
     working.current = true;
     setPhase("more");
-    const result = await loadFeedPageAction({ filter: target, cursor: next });
+    const result = await attempt(() => loadFeedPageAction({ filter: target, cursor: next }));
     if (id !== request.current) return;
     working.current = false;
     setPhase("idle");
@@ -126,7 +127,7 @@ export function FeedView({ viewerId, initial, listening }: { viewerId: string; i
   const check = useCallback(async () => {
     if (working.current) return;
     const target = filterRef.current;
-    const result = await loadFeedPageAction({ filter: target, cursor: null });
+    const result = await attempt(() => loadFeedPageAction({ filter: target, cursor: null }));
     if (!result.ok || filterRef.current !== target || working.current) return;
     if (hasNewer(itemsRef.current, result.data.items)) setFresh(true);
   }, []);
@@ -135,7 +136,7 @@ export function FeedView({ viewerId, initial, listening }: { viewerId: string; i
   const toggleReaction = async (item: FeedItem, emoji: string) => {
     const before = { reactions: item.reactions, mine: item.mine };
     setItems((shown) => shown.map((entry) => (entry.id === item.id ? guessReaction(entry, emoji) : entry)));
-    const result = await toggleReactionAction({ eventId: item.id, emoji });
+    const result = await attempt(() => toggleReactionAction({ eventId: item.id, emoji }));
     if (!result.ok) {
       if (result.error.code === "not_found") setItems((shown) => shown.filter((entry) => entry.id !== item.id));
       else setItems((shown) => shown.map((entry) => (entry.id === item.id ? withReactions(entry, before.reactions, before.mine) : entry)));
@@ -149,7 +150,7 @@ export function FeedView({ viewerId, initial, listening }: { viewerId: string; i
     if (!removing) return;
     const target = removing;
     setRemoveBusy(true);
-    const result = await hideActivityAction({ eventId: target.id });
+    const result = await attempt(() => hideActivityAction({ eventId: target.id }));
     setRemoveBusy(false);
     setRemoving(null);
     if (!result.ok && result.error.code !== "not_found") {

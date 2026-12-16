@@ -6,7 +6,11 @@ import { AuthShell } from "@/features/auth/components/auth-shell";
 import { SignupForm } from "@/features/auth/components/signup-form";
 import { publicPage } from "@/lib/seo/metadata";
 
-export const metadata: Metadata = publicPage({ title: "Create your account", path: "/signup" });
+export const metadata: Metadata = publicPage({
+  title: "Create your account",
+  path: "/signup",
+  description: "Create a SONORA account to open listening rooms with friends, queue music from YouTube and Spotify, talk and message each other.",
+});
 
 export default function SignupPage() {
   return (

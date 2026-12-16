@@ -118,7 +118,7 @@ export function ElectronicPulse({ room }: { room: RoomScene }) {
       <group ref={stack}>
         {[0.62, 0.52, 0.43, 0.34, 0.25].map((radius, i) => (
           <mesh key={radius} material={i % 2 ? materials.lineSilver : materials.lineCyan} position={[0, 0.34 + i * 0.3, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-            <torusGeometry args={[radius, 0.017, 8, 96]} />
+            <torusGeometry args={[radius, 0.017, 6, 72]} />
           </mesh>
         ))}
       </group>
@@ -134,7 +134,7 @@ export function ElectronicPulse({ room }: { room: RoomScene }) {
       <group ref={hoops} position={[0, 1.25, 0]}>
         {[1.18, 1.38, 1.58].map((radius) => (
           <mesh key={radius} material={materials.chrome}>
-            <torusGeometry args={[radius, 0.026, 10, 128]} />
+            <torusGeometry args={[radius, 0.026, 8, 96]} />
           </mesh>
         ))}
       </group>

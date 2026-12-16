@@ -21,6 +21,7 @@ import { DestinationStage } from "@/features/universe/destinations/destination-s
 import type { LibraryTab } from "../tabs";
 
 import { TrackCollection } from "./track-collection";
+import { attempt } from "@/lib/actions/attempt";
 
 
 const TABS = [
@@ -65,7 +66,7 @@ export function LibraryHome({ initialTab = "liked" }: { initialTab?: LibraryTab 
 
   function clearHistory() {
     startClearing(async () => {
-      const result = await clearRecentAction();
+      const result = await attempt(() => clearRecentAction());
       if (result.ok) {
         setRecentRun((run) => run + 1);
         toast({ title: "Recently played cleared", tone: "success" });

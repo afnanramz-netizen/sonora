@@ -38,7 +38,7 @@ export function AvatarOrbit({ identity, people, radius, height = 0, pose = "stan
   const count = people.length;
 
   const body = useMemo(() => figureGeometry(pose), [pose]);
-  const ring = useMemo(() => new THREE.TorusGeometry(0.082, 0.0055, 6, 32), []);
+  const ring = useMemo(() => new THREE.TorusGeometry(0.082, 0.0055, 4, 24), []);
   const pool = useMemo(() => new THREE.PlaneGeometry(0.85, 0.85).rotateX(-Math.PI / 2), []);
   const column = useMemo(() => new THREE.CylinderGeometry(0.27, 0.27, 1.65, 8).translate(0, 0.82, 0), []);
   const poolMaterial = useMemo(
