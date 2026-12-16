@@ -40,7 +40,7 @@ export function FloorGlow({ size, color, opacity, y = 0 }: { size: number; color
   );
 }
 
-const BEAM_VERTEX = /* glsl */ `
+export const BEAM_VERTEX = /* glsl */ `
   varying vec2 vUv;
   varying vec3 vNormalView;
   varying vec3 vView;
@@ -53,7 +53,7 @@ const BEAM_VERTEX = /* glsl */ `
   }
 `;
 
-const BEAM_FRAGMENT = /* glsl */ `
+export const BEAM_FRAGMENT = /* glsl */ `
   uniform vec3 uColor;
   uniform float uStrength;
   varying vec2 vUv;

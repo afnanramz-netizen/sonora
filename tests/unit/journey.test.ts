@@ -340,7 +340,9 @@ describe("the page's layout and the journey's numbers", () => {
   });
 
   it("never take over scrolling: no scroll snapping, no wheel or touch handlers, one passive listener", () => {
-    const journeyCss = css.slice(css.indexOf("The camera journey"));
+    // The journey's own block of styles: it ends where the next stage's (the final scene) begins.
+    const journeyCss = css.slice(css.indexOf("The camera journey"), css.indexOf("The final scene (redesign Stage 8"));
+    expect(journeyCss.length).toBeGreaterThan(2000);
     expect(journeyCss).not.toMatch(/scroll-snap|overscroll-behavior|overflow:\s*hidden|touch-action/);
     expect(root).not.toMatch(/preventDefault|"wheel"|"touchmove"|scrollTo\(|scrollBy\(/);
     expect(root.match(/addEventListener\("scroll"/g)).toHaveLength(1);
@@ -361,7 +363,8 @@ describe("the page's layout and the journey's numbers", () => {
   });
 
   it("show less motion as no motion", () => {
-    const reduced = css.slice(css.lastIndexOf("@media (prefers-reduced-motion: reduce)"));
+    const journeyCss = css.slice(css.indexOf("The camera journey"), css.indexOf("The final scene (redesign Stage 8"));
+    const reduced = journeyCss.slice(journeyCss.lastIndexOf("@media (prefers-reduced-motion: reduce)"));
     expect(reduced).toMatch(/\.journey \.journey-caption/);
     expect(reduced).toMatch(/transition: none !important/);
   });

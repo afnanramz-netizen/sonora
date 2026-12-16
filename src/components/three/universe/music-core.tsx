@@ -18,7 +18,7 @@ import { SoundWaveRing } from "./sound-wave-rings";
  */
 const RADIUS = 1.58;
 
-const ENERGY_VERTEX = /* glsl */ `
+export const ENERGY_VERTEX = /* glsl */ `
   varying vec3 vPoint;
   varying vec3 vNormalView;
   varying vec3 vView;
@@ -31,13 +31,17 @@ const ENERGY_VERTEX = /* glsl */ `
   }
 `;
 
-const ENERGY_FRAGMENT = /* glsl */ `
+/** `uLevel` dims the light (1 = as on the home page); `uSolid` below 1 lets the sphere dissolve into grains. */
+export const ENERGY_FRAGMENT = /* glsl */ `
   uniform float uTime;
   uniform float uBoost;
+  uniform float uLevel;
+  uniform float uSolid;
   varying vec3 vPoint;
   varying vec3 vNormalView;
   varying vec3 vView;
   void main() {
+    if (uSolid < 1.0 && fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) > uSolid) discard;
     float longitude = atan(vPoint.x, vPoint.z);
     float flow = sin(vPoint.y * 9.0 + sin(longitude * 3.0 + uTime * 0.7) * 1.6 - uTime * 1.3);
     float fine = sin(longitude * 14.0 - uTime * 2.1 + vPoint.y * 5.0);
@@ -45,7 +49,7 @@ const ENERGY_FRAGMENT = /* glsl */ `
     float facing = max(dot(normalize(vView), normalize(vNormalView)), 0.0);
     vec3 deep = vec3(0.005, 0.03, 0.06);
     vec3 cyan = vec3(0.18, 0.69, 0.84);
-    vec3 color = deep + cyan * (energy * (1.35 + uBoost * 1.4) + pow(1.0 - facing, 2.0) * (0.6 + uBoost * 0.6));
+    vec3 color = (deep + cyan * (energy * (1.35 + uBoost * 1.4) + pow(1.0 - facing, 2.0) * (0.6 + uBoost * 0.6))) * uLevel;
     gl_FragColor = vec4(color, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -53,7 +57,7 @@ const ENERGY_FRAGMENT = /* glsl */ `
 `;
 
 /** Bands of the shell: from, to (share of the way from top to bottom), how far round, and how fast it turns. */
-const BANDS = [
+export const BANDS = [
   { from: 0.0, to: 0.165, sweep: 1, turn: 0 },
   { from: 0.19, to: 0.265, sweep: 0.86, turn: 0.11 },
   { from: 0.29, to: 0.42, sweep: 1, turn: 0 },
@@ -73,7 +77,7 @@ export function MusicCore() {
   const pointed = useSmoothDamping(() => (store.get().hover?.kind === "core" ? 1 : 0), 0.14);
   const surge = useRef(0);
   const bands = useRef<THREE.Group>(null);
-  const uniforms = useMemo(() => ({ uTime: { value: 0 }, uBoost: { value: 0 } }), []);
+  const uniforms = useMemo(() => ({ uTime: { value: 0 }, uBoost: { value: 0 }, uLevel: { value: 1 }, uSolid: { value: 1 } }), []);
   const energy = useRef<THREE.ShaderMaterial>(null);
 
   useSceneTime((time) => {

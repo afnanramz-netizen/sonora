@@ -11,7 +11,8 @@ Each stage ends with something you can look at, a report and your approval befor
 | **5. The immersive listening room** | the room's own 3D environment as the header of the real room page, with the members who are here and the room's real playback state; existing player, chat and queue kept | **built, tested, and seen working in one real room (look only); not yet marked complete**: a playing room and several people at once not seen for real ([report](STAGE_5_REPORT.md)) |
 | **6. Discover, Friends and Library as three connected places** | a 3D band on each of the three real pages: a gallery, a ring of your real friends, a wall of shelves for the library's sections; each calls the page's own actions | **built, tested, and seen working on the three real pages (look only); not yet marked complete**: never seen with real friends, no real phone or tablet ([report](STAGE_6_REPORT.md)) |
 | **7. The camera journey** | the home page's hero as one scroll-driven camera journey through seven stations (entrance, rooms, Discover, Friends, Library, listening, the whole world), with the three places and lit walkways added to the world; scrolling is only read, never taken over | **approved by you as built, 2026-12-16.** Built and tested in three browser engines (all 22 acceptance tests of the brief); a real phone, tablet, screen reader and listening room are still untried (see below; [report](STAGE_7_REPORT.md)) |
-| 8. (your next brief) | | not started |
+| **8. The final scene** | the site's footer as the SONORA sound sculpture over a mirror platform, with a power control that turns it into grains of light and back; the brand's closing words and the footer's links; reached from the journey's last stop | **approved by you as built, 2026-12-16.** Built and tested in three browser engines (all 22 acceptance tests of the brief); a real phone, tablet, screen reader and listening room are still untried (see below; [report](STAGE_8_REPORT.md)) |
+| 9. (your next brief) | | not started |
 
 ## Stage 2: what still stands between "built" and "complete"
 
@@ -62,6 +63,21 @@ Stage 2: you sent the Stage 3 brief after seeing it; it is treated as accepted t
 | How the journey **feels** (speed, rests, fades, the views themselves) | **approved by you, 2026-12-16** |
 
 Stage 7: you approved it as built on 2026-12-16. Every line above that says "emulation only", "not tried" or "no real listening room" is still exactly that. Stages 6 and 7 are not committed or pushed.
+
+## Stage 8: what still stands between "built" and "complete"
+
+| Criterion | State |
+| --- | --- |
+| Footer on every public page; sculpture drawn; journey leads to it; power control off and on; repeated presses; mouse; links; no sound; less motion; no console errors; nothing piles up | checked in Chromium, Firefox and Safari's engine on the production build |
+| Materials and lighting match the design system | the palette and the universe's own materials are used (checked in code and on the page); **how it looks is your judgement** |
+| Touch, phone layout | checked **in emulation only**: no real phone or tablet |
+| "Active room playback is not interrupted" | checked with a stand-in media element and by reading the code; **no real listening room was used** (the footer is not on the room page) |
+| Keyboard and screen reader | keyboard checked; **no screen reader tried** |
+| Type check, lint, unit tests, browser tests in three engines, production build, page-speed budgets | pass (the phone's still picture of the universe was saved smaller to keep the home page inside its budget) |
+| The reference the brief calls "the previously discussed Offline Footer" | **not available to me**: built from the brief's own description |
+| Whether it **feels** like the ending you wanted | **approved by you, 2026-12-16** |
+
+Stage 8: you approved it as built on 2026-12-16. Every line above that says "emulation only", "stand-in", "not tried" or "not available" is still exactly that. Stage 8 is not committed or pushed.
 
 ## Still open from before Stage 4
 

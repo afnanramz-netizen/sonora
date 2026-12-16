@@ -20,7 +20,12 @@ export interface Station {
   readonly illustration: boolean;
   /** Where its words sit on a wide screen: beside the scene, or above it. */
   readonly words: "side" | "top";
+  /** A second way on from here: the closing station leads to the final scene at the foot of the page. */
+  readonly onward?: { readonly href: string; readonly action: string };
 }
+
+/** The id of the final scene (the footer's sound sculpture), where the journey ends. */
+export const FINALE_ANCHOR = "finale";
 
 export const STATIONS: readonly Station[] = [
   { id: "universe", anchor: "journey-start", label: "Universe", title: "The Social Sound Universe", text: "", href: "/", action: "", illustration: false, words: "top" },
@@ -29,7 +34,7 @@ export const STATIONS: readonly Station[] = [
   { id: "friends", anchor: "journey-friends", label: "Friends", title: "Friends", text: "Add people by username, then invite them into your rooms.", href: "/friends", action: "Open Friends", illustration: true, words: "side" },
   { id: "library", anchor: "journey-library", label: "Library", title: "Your library", text: "Liked songs, playlists, saved albums and followed artists, kept together.", href: "/library", action: "Open your library", illustration: true, words: "side" },
   { id: "listening", anchor: "journey-listening", label: "Listening", title: "Listening together", text: "Inside a room there is one queue, and everyone hears the same moment. Nothing joins by itself: you choose a room first.", href: "/rooms", action: "Find a room", illustration: false, words: "side" },
-  { id: "everything", anchor: "journey-everything", label: "Everything", title: "One universe", text: "Rooms, music, friends and your library are places in the same world. Start anywhere.", href: "#journey-start", action: "Back to the start", illustration: false, words: "top" },
+  { id: "everything", anchor: "journey-everything", label: "Everything", title: "One universe", text: "Rooms, music, friends and your library are places in the same world. Start anywhere.", href: "#journey-start", action: "Back to the start", illustration: false, words: "top", onward: { href: `#${FINALE_ANCHOR}`, action: "See where it ends" } },
 ];
 
 export const LAST_STATION = STATIONS.length - 1;

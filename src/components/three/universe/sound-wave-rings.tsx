@@ -11,6 +11,10 @@ import { useSceneTime } from "./scene-context";
  */
 const SEGMENTS = 360;
 
+function setOpacity(material: THREE.MeshBasicMaterial, opacity: number): void {
+  material.opacity = opacity;
+}
+
 export function SoundWaveRing({
   radius,
   color,
@@ -21,6 +25,7 @@ export function SoundWaveRing({
   opacity = 0.85,
   tilt = [0, 0, 0],
   level,
+  fade,
 }: {
   radius: number;
   color: string;
@@ -32,6 +37,8 @@ export function SoundWaveRing({
   tilt?: [number, number, number];
   /** Scales the wave: 0 leaves a flat, still ring. */
   level?: { current: number };
+  /** Fades the whole ring (0 to 1), read every frame. */
+  fade?: { current: number };
 }) {
   const geometry = useMemo(() => {
     const buffer = new THREE.BufferGeometry();
@@ -65,6 +72,7 @@ export function SoundWaveRing({
       position.setXYZ(i * 2 + 1, x, lift + half, z);
     }
     position.needsUpdate = true;
+    if (fade) setOpacity(material, opacity * fade.current);
   });
 
   return (

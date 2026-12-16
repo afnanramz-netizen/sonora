@@ -6,7 +6,7 @@ import * as THREE from "three";
 
 import { activeRoom } from "@/features/universe/interaction/store";
 import type { JourneyStore } from "@/features/universe/journey/journey-store";
-import { framingAt, framings, journeyView } from "@/features/universe/journey/views";
+import { framingAt, framings, journeyView, type Framing } from "@/features/universe/journey/views";
 import { cameraPose, damp, TALL_LAYOUT, type UniverseLayout, type Vec3 } from "@/features/universe/layout";
 
 import { useScene } from "./scene-context";
@@ -53,6 +53,7 @@ export function CameraController({
   shiftX = 0,
   parallax,
   journey,
+  views: given,
   still = false,
   arrive = 0,
 }: {
@@ -64,6 +65,8 @@ export function CameraController({
   shiftX?: number;
   parallax: boolean;
   journey?: JourneyStore;
+  /** The views a journey passes through, when they are not the home page's seven stations (the final scene's arrival). */
+  views?: readonly Framing[];
   /** Journey, with "Pause motion" on: the camera does not fly; it changes station with a short fade. */
   still?: boolean;
   /** Radians to one side that the camera starts from before settling in front. */
@@ -78,7 +81,7 @@ export function CameraController({
   const tall = layout === TALL_LAYOUT;
   // Words lie over the picture only on the scroll journey; a phone has them as a list under it.
   const overlaid = useSyncExternalStore(journey?.subscribe ?? noSubscribe, () => journey?.get().mode === "scroll", () => true);
-  const views = useMemo(() => (journey ? framings(layout, tall, overlaid) : null), [journey, layout, tall, overlaid]);
+  const views = useMemo(() => (journey ? (given ?? framings(layout, tall, overlaid)) : null), [journey, given, layout, tall, overlaid]);
   const veil = useRef<THREE.Mesh>(null);
   const pointer = useRef({ x: 0, y: 0 });
   const state = useRef({

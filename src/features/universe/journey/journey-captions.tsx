@@ -29,6 +29,11 @@ export function JourneyCaptions() {
                 {station.action}
               </Link>
             )}
+            {station.onward ? (
+              <a href={station.onward.href} className="journey-action journey-onward">
+                {station.onward.action}
+              </a>
+            ) : null}
           </li>
         );
       })}

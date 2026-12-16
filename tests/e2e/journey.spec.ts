@@ -40,7 +40,8 @@ test.describe("the journey", () => {
       const words = page.locator(`[data-station-words="${i + 1}"]`);
       // On a wide screen with 3D only the current station's words are shown, so these are found as elements, not by role.
       await expect(words.locator("h2")).toHaveText(TITLES[i]!);
-      await expect(words.locator("a")).toHaveAttribute("href", href);
+      // The closing station has a second link, on to the final scene: its first is the one in the list above.
+      await expect(words.locator("a").first()).toHaveAttribute("href", href);
       // Without the scroll journey the stations are a plain list: every one of them can be read at once.
       if (mode !== "scroll") await expect(words).toBeVisible();
     }

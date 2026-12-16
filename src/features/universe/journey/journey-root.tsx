@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils/cn";
 
 import { useInteractionStore } from "../hooks/use-interaction";
 import { createJourneyStore, type JourneyState, type JourneyStore } from "./journey-store";
-import { LAST_STATION, progressAt, STATIONS } from "./stations";
+import { FINALE_ANCHOR, LAST_STATION, progressAt, STATIONS } from "./stations";
 
 /** The same test the layout in globals.css uses: wide enough for words beside the scene, tall enough to hold it. */
 export const JOURNEY_MEDIA = "(min-width: 768px) and (min-height: 40rem)";
@@ -115,10 +115,11 @@ export function JourneyRoot({ children, className, labelledBy }: { children: Rea
     const element = root.current;
     if (mode !== "scroll" || !element) return;
     const onClick = (event: MouseEvent) => {
-      const link = (event.target as Element | null)?.closest?.("a[href^='#journey-']");
+      const link = (event.target as Element | null)?.closest?.(`a[href^='#journey-'], a[href='#${FINALE_ANCHOR}']`);
       if (!link) return;
       const anchor = link.getAttribute("href")!.slice(1);
-      const index = anchor === "journey-end" ? STATIONS.length : STATIONS.findIndex((station) => station.anchor === anchor);
+      // The way out lies just beyond the last station. The final scene is at the foot of the page, far from any of them.
+      const index = anchor === FINALE_ANCHOR ? Number.POSITIVE_INFINITY : anchor === "journey-end" ? STATIONS.length : STATIONS.findIndex((station) => station.anchor === anchor);
       if (index < 0 || Math.abs(index - store.now.shown) <= 1.5) return;
       const page = document.documentElement;
       page.style.scrollBehavior = "auto";

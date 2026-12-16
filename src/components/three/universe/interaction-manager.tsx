@@ -114,9 +114,11 @@ export function InteractionManager({ onPick, onAnchor }: InteractionManagerProps
     const up = (event: PointerEvent) => finish(event, false);
     const cancel = (event: PointerEvent) => finish(event, true);
 
-    const leave = () => {
+    const leave = (event: PointerEvent) => {
       if (hold.current?.dragging) return;
       pointer.current.over = false;
+      // A lifted finger also "leaves", but what its tap showed must stay until the next tap (see `finish`).
+      if (event.pointerType !== "mouse") return;
       store.hover(null);
       invalidate();
     };

@@ -5,7 +5,9 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 
-import { CAMERA_FOV, damp, DESTINATION_LAYOUT, layoutFor, STAGE_LAYOUT } from "@/features/universe/layout";
+import type { FinaleStore } from "@/features/universe/finale/finale-store";
+import { FINALE_LAYOUT, finaleFramings } from "@/features/universe/finale/views";
+import { CAMERA_FOV, damp, DESTINATION_LAYOUT, layoutFor, STAGE_LAYOUT, TALL_BELOW_ASPECT } from "@/features/universe/layout";
 import type { InteractionStore } from "@/features/universe/interaction/store";
 import type { JourneyStore } from "@/features/universe/journey/journey-store";
 import type { RoomScene } from "@/features/universe/types";
@@ -18,6 +20,7 @@ import { createMaterials } from "./materials";
 import { createPickRegistry, createPointerField } from "./pointer";
 import { SceneContext, setMusicLevel, useScene, type SceneSettings } from "./scene-context";
 import { DestinationScene, type DestinationSpec } from "./destination-scene";
+import { FinaleScene } from "./finale-scene";
 import { RoomStageScene } from "./room-stage-scene";
 import { SocialUniverse } from "./social-universe";
 
@@ -51,6 +54,11 @@ export interface UniverseCanvasProps extends InteractionManagerProps {
   single?: { playing: boolean | null; destination?: DestinationSpec };
   /** The home page only: the scroll-driven journey this camera follows, and the far places it passes. */
   journey?: JourneyStore;
+  /**
+   * Draw the final scene (the footer's sound sculpture) instead. Its store carries the power control's
+   * transformation and the camera's arrival; `onControl` says where the control's dial is on screen.
+   */
+  finale?: { store: FinaleStore; grains: number; below: number; onControl: (x: number, y: number, radius: number) => void; onPhase: (phase: number) => void };
   /** Radians to one side that the camera swings in from when the scene first appears (arriving from a neighbour). */
   arrive?: number;
   /** false while the scene is off screen: nothing is drawn. */
@@ -92,16 +100,21 @@ function Prepare({ offscreen, onDone }: { offscreen: boolean; onDone: () => void
   return null;
 }
 
-type SceneProps = Pick<UniverseCanvasProps, "rooms" | "tier" | "store" | "paused" | "reducedMotion" | "single" | "journey" | "arrive" | "parallax" | "freeTop" | "freeBottom" | "onPick" | "onAnchor" | "onReady" | "onStats"> & {
+type SceneProps = Pick<UniverseCanvasProps, "rooms" | "tier" | "store" | "paused" | "reducedMotion" | "single" | "journey" | "finale" | "arrive" | "parallax" | "freeTop" | "freeBottom" | "onPick" | "onAnchor" | "onReady" | "onStats"> & {
   onPrepared: () => void;
 };
 
 /** Makes the shared materials for this scene and frees them when it goes. */
-function Scene({ rooms, tier, store, paused, reducedMotion, single, journey, arrive, parallax, freeTop, freeBottom, onPick, onAnchor, onPrepared, onReady, onStats }: SceneProps) {
+function Scene({ rooms, tier, store, paused, reducedMotion, single, journey, finale, arrive, parallax, freeTop, freeBottom, onPick, onAnchor, onPrepared, onReady, onStats }: SceneProps) {
   const [built, setBuilt] = useState(false);
   const onBuilt = useCallback(() => setBuilt(true), []);
   const aspect = useThree((state) => state.size.width / state.size.height);
-  const layout = single?.destination ? DESTINATION_LAYOUT : single ? STAGE_LAYOUT : layoutFor(aspect);
+  const layout = finale ? FINALE_LAYOUT : single?.destination ? DESTINATION_LAYOUT : single ? STAGE_LAYOUT : layoutFor(aspect);
+  // The final scene's arrival is a journey of two views, followed by the same camera as the home page's.
+  const upright = aspect < TALL_BELOW_ASPECT;
+  const below = finale?.below;
+  const arrival = useMemo(() => (below === undefined ? undefined : finaleFramings(upright, below)), [below, upright]);
+  const travel = finale ? finale.store.camera : single ? undefined : journey;
   const music = useRef(single ? 0 : 1);
   const materials = useMemo(() => createMaterials(), []);
   useEffect(() => () => materials.dispose(), [materials]);
@@ -113,18 +126,20 @@ function Scene({ rooms, tier, store, paused, reducedMotion, single, journey, arr
   return (
     <SceneContext.Provider value={settings}>
       {/* In a room's wide header the room stands to the right, clear of its name on the left. */}
-      <CameraController layout={layout} freeTop={freeTop} freeBottom={freeBottom} shiftX={single ? (aspect > 1.9 ? 0.23 : aspect > 1.3 && !single.destination ? 0.14 : 0) : 0} parallax={parallax} journey={single ? undefined : journey} still={paused} arrive={arrive} />
+      <CameraController layout={layout} freeTop={freeTop} freeBottom={freeBottom} shiftX={single ? (aspect > 1.9 ? 0.23 : aspect > 1.3 && !single.destination ? 0.14 : 0) : 0} parallax={parallax} journey={travel} views={arrival} still={paused && !finale} arrive={arrive} />
       <InteractionManager onPick={onPick} onAnchor={onAnchor} />
-      <Meter onReady={onReady} onStats={onStats} store={store} journey={single ? undefined : journey} />
+      <Meter onReady={onReady} onStats={onStats} store={store} journey={travel} />
       {single ? <MusicLevel level={music} playing={single.playing === true} instantly={reducedMotion} /> : null}
-      {single?.destination ? (
+      {finale ? (
+        <FinaleScene finale={finale.store} layout={layout} grains={finale.grains} onControl={finale.onControl} onPhase={finale.onPhase} onBuilt={onBuilt} />
+      ) : single?.destination ? (
         <DestinationScene spec={single.destination} people={rooms[0]?.people ?? []} layout={layout} onBuilt={onBuilt} />
       ) : single ? (
         <RoomStageScene room={rooms[0]!} layout={layout} onBuilt={onBuilt} />
       ) : (
         <SocialUniverse rooms={rooms} layout={layout} onBuilt={onBuilt} />
       )}
-      {journey && !single ? <JourneyWorld journey={journey} layout={layout} /> : null}
+      {journey && !single && !finale ? <JourneyWorld journey={journey} layout={layout} /> : null}
       {built ? <Prepare offscreen={tier === "full"} onDone={onPrepared} /> : null}
     </SceneContext.Provider>
   );
@@ -175,7 +190,7 @@ function SettleStill({ still, prepared }: { still: boolean; prepared: boolean })
   return null;
 }
 
-export default function UniverseCanvas({ rooms, tier, store, paused, reducedMotion, single, journey, arrive, active, parallax, freeTop, freeBottom, onPick, onAnchor, onReady, onSlow, onLost, onStats }: UniverseCanvasProps) {
+export default function UniverseCanvas({ rooms, tier, store, paused, reducedMotion, single, journey, finale, arrive, active, parallax, freeTop, freeBottom, onPick, onAnchor, onReady, onSlow, onLost, onStats }: UniverseCanvasProps) {
   const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null);
   const [prepared, setPrepared] = useState(false);
   const onPrepared = useCallback(() => setPrepared(true), []);
@@ -206,7 +221,7 @@ export default function UniverseCanvas({ rooms, tier, store, paused, reducedMoti
       // Sideways drags turn a room; vertical ones stay the page's, so scrolling never gets stuck.
       style={{ touchAction: "pan-y" }}
     >
-      <Scene rooms={rooms} tier={tier} store={store} paused={paused} reducedMotion={reducedMotion} single={single} journey={journey} arrive={arrive} parallax={parallax} freeTop={freeTop} freeBottom={freeBottom} onPick={onPick} onAnchor={onAnchor} onPrepared={onPrepared} onReady={onReady} onStats={onStats} />
+      <Scene rooms={rooms} tier={tier} store={store} paused={paused} reducedMotion={reducedMotion} single={single} journey={journey} finale={finale} arrive={arrive} parallax={parallax} freeTop={freeTop} freeBottom={freeBottom} onPick={onPick} onAnchor={onAnchor} onPrepared={onPrepared} onReady={onReady} onStats={onStats} />
       {tier === "full" ? <Bloom /> : null}
       <SettleStill still={reducedMotion} prepared={prepared} />
       {tier === "full" && !reducedMotion && !paused && active ? <PerformanceMonitor ms={300} iterations={8} bounds={() => [32, 50]} onDecline={onSlow} /> : null}
