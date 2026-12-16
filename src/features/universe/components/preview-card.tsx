@@ -25,8 +25,11 @@ const RELATION = { host: "Host", moderator: "Co-host", friend: "Your friend", me
  * the person's name and why you can see them; a figure without one is called a placeholder and nothing else: no
  * name, no activity, no "online".
  */
+const PLACE_NAME = { discover: "Discover", friends: "Friends", library: "Your library" } as const;
+
 export function previewFor(target: Target | null, scenes: readonly RoomScene[], views: readonly EnvironmentView[]): Preview | null {
   if (!target || target.kind === "core" || target.kind === "spot") return null;
+  if (target.kind === "place") return { eyebrow: "A place in the universe", title: PLACE_NAME[target.id], note: "An illustration. Click to open the real page." };
   if (target.kind === "album") return { eyebrow: "Placeholder cover", title: "Find music", note: "No real track here. Open Discover to search." };
   const scene = scenes.find((entry) => entry.identity === target.room);
   const view = views.find((entry) => entry.identity === target.room);

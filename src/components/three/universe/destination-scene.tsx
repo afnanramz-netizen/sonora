@@ -31,14 +31,14 @@ export interface DestinationSpec {
 }
 
 /** The centre of a scene: something to point at, click, and spin the scene by. */
-function Core({ radius, y, children }: { radius: number; y: number; children: ReactNode }) {
+function Core({ radius, y, decor, children }: { radius: number; y: number; decor?: boolean; children: ReactNode }) {
   const { picks } = useScene();
   const hit = useRef<THREE.Mesh>(null);
   useEffect(() => {
     const mesh = hit.current;
-    if (!mesh) return;
+    if (!mesh || decor) return;
     return picks.add({ object: mesh, target: () => ({ kind: "core" }) });
-  }, [picks]);
+  }, [picks, decor]);
   return (
     <group position={[0, y, 0]}>
       {children}
@@ -50,8 +50,11 @@ function Core({ radius, y, children }: { radius: number; y: number; children: Re
   );
 }
 
-/** Discover: tall gateway pylons, lit panels in an arc, and a dark sphere banded by a moving wave. */
-function Gallery() {
+/**
+ * Discover: tall gateway pylons, lit panels in an arc, and a dark sphere banded by a moving wave.
+ * `decor`: the whole place is one thing to look at (in the home universe's journey), not parts to point at.
+ */
+export function Gallery({ decor = false }: { decor?: boolean }) {
   const { materials, store } = useScene();
   const awake = useSmoothDamping(() => (store.get().hover?.kind === "core" ? 1 : 0), 0.15);
   const orb = useRef<THREE.Group>(null);
@@ -88,10 +91,10 @@ function Gallery() {
       ))}
       {panels.map((angle, i) => (
         <group key={angle} position={[Math.sin(angle) * 2.7, 1.45 + (i % 2) * 0.28, -Math.cos(angle) * 2.0 + 0.9]} rotation={[0, -angle * 0.55, 0]}>
-          <FloatingAlbum variant={i} size={0.86} phase={i * 1.3} index={i} plain />
+          <FloatingAlbum variant={i} size={0.86} phase={i * 1.3} index={decor ? undefined : i} plain />
         </group>
       ))}
-      <Core radius={0.85} y={1.25}>
+      <Core radius={0.85} y={1.25} decor={decor}>
         <group ref={orb}>
           <mesh material={materials.matte}>
             <sphereGeometry args={[0.62, 48, 32]} />
@@ -108,8 +111,8 @@ function Gallery() {
   );
 }
 
-/** Friends: a ring of real people round a small core of turning rings. */
-function Connections({ people }: { people: readonly ScenePerson[] }) {
+/** Friends: a ring of people round a small core of turning rings. With `decor` the figures are an illustration. */
+export function Connections({ people, decor = false }: { people: readonly ScenePerson[]; decor?: boolean }) {
   const { materials } = useScene();
   const rings = useRef<THREE.Group>(null);
   useSceneTime((time) => {
@@ -129,7 +132,7 @@ function Connections({ people }: { people: readonly ScenePerson[] }) {
       <mesh material={materials.matte} position={[0, -0.45, 0]}>
         <cylinderGeometry args={[3.0, 1.6, 0.9, 64]} />
       </mesh>
-      <Core radius={0.9} y={1.05}>
+      <Core radius={0.9} y={1.05} decor={decor}>
         <mesh material={materials.chrome}>
           <sphereGeometry args={[0.36, 40, 28]} />
         </mesh>
@@ -141,7 +144,7 @@ function Connections({ people }: { people: readonly ScenePerson[] }) {
           ))}
         </group>
       </Core>
-      {people.length > 0 ? <AvatarOrbit identity="pulse" people={people} radius={2.3} period={240} scale={1.06} /> : null}
+      {people.length > 0 ? <AvatarOrbit identity="pulse" people={people} radius={2.3} period={240} scale={1.06} decor={decor} /> : null}
       <FloorGlow size={6} color="#2f9fc4" opacity={0.2} y={0.03} />
     </>
   );
@@ -150,7 +153,7 @@ function Connections({ people }: { people: readonly ScenePerson[] }) {
 const SLATS = 14;
 
 /** One bay of the library wall: three shelves of upright sleeves and a line of light that marks the open one. */
-function Bay({ id, angle, active }: { id: string; angle: number; active: boolean }) {
+function Bay({ id, angle, active, decor }: { id: string; angle: number; active: boolean; decor: boolean }) {
   const { materials, picks, store } = useScene();
   const group = useRef<THREE.Group>(null);
   const hit = useRef<THREE.Mesh>(null);
@@ -187,9 +190,9 @@ function Bay({ id, angle, active }: { id: string; angle: number; active: boolean
   });
   useEffect(() => {
     const mesh = hit.current;
-    if (!mesh) return;
+    if (!mesh || decor) return;
     return picks.add({ object: mesh, target: () => ({ kind: "spot", id }) });
-  }, [picks, id]);
+  }, [picks, id, decor]);
 
   return (
     <group ref={group} rotation={[0, -angle, 0]}>
@@ -217,7 +220,7 @@ function Bay({ id, angle, active }: { id: string; angle: number; active: boolean
 }
 
 /** Library: a curved wall of shelves, one bay for each real section, warm light from one side. */
-function Shelves({ spots, active }: { spots: readonly string[]; active: string | null }) {
+export function Shelves({ spots, active, decor = false }: { spots: readonly string[]; active: string | null; decor?: boolean }) {
   const { materials } = useScene();
   const spread = 0.52;
   return (
@@ -230,9 +233,10 @@ function Shelves({ spots, active }: { spots: readonly string[]; active: string |
         <cylinderGeometry args={[3.4, 2, 1, 64]} />
       </mesh>
       {spots.map((id, i) => (
-        <Bay key={id} id={id} angle={(i - (spots.length - 1) / 2) * spread} active={id === active} />
+        <Bay key={id} id={id} angle={(i - (spots.length - 1) / 2) * spread} active={id === active} decor={decor} />
       ))}
-      <pointLight position={[-2.6, 2.2, 2.4]} color={COLOR.warm} intensity={14} distance={8} decay={1.7} />
+      {/* A light added after the scene has started would make every material rebuild its shader: the journey goes without. */}
+      {decor ? null : <pointLight position={[-2.6, 2.2, 2.4]} color={COLOR.warm} intensity={14} distance={8} decay={1.7} />}
       <FloorGlow size={6} color="#b98d5c" opacity={0.2} y={0.03} />
     </>
   );

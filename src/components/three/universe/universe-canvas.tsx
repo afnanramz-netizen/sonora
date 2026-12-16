@@ -7,11 +7,13 @@ import * as THREE from "three";
 
 import { CAMERA_FOV, damp, DESTINATION_LAYOUT, layoutFor, STAGE_LAYOUT } from "@/features/universe/layout";
 import type { InteractionStore } from "@/features/universe/interaction/store";
+import type { JourneyStore } from "@/features/universe/journey/journey-store";
 import type { RoomScene } from "@/features/universe/types";
 
 import { Bloom } from "./bloom";
 import { CameraController } from "./camera-controller";
 import { InteractionManager, type InteractionManagerProps } from "./interaction-manager";
+import { JourneyWorld } from "./journey-world";
 import { createMaterials } from "./materials";
 import { createPickRegistry, createPointerField } from "./pointer";
 import { SceneContext, setMusicLevel, useScene, type SceneSettings } from "./scene-context";
@@ -31,6 +33,8 @@ export interface SceneStats {
   push: string;
   /** How strongly the music-like motion is moving (0 to 1). */
   music: string;
+  /** Where the camera is on the journey (0 to 6), or "" when this scene has no journey. */
+  journey: string;
 }
 
 export interface UniverseCanvasProps extends InteractionManagerProps {
@@ -45,6 +49,10 @@ export interface UniverseCanvasProps extends InteractionManagerProps {
    * room's real shared playback: true, false, or null when there is no shared state to show (Spotify rooms).
    */
   single?: { playing: boolean | null; destination?: DestinationSpec };
+  /** The home page only: the scroll-driven journey this camera follows, and the far places it passes. */
+  journey?: JourneyStore;
+  /** Radians to one side that the camera swings in from when the scene first appears (arriving from a neighbour). */
+  arrive?: number;
   /** false while the scene is off screen: nothing is drawn. */
   active: boolean;
   parallax: boolean;
@@ -84,12 +92,12 @@ function Prepare({ offscreen, onDone }: { offscreen: boolean; onDone: () => void
   return null;
 }
 
-type SceneProps = Pick<UniverseCanvasProps, "rooms" | "tier" | "store" | "paused" | "reducedMotion" | "single" | "parallax" | "freeTop" | "freeBottom" | "onPick" | "onAnchor" | "onReady" | "onStats"> & {
+type SceneProps = Pick<UniverseCanvasProps, "rooms" | "tier" | "store" | "paused" | "reducedMotion" | "single" | "journey" | "arrive" | "parallax" | "freeTop" | "freeBottom" | "onPick" | "onAnchor" | "onReady" | "onStats"> & {
   onPrepared: () => void;
 };
 
 /** Makes the shared materials for this scene and frees them when it goes. */
-function Scene({ rooms, tier, store, paused, reducedMotion, single, parallax, freeTop, freeBottom, onPick, onAnchor, onPrepared, onReady, onStats }: SceneProps) {
+function Scene({ rooms, tier, store, paused, reducedMotion, single, journey, arrive, parallax, freeTop, freeBottom, onPick, onAnchor, onPrepared, onReady, onStats }: SceneProps) {
   const [built, setBuilt] = useState(false);
   const onBuilt = useCallback(() => setBuilt(true), []);
   const aspect = useThree((state) => state.size.width / state.size.height);
@@ -105,9 +113,9 @@ function Scene({ rooms, tier, store, paused, reducedMotion, single, parallax, fr
   return (
     <SceneContext.Provider value={settings}>
       {/* In a room's wide header the room stands to the right, clear of its name on the left. */}
-      <CameraController layout={layout} freeTop={freeTop} freeBottom={freeBottom} shiftX={single ? (aspect > 1.9 ? 0.23 : aspect > 1.3 && !single.destination ? 0.14 : 0) : 0} parallax={parallax} />
+      <CameraController layout={layout} freeTop={freeTop} freeBottom={freeBottom} shiftX={single ? (aspect > 1.9 ? 0.23 : aspect > 1.3 && !single.destination ? 0.14 : 0) : 0} parallax={parallax} journey={single ? undefined : journey} still={paused} arrive={arrive} />
       <InteractionManager onPick={onPick} onAnchor={onAnchor} />
-      <Meter onReady={onReady} onStats={onStats} store={store} />
+      <Meter onReady={onReady} onStats={onStats} store={store} journey={single ? undefined : journey} />
       {single ? <MusicLevel level={music} playing={single.playing === true} instantly={reducedMotion} /> : null}
       {single?.destination ? (
         <DestinationScene spec={single.destination} people={rooms[0]?.people ?? []} layout={layout} onBuilt={onBuilt} />
@@ -116,6 +124,7 @@ function Scene({ rooms, tier, store, paused, reducedMotion, single, parallax, fr
       ) : (
         <SocialUniverse rooms={rooms} layout={layout} onBuilt={onBuilt} />
       )}
+      {journey && !single ? <JourneyWorld journey={journey} layout={layout} /> : null}
       {built ? <Prepare offscreen={tier === "full"} onDone={onPrepared} /> : null}
     </SceneContext.Provider>
   );
@@ -134,16 +143,17 @@ function MusicLevel({ level, playing, instantly }: { level: { current: number };
 }
 
 /** Counts what each frame costs (all passes together), for the speed checks and the leak check. */
-function Meter({ onReady, onStats, store }: Pick<UniverseCanvasProps, "onReady" | "onStats" | "store">) {
+function Meter({ onReady, onStats, store, journey }: Pick<UniverseCanvasProps, "onReady" | "onStats" | "store" | "journey">) {
   const { field, music } = useScene();
   const frames = useRef(0);
-  useFrame(({ gl }) => {
+  useFrame(({ gl, frameloop }) => {
     gl.info.autoReset = false;
     frames.current += 1;
     if (frames.current === 3) onReady();
-    if (frames.current === 6 || frames.current % 10 === 0) {
+    // A still picture (less motion) is drawn only now and then: report each of its frames, so the report is never stale.
+    if (frames.current === 6 || frames.current % 10 === 0 || frameloop === "demand") {
       const turns = (["midnight", "pulse", "lounge", "core"] as const).map((key) => store.rotations[key].angle.toFixed(2)).join(",");
-      onStats({ calls: gl.info.render.calls, triangles: gl.info.render.triangles, geometries: gl.info.memory.geometries, textures: gl.info.memory.textures, frames: frames.current, turns, push: field.uPush.value.toFixed(2), music: music.current.toFixed(2) });
+      onStats({ calls: gl.info.render.calls, triangles: gl.info.render.triangles, geometries: gl.info.memory.geometries, textures: gl.info.memory.textures, frames: frames.current, turns, push: field.uPush.value.toFixed(2), music: music.current.toFixed(2), journey: journey ? journey.now.shown.toFixed(2) : "" });
     }
     gl.info.reset();
   }, -1);
@@ -165,7 +175,7 @@ function SettleStill({ still, prepared }: { still: boolean; prepared: boolean })
   return null;
 }
 
-export default function UniverseCanvas({ rooms, tier, store, paused, reducedMotion, single, active, parallax, freeTop, freeBottom, onPick, onAnchor, onReady, onSlow, onLost, onStats }: UniverseCanvasProps) {
+export default function UniverseCanvas({ rooms, tier, store, paused, reducedMotion, single, journey, arrive, active, parallax, freeTop, freeBottom, onPick, onAnchor, onReady, onSlow, onLost, onStats }: UniverseCanvasProps) {
   const [canvas, setCanvas] = useState<HTMLCanvasElement | null>(null);
   const [prepared, setPrepared] = useState(false);
   const onPrepared = useCallback(() => setPrepared(true), []);
@@ -196,7 +206,7 @@ export default function UniverseCanvas({ rooms, tier, store, paused, reducedMoti
       // Sideways drags turn a room; vertical ones stay the page's, so scrolling never gets stuck.
       style={{ touchAction: "pan-y" }}
     >
-      <Scene rooms={rooms} tier={tier} store={store} paused={paused} reducedMotion={reducedMotion} single={single} parallax={parallax} freeTop={freeTop} freeBottom={freeBottom} onPick={onPick} onAnchor={onAnchor} onPrepared={onPrepared} onReady={onReady} onStats={onStats} />
+      <Scene rooms={rooms} tier={tier} store={store} paused={paused} reducedMotion={reducedMotion} single={single} journey={journey} arrive={arrive} parallax={parallax} freeTop={freeTop} freeBottom={freeBottom} onPick={onPick} onAnchor={onAnchor} onPrepared={onPrepared} onReady={onReady} onStats={onStats} />
       {tier === "full" ? <Bloom /> : null}
       <SettleStill still={reducedMotion} prepared={prepared} />
       {tier === "full" && !reducedMotion && !paused && active ? <PerformanceMonitor ms={300} iterations={8} bounds={() => [32, 50]} onDecline={onSlow} /> : null}

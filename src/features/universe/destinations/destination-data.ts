@@ -33,3 +33,26 @@ export function showResults(): void {
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   document.querySelector("main [role='tabpanel']")?.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
 }
+
+const ORDER = ["discover", "friends", "library"] as const;
+let cameFrom: (typeof ORDER)[number] | null = null;
+
+/** How far to one side the camera starts when a place appears: the swing says which way you travelled. */
+export const ARRIVAL_SWING = 0.45;
+
+/**
+ * Remembers the last place shown, and says from which side the camera should arrive at this one: from one side
+ * when you came from a place earlier in the order, from the other when you came from a later one, and straight on
+ * (0) when you came from anywhere else. It only shapes the camera's first second; it stores nothing.
+ */
+export function arrivalAt(kind: (typeof ORDER)[number]): number {
+  const from = cameFrom;
+  cameFrom = kind;
+  if (!from || from === kind) return 0;
+  return ORDER.indexOf(kind) > ORDER.indexOf(from) ? ARRIVAL_SWING : -ARRIVAL_SWING;
+}
+
+/** For tests: forget where the visitor was. */
+export function forgetArrival(): void {
+  cameFrom = null;
+}

@@ -16,6 +16,7 @@ import { createInteractionStore } from "../interaction/store";
 import { hasProfile, targetName, type Target } from "../interaction/targets";
 import { mayAskFor3D, universeTier } from "../quality";
 import type { RoomScene, ScenePerson } from "../types";
+import { arrivalAt } from "./destination-data";
 
 const UniverseCanvas = dynamic(() => import("@/components/three/universe/universe-canvas"), { ssr: false });
 
@@ -71,16 +72,23 @@ export function DestinationStage({ kind, caption, people: given = NO_PEOPLE, spo
   const [paused, setPaused] = useState(false);
   const [failed, setFailed] = useState(false);
   const [readyCanvas, setReadyCanvas] = useState(0);
-  const [canvas, setCanvas] = useState({ live: false, number: 0 });
+  // `arrive`: which side the camera swings in from, decided each time this place comes on screen.
+  const [canvas, setCanvas] = useState({ live: false, number: 0, arrive: 0 });
   useEffect(() => {
     const idle = window.requestIdleCallback ?? ((callback: () => void) => window.setTimeout(callback, 200));
     const cancel = window.cancelIdleCallback ?? window.clearTimeout;
-    const id = idle(() => setCanvas(({ number }) => ({ live: true, number: number + 1 })), { timeout: 1200 });
+    const id = idle(
+      () => {
+        const arrive = arrivalAt(kind);
+        setCanvas(({ number }) => ({ live: true, number: number + 1, arrive }));
+      },
+      { timeout: 1200 },
+    );
     return () => {
       cancel(id);
-      setCanvas(({ number }) => ({ live: false, number }));
+      setCanvas(({ number }) => ({ live: false, number, arrive: 0 }));
     };
-  }, []);
+  }, [kind]);
 
   const base = universeTier(device, asked);
   const tier = base === "full" && slow ? "lite" : base;
@@ -147,6 +155,7 @@ export function DestinationStage({ kind, caption, people: given = NO_PEOPLE, spo
       data-destination-tier={tier}
       data-destination-figures={people.length}
       data-destination-active={active ?? ""}
+      data-destination-arrive={canvas.arrive}
       data-hover={targetName(hover)}
       className={cn("relative mt-6 overflow-hidden rounded-card border border-border-strong bg-[#05080d] text-white", show3D ? "h-64 md:h-[21rem]" : "h-16 md:h-[21rem]", className)}
       style={{ cursor: !ready ? undefined : clickable ? "pointer" : interaction.dragging ? "grabbing" : undefined }}
@@ -163,6 +172,7 @@ export function DestinationStage({ kind, caption, people: given = NO_PEOPLE, spo
               paused={paused}
               reducedMotion={device.reducedMotion}
               single={single}
+              arrive={canvas.arrive}
               active={inView}
               parallax={device.finePointer && !device.reducedMotion}
               freeTop={0.02}
@@ -182,6 +192,11 @@ export function DestinationStage({ kind, caption, people: given = NO_PEOPLE, spo
 
       {/* Phones keep the app's own bottom menu for this; the strip there has no room for a second one. */}
       <nav aria-label="Places in your universe" className="absolute top-3 left-5 z-20 hidden items-center gap-1 md:flex">
+        {/* The way back to the centre: the home page's universe, where the journey through all of these starts. */}
+        <Link href="/" className="inline-flex min-h-11 items-center rounded-full px-4 text-sm font-semibold text-white/65 hover:bg-white/5 hover:text-white">
+          Universe
+        </Link>
+        <span aria-hidden="true" className="h-4 w-px bg-white/20" />
         {PLACES.map((place) =>
           place.kind === kind ? (
             <span key={place.kind} aria-current="page" className="inline-flex min-h-11 items-center rounded-full border border-white/25 bg-white/10 px-4 text-sm font-semibold text-white">

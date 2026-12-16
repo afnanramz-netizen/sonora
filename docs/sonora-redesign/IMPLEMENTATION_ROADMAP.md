@@ -10,7 +10,8 @@ Each stage ends with something you can look at, a report and your approval befor
 | **4. Interactive room exploration, with real rooms and people** | real public rooms in the three environments, room preview, the existing Join and Create, real hosts and friends as figures | **built and tested; not yet marked complete**: a successful join of a real room has not been performed ([report](STAGE_4_REPORT.md)) |
 | **5. The immersive listening room** | the room's own 3D environment as the header of the real room page, with the members who are here and the room's real playback state; existing player, chat and queue kept | **built, tested, and seen working in one real room (look only); not yet marked complete**: a playing room and several people at once not seen for real ([report](STAGE_5_REPORT.md)) |
 | **6. Discover, Friends and Library as three connected places** | a 3D band on each of the three real pages: a gallery, a ring of your real friends, a wall of shelves for the library's sections; each calls the page's own actions | **built, tested, and seen working on the three real pages (look only); not yet marked complete**: never seen with real friends, no real phone or tablet ([report](STAGE_6_REPORT.md)) |
-| 7. The camera journey | the stations in CAMERA_AND_SCROLL_ARCHITECTURE.md, joined by one scroll-driven camera | in progress |
+| **7. The camera journey** | the home page's hero as one scroll-driven camera journey through seven stations (entrance, rooms, Discover, Friends, Library, listening, the whole world), with the three places and lit walkways added to the world; scrolling is only read, never taken over | **approved by you as built, 2026-12-16.** Built and tested in three browser engines (all 22 acceptance tests of the brief); a real phone, tablet, screen reader and listening room are still untried (see below; [report](STAGE_7_REPORT.md)) |
+| 8. (your next brief) | | not started |
 
 ## Stage 2: what still stands between "built" and "complete"
 
@@ -46,6 +47,21 @@ Stage 2: you sent the Stage 3 brief after seeing it; it is treated as accepted t
 | **Join succeeds and lands in the room** | **not performed**: needs a real public room and a signed-in account |
 | Create opens the existing dialog and returns | checked, including with the real account (nothing submitted) |
 | Phone, keyboard, reduced motion, no console errors | checked in emulation |
+
+## Stage 7: what still stands between "built" and "complete"
+
+| Criterion | State |
+| --- | --- |
+| Home page, scroll-driven camera, all seven stations, links, direct addresses, Back and Forward, refresh | checked in Chromium, Firefox and Safari's engine on the production build |
+| Existing rooms, room panel, the three bands, the room page header, routes, sign-in protection | checked (their own tests, and the temporary test page); **no real listening room was opened in this stage** |
+| Camera never covers a control; mouse still works; nothing piles up; no console errors | checked (a real mouse click on every station's button; object counts compared in three engines; memory in Chromium only) |
+| Phone form, touch, ordinary scrolling on a phone | checked **in emulation only**: no real phone or tablet |
+| Less motion, Pause motion, keyboard | checked in emulation; **no screen reader tried** |
+| Type check, lint, unit tests, browser tests in three engines, production build | pass |
+| Page-speed budgets | pass; **the phone home page is about 1 KB under its 500 KB limit** |
+| How the journey **feels** (speed, rests, fades, the views themselves) | **approved by you, 2026-12-16** |
+
+Stage 7: you approved it as built on 2026-12-16. Every line above that says "emulation only", "not tried" or "no real listening room" is still exactly that. Stages 6 and 7 are not committed or pushed.
 
 ## Still open from before Stage 4
 

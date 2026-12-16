@@ -957,3 +957,319 @@ dialog.sn-drawer[data-closing="true"] > .sn-drawer-panel {
   -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 80%, transparent 100%);
   mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 80%, transparent 100%);
 }
+
+/*
+ * The camera journey (redesign Stage 7, docs/sonora-redesign/STAGE_7_REPORT.md).
+ *
+ * Default (phones, short windows, no 3D): the hero is as it was, and the places are a plain list of cards under it.
+ * Wide and tall enough: the section becomes several screens tall, its picture stays in view, and the page's own
+ * scroll position moves the camera. Nothing here captures or changes scrolling. The numbers 6 and 90 are the count
+ * of journeys between stations and SLICE_SVH in src/features/universe/journey/stations.ts (a unit test compares).
+ */
+.journey-anchor,
+.journey-rail {
+  display: none;
+}
+.journey-captions {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0 auto;
+  max-width: 34rem;
+  padding: 0.5rem 1.25rem 2rem;
+  list-style: none;
+}
+.journey-caption {
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--surface);
+  padding: 1rem 1.1rem 1.1rem;
+}
+.journey[data-journey="select"] .journey-caption {
+  transition: border-color 0.3s;
+}
+.journey[data-journey="select"][data-station="1"] [data-station-words="1"],
+.journey[data-journey="select"][data-station="2"] [data-station-words="2"],
+.journey[data-journey="select"][data-station="3"] [data-station-words="3"],
+.journey[data-journey="select"][data-station="4"] [data-station-words="4"],
+.journey[data-journey="select"][data-station="5"] [data-station-words="5"],
+.journey[data-journey="select"][data-station="6"] [data-station-words="6"] {
+  border-color: var(--accent);
+}
+.journey-kicker {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--accent-text);
+}
+.journey-title {
+  margin-top: 0.25rem;
+  font-family: var(--font-display, inherit);
+  font-size: 1.5rem;
+  line-height: 1.15;
+  color: var(--ink);
+}
+.journey-text {
+  margin-top: 0.5rem;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  color: var(--ink-muted);
+}
+.journey-note {
+  margin-top: 0.5rem;
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: var(--ink-faint);
+}
+.journey-action {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  margin-top: 0.85rem;
+  padding: 0 1.15rem;
+  border: 1px solid var(--control-edge);
+  border-radius: 999px;
+  background: rgb(5 8 13 / 0.72);
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+.journey-action:hover {
+  border-color: var(--accent);
+  color: var(--accent-strong);
+}
+.journey-chips {
+  display: flex;
+  gap: 0.4rem;
+  overflow-x: auto;
+  padding: 0.6rem 1.25rem 0.2rem;
+  scrollbar-width: none;
+}
+.journey-chip {
+  flex: none;
+  min-height: 2.75rem;
+  padding: 0 0.95rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+.journey-chip.is-active {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+
+@media (min-width: 768px) and (min-height: 40rem) {
+  .journey:not([data-journey="list"]) {
+    height: calc(max(100svh, 46rem) + 6 * 90svh);
+  }
+  /* The picture stays in view. In a window shorter than the hero, it is its top (under the site's header) that goes out of view. */
+  .journey:not([data-journey="list"]) > .journey-frame {
+    /* How much of the picture's top is out of view above the screen, in a window shorter than the hero. */
+    --journey-hidden: max(0px, calc(46rem - 100svh));
+    position: sticky;
+    top: min(0px, calc(100svh - 46rem));
+    height: max(100svh, 46rem);
+    max-height: none;
+  }
+  /* Controls at the top of the picture stay below the site's header in such a window. */
+  .journey:not([data-journey="list"]) .journey-pinned {
+    translate: 0 var(--journey-hidden, 0px);
+  }
+  .journey:not([data-journey="list"]) > .journey-anchor {
+    display: block;
+    position: absolute;
+    top: calc(var(--station) * 90svh);
+    left: 0;
+    width: 1px;
+    height: 1px;
+    pointer-events: none;
+  }
+  /* The way out ("Skip the journey") is the very end of the section, so nothing of the picture is left on screen. */
+  .journey:not([data-journey="list"]) > #journey-end {
+    top: auto;
+    bottom: 0;
+  }
+  /* A second layer that stays in view over the picture: the words of the station you are at. */
+  .journey:not([data-journey="list"]) > .journey-captions {
+    display: block;
+    position: sticky;
+    top: 0;
+    z-index: 15;
+    height: 100svh;
+    max-width: none;
+    margin: calc(-1 * max(100svh, 46rem)) 0 0;
+    padding: 0;
+    pointer-events: none;
+  }
+  .journey:not([data-journey="list"]) .journey-caption {
+    position: absolute;
+    border: 0;
+    background: none;
+    padding: 0;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(0.85rem);
+    transition:
+      opacity 0.45s ease,
+      transform 0.45s ease,
+      visibility 0s linear 0.45s;
+  }
+  .journey:not([data-journey="list"]) .journey-caption[data-words="side"] {
+    top: 50%;
+    left: max(2rem, calc(50% - 40rem));
+    width: min(24rem, 36vw);
+    translate: 0 -50%;
+  }
+  /* A soft shadow behind the words, so they read over whatever the camera is passing. */
+  .journey:not([data-journey="list"]) .journey-caption::before {
+    content: "";
+    position: absolute;
+    inset: -3.5rem -5rem;
+    z-index: -1;
+    background: radial-gradient(closest-side, rgb(5 8 13 / 0.78), rgb(5 8 13 / 0.45) 60%, transparent);
+    pointer-events: none;
+  }
+  .journey:not([data-journey="list"]) .journey-caption[data-words="top"] {
+    top: 6.5rem;
+    left: 50%;
+    width: min(38rem, 78vw);
+    translate: -50% 0;
+    text-align: center;
+  }
+  .journey:not([data-journey="list"])[data-station="1"] [data-station-words="1"],
+  .journey:not([data-journey="list"])[data-station="2"] [data-station-words="2"],
+  .journey:not([data-journey="list"])[data-station="3"] [data-station-words="3"],
+  .journey:not([data-journey="list"])[data-station="4"] [data-station-words="4"],
+  .journey:not([data-journey="list"])[data-station="5"] [data-station-words="5"],
+  .journey:not([data-journey="list"])[data-station="6"] [data-station-words="6"] {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    pointer-events: auto;
+    transition:
+      opacity 0.45s ease,
+      transform 0.45s ease,
+      visibility 0s;
+  }
+  .journey:not([data-journey="list"]) .journey-title {
+    font-size: clamp(2rem, 3.4vw, 3.25rem);
+    line-height: 1.05;
+    background: var(--headline);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .journey:not([data-journey="list"]) .journey-text {
+    font-size: 1rem;
+  }
+
+  /* The hero's own headline belongs to the entrance, its room names to the entrance and the rooms. */
+  .journey:not([data-journey="list"]) [data-universe-overlay] {
+    transition:
+      opacity 0.4s ease,
+      visibility 0s;
+  }
+  .journey:not([data-journey="list"]):not([data-station="0"]) [data-universe-overlay="top"],
+  .journey:not([data-journey="list"]):not([data-station="0"]):not([data-station="1"]) [data-universe-overlay="bottom"] {
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity 0.4s ease,
+      visibility 0s linear 0.4s;
+  }
+
+  .journey:not([data-journey="list"]) .journey-rail {
+    display: block;
+    position: absolute;
+    top: calc(50% + var(--journey-hidden, 0px) / 2);
+    right: 0.75rem;
+    z-index: 20;
+    translate: 0 -50%;
+    padding: 0.35rem 0.4rem;
+    border: 1px solid var(--glass-border);
+    border-radius: 1rem;
+    background: rgb(5 8 13 / 0.62);
+    backdrop-filter: blur(8px);
+  }
+  .journey-rail ol {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .journey-rail-link {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.6rem;
+    min-height: 2.75rem;
+    padding: 0 0.5rem;
+    border-radius: 0.5rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--ink-faint);
+  }
+  .journey-rail-link > i {
+    display: block;
+    width: 0.9rem;
+    height: 2px;
+    border-radius: 2px;
+    background: currentColor;
+    transition: width 0.3s;
+  }
+  .journey-rail-link:hover {
+    color: var(--ink);
+  }
+  .journey-rail-link[aria-current="step"] {
+    color: var(--accent-strong);
+  }
+  .journey-rail-link[aria-current="step"] > i {
+    width: 1.9rem;
+  }
+  .journey-skip {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    min-height: 2.75rem;
+    margin-top: 0.25rem;
+    padding: 0 0.5rem;
+    border-radius: 0.5rem;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    color: var(--ink-faint);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .journey-skip:hover {
+    color: var(--ink);
+  }
+}
+
+/* A short window: the journey's list is drawn tighter, so it fits under the pause button. */
+@media (min-width: 768px) and (min-height: 40rem) and (max-height: 46rem) {
+  .journey-rail-link,
+  .journey-skip {
+    min-height: 2.125rem;
+  }
+}
+
+/* Upright screens (a tablet held upright): the words sit under the scene instead of beside it. */
+@media (min-width: 768px) and (min-height: 40rem) and (max-aspect-ratio: 105/100) {
+  .journey:not([data-journey="list"]) .journey-caption[data-words="side"] {
+    top: auto;
+    bottom: 2.5rem;
+    left: 50%;
+    width: min(34rem, 86vw);
+    translate: -50% 0;
+    text-align: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .journey .journey-caption,
+  .journey [data-universe-overlay] {
+    transform: none !important;
+    transition: none !important;
+  }
+}

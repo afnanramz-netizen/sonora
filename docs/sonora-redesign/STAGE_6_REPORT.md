@@ -70,7 +70,7 @@ No new package. The 3D code is the same lazy download the room page already uses
 | Package audit | 0 vulnerabilities |
 | Production build | succeeds |
 | Stage 6 acceptance script on a temporary test page, production build | **21/21 Chromium, 21/21 WebKit, 20/20 Firefox** (Firefox cannot emulate the tablet check); no console errors |
-| The cross-browser suite (`npm run e2e:cross`) | **run once at the end of Stage 7, on Stage 6 and 7 together**: see the Stage 7 report |
+| The cross-browser suite (`npm run e2e:cross`: Firefox and Safari's engine, desktop and phone size) | **314 passed**, 10 skipped by design. Run at the end of Stage 7, on Stage 6 and 7 together (see the [Stage 7 report](STAGE_7_REPORT.md)) |
 
 The temporary test page (stand-in friends with made-up names) existed only on this computer and was deleted before the full checks; it is not in the project.
 

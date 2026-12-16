@@ -66,7 +66,14 @@ test.describe("the landing page", () => {
   test("the sections are all there, in order, and the page has one main landmark and one top heading", async ({ page }) => {
     await page.goto("/");
     await page.waitForLoadState("networkidle");
-    const headings = await page.locator("main h2").allInnerTexts();
+    // Since the camera journey (Stage 7) the hero is followed by its six stations, each a heading of its own. On a wide
+    // screen with 3D only the current one is shown, so they are read as text rather than as what is visible.
+    const stations = page.locator("main h2.journey-title");
+    expect((await stations.allTextContents()).map((h) => h.trim())).toEqual(["Listening rooms", "Discover", "Friends", "Your library", "Listening together", "One universe"]);
+    const order = await page.locator("main h2").evaluateAll((all) => all.map((heading) => heading.classList.contains("journey-title")));
+    expect(order.slice(0, 6)).toEqual([true, true, true, true, true, true]);
+    expect(order.slice(6).includes(true)).toBe(false);
+    const headings = await page.locator("main h2:not(.journey-title)").allInnerTexts();
     expect(headings.map((h) => h.trim())).toEqual([
       "How SONORA works",
       "One queue, listened to together",

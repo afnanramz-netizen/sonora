@@ -23,6 +23,11 @@ export interface InteractionManagerProps {
  * (features/universe/interaction/targets.ts), turns sideways drags into rotation, leaves vertical ones to the
  * page's scrolling, and keeps the shared pointer ray up to date for the particles.
  */
+function inSight(object: THREE.Object3D): boolean {
+  for (let current: THREE.Object3D | null = object; current; current = current.parent) if (!current.visible) return false;
+  return true;
+}
+
 export function InteractionManager({ onPick, onAnchor }: InteractionManagerProps) {
   const { store, picks, field, reducedMotion } = useScene();
   const gl = useThree((state) => state.gl);
@@ -45,6 +50,8 @@ export function InteractionManager({ onPick, onAnchor }: InteractionManagerProps
     const hits: Hit[] = [];
     const found: THREE.Intersection[] = [];
     for (const pickable of picks.all) {
+      // Something whose place is hidden (a far place of the journey, out of sight) cannot be pointed at.
+      if (!inSight(pickable.object)) continue;
       found.length = 0;
       raycaster.current.intersectObject(pickable.object, false, found);
       const first = found[0];

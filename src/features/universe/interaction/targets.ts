@@ -7,6 +7,8 @@ export type Target =
   | { readonly kind: "album"; readonly index: number }
   /** A named place in a destination scene, such as a shelf of the library. */
   | { readonly kind: "spot"; readonly id: string }
+  /** One of the far places of the journey (Discover, Friends, Library) seen from the home universe. */
+  | { readonly kind: "place"; readonly id: "discover" | "friends" | "library" }
   | { readonly kind: "core" };
 
 export interface Hit {
@@ -41,6 +43,7 @@ export function sameTarget(a: Target | null, b: Target | null): boolean {
   if (a.kind === "person") return a.room === (b as typeof a).room && a.index === (b as typeof a).index;
   if (a.kind === "album") return a.index === (b as typeof a).index;
   if (a.kind === "spot") return a.id === (b as typeof a).id;
+  if (a.kind === "place") return a.id === (b as typeof a).id;
   return true;
 }
 
@@ -50,6 +53,7 @@ export function targetName(target: Target | null): string {
   if (target.kind === "person") return `person:${target.room}:${target.index}`;
   if (target.kind === "album") return `album:${target.index}`;
   if (target.kind === "spot") return `spot:${target.id}`;
+  if (target.kind === "place") return `place:${target.id}`;
   return "core";
 }
 
@@ -66,6 +70,6 @@ export function cursorLabel(state: { hover: Target | null; selected: RoomIdentit
   if (hover.kind === "person") return hasProfile(state.person) ? "View profile" : "Preview";
   if (hover.kind === "album") return "Discover";
   if (hover.kind === "core") return "Drag to rotate";
-  if (hover.kind === "spot") return "Open";
+  if (hover.kind === "spot" || hover.kind === "place") return "Open";
   return state.selected === hover.room ? "Drag to rotate" : "Explore room";
 }
