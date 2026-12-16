@@ -36,8 +36,8 @@ function FocusLight({ layout }: { layout: UniverseLayout }) {
   return <pointLight ref={light} intensity={0} distance={10} decay={1.6} />;
 }
 
-export function LightingSystem({ layout }: { layout: UniverseLayout }) {
-  const rooms = Object.entries(layout.rooms) as [keyof UniverseLayout["rooms"], readonly [number, number, number]][];
+export function LightingSystem({ layout, only }: { layout: UniverseLayout; only?: keyof UniverseLayout["rooms"] }) {
+  const rooms = (Object.entries(layout.rooms) as [keyof UniverseLayout["rooms"], readonly [number, number, number]][]).filter(([identity]) => !only || identity === only);
   return (
     <>
       <hemisphereLight args={["#9fb8cc", "#03050a", 0.42]} />
@@ -55,7 +55,7 @@ export function LightingSystem({ layout }: { layout: UniverseLayout }) {
           decay={1.7}
         />
       ))}
-      <pointLight position={[layout.core[0], layout.core[1], layout.core[2] + 0.4]} color={COLOR.cyan} intensity={14} distance={8} decay={1.8} />
+      {only ? null : <pointLight position={[layout.core[0], layout.core[1], layout.core[2] + 0.4]} color={COLOR.cyan} intensity={14} distance={8} decay={1.8} />}
 
       <Environment resolution={256} frames={1}>
         <color attach="background" args={["#05080d"]} />

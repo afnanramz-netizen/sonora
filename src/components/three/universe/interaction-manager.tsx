@@ -23,6 +23,11 @@ export interface InteractionManagerProps {
  * (features/universe/interaction/targets.ts), turns sideways drags into rotation, leaves vertical ones to the
  * page's scrolling, and keeps the shared pointer ray up to date for the particles.
  */
+function inSight(object: THREE.Object3D): boolean {
+  for (let current: THREE.Object3D | null = object; current; current = current.parent) if (!current.visible) return false;
+  return true;
+}
+
 export function InteractionManager({ onPick, onAnchor }: InteractionManagerProps) {
   const { store, picks, field, reducedMotion } = useScene();
   const gl = useThree((state) => state.gl);
@@ -42,9 +47,13 @@ export function InteractionManager({ onPick, onAnchor }: InteractionManagerProps
     const element = gl.domElement;
     const ndc = new THREE.Vector2((pointer.current.x / element.clientWidth) * 2 - 1, -(pointer.current.y / element.clientHeight) * 2 + 1);
     raycaster.current.setFromCamera(ndc, camera);
+    // Things kept out of the mirror floor's reflection live on another layer; the pointer finds them all the same.
+    raycaster.current.layers.enableAll();
     const hits: Hit[] = [];
     const found: THREE.Intersection[] = [];
     for (const pickable of picks.all) {
+      // Something whose place is hidden (a far place of the journey, out of sight) cannot be pointed at.
+      if (!inSight(pickable.object)) continue;
       found.length = 0;
       raycaster.current.intersectObject(pickable.object, false, found);
       const first = found[0];
@@ -107,9 +116,11 @@ export function InteractionManager({ onPick, onAnchor }: InteractionManagerProps
     const up = (event: PointerEvent) => finish(event, false);
     const cancel = (event: PointerEvent) => finish(event, true);
 
-    const leave = () => {
+    const leave = (event: PointerEvent) => {
       if (hold.current?.dragging) return;
       pointer.current.over = false;
+      // A lifted finger also "leaves", but what its tap showed must stay until the next tap (see `finish`).
+      if (event.pointerType !== "mouse") return;
       store.hover(null);
       invalidate();
     };

@@ -18,8 +18,9 @@ import { ElectronicPulse } from "./rooms/electronic-pulse";
 import { MidnightSessions } from "./rooms/midnight-sessions";
 import { RoomNode } from "./rooms/room-node";
 import { useScene } from "./scene-context";
+import { OutOfMirror } from "./out-of-mirror";
 
-const ENVIRONMENTS = { midnight: MidnightSessions, pulse: ElectronicPulse, lounge: AcousticLounge } as const;
+export const ENVIRONMENTS = { midnight: MidnightSessions, pulse: ElectronicPulse, lounge: AcousticLounge } as const;
 
 /** A path of light from the music core to a room, arriving above its centre. */
 function corePath(layout: UniverseLayout, identity: RoomIdentity): THREE.Curve<THREE.Vector3> {
@@ -51,7 +52,8 @@ export function SocialUniverse({ rooms, layout, onBuilt }: { rooms: readonly Roo
     const id = window.setTimeout(() => setStep((value) => value + 1), 0);
     return () => window.clearTimeout(id);
   }, [step, steps, onBuilt]);
-  const paths = useMemo(() => rooms.map((room) => ({ identity: room.identity, curve: corePath(layout, room.identity) })), [rooms, layout]);
+  const identities = rooms.map((room) => room.identity).join(",");
+  const paths = useMemo(() => (identities.split(",") as RoomIdentity[]).map((identity) => ({ identity, curve: corePath(layout, identity) })), [identities, layout]);
 
   return (
     <>
@@ -65,11 +67,14 @@ export function SocialUniverse({ rooms, layout, onBuilt }: { rooms: readonly Roo
 
       {rooms.slice(0, step).map((room, i) => {
         const Environment = ENVIRONMENTS[room.identity];
-        return (
-          <RoomNode key={room.id} room={room.identity} position={layout.rooms[room.identity]} phase={i * 2.1}>
+        const node = (
+          <RoomNode key={room.identity} room={room.identity} position={layout.rooms[room.identity]} phase={i * 2.1}>
             <Environment room={room} />
           </RoomNode>
         );
+        // Only the Midnight room has a mirror floor, and it mirrors itself and the core above it. The two other
+        // rooms are too far to the side to show in it, so they are not drawn a second time for it.
+        return room.identity === "midnight" ? node : <OutOfMirror key={room.identity}>{node}</OutOfMirror>;
       })}
 
       {paths.map(({ identity, curve }, i) => (

@@ -23,6 +23,8 @@ export interface AvatarOrbitProps {
   /** Exact places (radians, 0 = towards the camera) instead of an even circle. */
   angles?: readonly number[];
   scale?: number;
+  /** Figures to look at only: they cannot be pointed at (an illustration, not people). */
+  decor?: boolean;
 }
 
 /**
@@ -31,12 +33,12 @@ export interface AvatarOrbitProps {
  * and it leans toward you, brightens and shows its line. Only the people it is given are drawn: it never adds
  * a crowd of its own. The circle holds still while anyone in it is pointed at.
  */
-export function AvatarOrbit({ identity, people, radius, height = 0, pose = "standing", period = 0, angles, scale = 1 }: AvatarOrbitProps) {
+export function AvatarOrbit({ identity, people, radius, height = 0, pose = "standing", period = 0, angles, scale = 1, decor = false }: AvatarOrbitProps) {
   const { materials, store, picks, reducedMotion } = useScene();
   const count = people.length;
 
   const body = useMemo(() => figureGeometry(pose), [pose]);
-  const ring = useMemo(() => new THREE.TorusGeometry(0.082, 0.0055, 6, 32), []);
+  const ring = useMemo(() => new THREE.TorusGeometry(0.082, 0.0055, 4, 24), []);
   const pool = useMemo(() => new THREE.PlaneGeometry(0.85, 0.85).rotateX(-Math.PI / 2), []);
   const column = useMemo(() => new THREE.CylinderGeometry(0.27, 0.27, 1.65, 8).translate(0, 0.82, 0), []);
   const poolMaterial = useMemo(
@@ -168,7 +170,7 @@ export function AvatarOrbit({ identity, people, radius, height = 0, pose = "stan
 
   useEffect(() => {
     const mesh = columns.current;
-    if (!mesh) return;
+    if (!mesh || decor) return;
     const matrix = new THREE.Matrix4();
     return picks.add({
       object: mesh,
@@ -181,7 +183,7 @@ export function AvatarOrbit({ identity, people, radius, height = 0, pose = "stan
         return true;
       },
     });
-  }, [picks, identity, count]);
+  }, [picks, identity, count, decor]);
 
   const ringMaterial = identity === "pulse" ? materials.lineCyan : identity === "lounge" ? materials.lineWarm : materials.lineSilver;
 

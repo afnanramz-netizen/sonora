@@ -3,66 +3,25 @@
 import { Pause, Play } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { SceneErrorBoundary } from "@/components/three/scene-error-boundary";
 import type { SceneStats } from "@/components/three/universe/universe-canvas";
-import { useInView, useSceneCapabilities } from "@/components/three/use-scene-capabilities";
+import { useInView } from "@/components/three/use-scene-capabilities";
 import { cn } from "@/lib/utils/cn";
 
-import { EXAMPLE_ROOMS } from "../examples";
 import { useHoverState, useInteractionStore } from "../hooks/use-interaction";
+import { useUniverseRooms } from "../hooks/use-universe-rooms";
 import { hasProfile, targetName, type Target } from "../interaction/targets";
-import { isSoftwareRenderer, mayAskFor3D, universeTier } from "../quality";
+import { useCovered, useUniverseDevice } from "../hooks/use-universe-device";
+import { mayAskFor3D, universeTier } from "../quality";
+import { useJourney } from "../journey/journey-root";
+import { PLACE_HREF } from "../journey/stations";
+import { scenesFor } from "../rooms/adapter";
 import { PreviewCard } from "./preview-card";
 
 /** three.js and the scene are a separate download, fetched only in the browser and only when they will be used. */
 const UniverseCanvas = dynamic(() => import("@/components/three/universe/universe-canvas"), { ssr: false });
-
-let softwareDrawing: boolean | undefined;
-
-/** Asks a throw-away context what draws it, once, then lets it go. */
-function detectSoftwareDrawing(): boolean {
-  if (softwareDrawing !== undefined) return softwareDrawing;
-  try {
-    const gl = document.createElement("canvas").getContext("webgl2");
-    const info = gl?.getExtension("WEBGL_debug_renderer_info");
-    softwareDrawing = gl ? isSoftwareRenderer(String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER))) : false;
-    gl?.getExtension("WEBGL_lose_context")?.loseContext();
-  } catch {
-    softwareDrawing = false;
-  }
-  return softwareDrawing;
-}
-
-const never = () => () => {};
-
-/** How much of the stage the page's own text covers, top and bottom (0 when the text sits beside it). */
-function useCovered(stage: React.RefObject<HTMLDivElement | null>) {
-  const [covered, setCovered] = useState({ top: 0, bottom: 0 });
-  useEffect(() => {
-    const element = stage.current;
-    const section = element?.closest("section");
-    if (!element || !section || typeof ResizeObserver === "undefined") return;
-    const measure = () => {
-      const box = element.getBoundingClientRect();
-      if (!box.height) return;
-      const above = section.querySelector("[data-universe-overlay='top']")?.getBoundingClientRect();
-      const below = section.querySelector("[data-universe-overlay='bottom']")?.getBoundingClientRect();
-      const overlaps = (other: DOMRect | undefined) => Boolean(other && other.bottom > box.top + 1 && other.top < box.bottom - 1);
-      const top = overlaps(above) ? Math.max(0, above!.bottom - box.top) / box.height : 0;
-      const bottom = overlaps(below) ? Math.max(0, box.bottom - below!.top) / box.height : 0;
-      const round = (value: number) => Math.round(value * 100) / 100;
-      setCovered((previous) => (previous.top === round(top) && previous.bottom === round(bottom) ? previous : { top: round(top), bottom: round(bottom) }));
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    for (const overlay of section.querySelectorAll("[data-universe-overlay]")) observer.observe(overlay);
-    return () => observer.disconnect();
-  }, [stage]);
-  return covered;
-}
 
 /**
  * The stage of the universe. A still picture is always there first; the live 3D fades in over it once it has
@@ -71,15 +30,22 @@ function useCovered(stage: React.RefObject<HTMLDivElement | null>) {
  */
 export function UniverseStage({ className }: { className?: string }) {
   const stage = useRef<HTMLDivElement>(null);
-  const basics = useSceneCapabilities();
-  const software = useSyncExternalStore(never, detectSoftwareDrawing, () => false);
-  const capabilities = { ...basics, software };
-  const inView = useInView(stage);
+  const capabilities = useUniverseDevice();
+  // What is left of the stage behind the site's header does not count as on screen: nothing is drawn for it.
+  const inView = useInView(stage, "-88px 0px 120px 0px");
   const covered = useCovered(stage);
   const router = useRouter();
   const store = useInteractionStore();
   const interaction = useHoverState();
+  const journey = useJourney();
   const card = useRef<HTMLDivElement>(null);
+  // What the scene draws: real, visible people for someone signed in; labelled placeholders for a guest.
+  const { snapshot, views } = useUniverseRooms();
+  const scenes = useMemo(() => scenesFor(snapshot, snapshot.picked), [snapshot]);
+  const latest = useRef(scenes);
+  useEffect(() => {
+    latest.current = scenes;
+  }, [scenes]);
 
   // A click or tap on the scene. A finger first previews a figure or a cover; a mouse acts at once.
   const onPick = useCallback(
@@ -92,8 +58,14 @@ export function UniverseStage({ className }: { className?: string }) {
         if (pointerType !== "mouse") store.hover(null);
       } else if (target.kind === "core") {
         store.burst();
+      } else if (target.kind === "place") {
+        // A far place of the journey: a finger first shows what it is, then opens it; a mouse opens it at once.
+        if (pointerType === "mouse" || targetName(store.get().hover) === targetName(target)) router.push(PLACE_HREF[target.id]);
+        else store.hover(target);
+      } else if (target.kind === "spot") {
+        store.hover(null);
       } else if (target.kind === "person") {
-        const person = EXAMPLE_ROOMS.find((room) => room.identity === target.room)?.people[target.index];
+        const person = latest.current.find((room) => room.identity === target.room)?.people[target.index];
         if (hasProfile(person) && pointerType === "mouse") router.push(`/u/${person.username}`);
         else {
           store.select(target.room);
@@ -154,6 +126,11 @@ export function UniverseStage({ className }: { className?: string }) {
   useEffect(() => {
     store.drawn(drawn);
   }, [store, drawn]);
+  // Whether 3D will be drawn at all here (a page that is merely hidden for now still counts).
+  const coming = tier !== "still" && !failed;
+  useEffect(() => {
+    store.expect(coming);
+  }, [store, coming]);
 
   const onReady = useCallback(() => setReadyCanvas(canvas.number), [canvas.number]);
   const onSlow = useCallback(() => setSlow(true), []);
@@ -168,6 +145,7 @@ export function UniverseStage({ className }: { className?: string }) {
     element.dataset.frames = String(stats.frames);
     element.dataset.turns = stats.turns;
     element.dataset.push = stats.push;
+    element.dataset.journeyAt = stats.journey;
   }, []);
 
   return (
@@ -178,6 +156,8 @@ export function UniverseStage({ className }: { className?: string }) {
       data-hover={targetName(interaction.hover)}
       data-selected={interaction.selected ?? ""}
       data-dragging={interaction.dragging ? "true" : undefined}
+      data-viewer={snapshot.viewer}
+      data-figures={scenes.map((scene) => scene.people.length).join(",")}
       className={cn("overflow-hidden", className)}
     >
       <div role="img" aria-label="Three example listening rooms floating around a silver sphere of light in a dark sky" className="absolute inset-0">
@@ -192,11 +172,12 @@ export function UniverseStage({ className }: { className?: string }) {
             <div aria-hidden="true" className={cn("absolute inset-0 transition-opacity duration-1000", ready ? "opacity-100" : "opacity-0")}>
               <UniverseCanvas
                 key={canvas.number}
-                rooms={EXAMPLE_ROOMS}
+                rooms={scenes}
                 tier={tier === "full" ? "full" : "lite"}
                 store={store}
                 paused={paused}
                 reducedMotion={capabilities.reducedMotion}
+                journey={journey ?? undefined}
                 onPick={onPick}
                 onAnchor={onAnchor}
                 active={inView}
@@ -216,14 +197,14 @@ export function UniverseStage({ className }: { className?: string }) {
         <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-20 bg-linear-to-t from-canvas to-transparent md:hidden" />
       </div>
 
-      {show3D && ready ? <PreviewCard ref={card} /> : null}
+      {show3D && ready ? <PreviewCard ref={card} scenes={scenes} views={views} /> : null}
 
       {show3D && ready && !capabilities.reducedMotion ? (
         <button
           type="button"
           onClick={() => setPaused((value) => !value)}
           aria-pressed={paused}
-          className="absolute top-3 right-3 z-20 inline-flex min-h-11 items-center gap-2 rounded-full border border-control-edge bg-canvas/85 px-4 text-sm font-semibold text-ink-muted hover:text-ink md:top-24 md:right-5"
+          className="journey-pinned absolute top-3 right-3 z-20 inline-flex min-h-11 items-center gap-2 rounded-full border border-control-edge bg-canvas/85 px-4 text-sm font-semibold text-ink-muted hover:text-ink md:top-24 md:right-5"
         >
           {paused ? <Play className="size-4" aria-hidden="true" /> : <Pause className="size-4" aria-hidden="true" />}
           {paused ? "Play motion" : "Pause motion"}

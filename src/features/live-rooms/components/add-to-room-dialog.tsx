@@ -14,6 +14,7 @@ import { describeAdded, splitRooms, type RoomChoice } from "@/lib/rooms/add-song
 import { useMyRooms } from "../use-my-rooms";
 
 import { SourceBadge } from "./source-badge";
+import { attempt } from "@/lib/actions/attempt";
 
 /**
  * "Add to a room": the member's own rooms, with the ones that can take this
@@ -49,7 +50,7 @@ export function AddToRoomDialog({
     setBusyId(room.id);
     setNotice(null);
     startWork(async () => {
-      const result = await addSongsToRoomAction({ roomId: room.id, refs: refs.map((ref) => ({ provider: ref.provider, providerId: ref.providerId })) });
+      const result = await attempt(() => addSongsToRoomAction({ roomId: room.id, refs: refs.map((ref) => ({ provider: ref.provider, providerId: ref.providerId })) }));
       setBusyId(null);
       if (!result.ok) {
         setNotice({ tone: "danger", text: result.error.message });

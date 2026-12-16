@@ -161,7 +161,9 @@ describe("the page is wired together properly", () => {
     expect(order.every((index) => index >= 0)).toBe(true);
     expect(order).toEqual([...order].sort((a, b) => a - b));
     expect(read("src/features/landing/components/hero-copy.tsx")).toContain('id="hero-heading"');
-    expect(read("src/features/landing/components/hero-section.tsx")).toContain('aria-labelledby="hero-heading"');
+    // Since the camera journey (Stage 7) the hero's region is drawn by JourneyRoot, which is told which heading names it.
+    expect(read("src/features/landing/components/hero-section.tsx")).toContain('<JourneyRoot labelledBy="hero-heading"');
+    expect(read("src/features/universe/journey/journey-root.tsx")).toContain("aria-labelledby={labelledBy}");
   });
 
   it("the buttons for visitors lead to sign-up and sign-in, and for members to the app", () => {

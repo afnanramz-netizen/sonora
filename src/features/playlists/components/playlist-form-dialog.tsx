@@ -12,6 +12,7 @@ import { PLAYLIST_DESCRIPTION_MAX, PLAYLIST_NAME_MAX, PLAYLIST_VISIBILITIES, VIS
 import type { FieldErrors } from "@/types/result";
 
 import { createPlaylistAction, updatePlaylistAction } from "../actions";
+import { attempt } from "@/lib/actions/attempt";
 
 export interface EditablePlaylist {
   readonly id: string;
@@ -63,8 +64,8 @@ function PlaylistForm({ playlist, onClose, onSaved }: { playlist: EditablePlayli
     setFieldErrors({});
     startSaving(async () => {
       const result = playlist
-        ? await updatePlaylistAction({ playlistId: playlist.id, name, description, visibility })
-        : await createPlaylistAction({ name, description, visibility });
+        ? await attempt(() => updatePlaylistAction({ playlistId: playlist.id, name, description, visibility }))
+        : await attempt(() => createPlaylistAction({ name, description, visibility }));
       if (!result.ok) {
         setFieldErrors(result.error.fieldErrors ?? {});
         setMessage(result.error.fieldErrors?.name || result.error.fieldErrors?.description ? null : result.error.message);

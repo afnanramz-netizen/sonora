@@ -17,6 +17,7 @@ import { useMyPlaylists } from "../use-my-playlists";
 import { VisibilityIcon } from "../visibility";
 
 import { PlaylistCover } from "./playlist-cover";
+import { attempt } from "@/lib/actions/attempt";
 
 const MIGRATION_FILE = "supabase/migrations/20261213210000_playlists.sql";
 
@@ -64,7 +65,7 @@ function AddToPlaylistDialog({ open, onClose, track, title }: { open: boolean; o
     setBusyId(playlistId);
     setNotice(null);
     startWork(async () => {
-      const result = await addToPlaylistAction({ playlistId, refs: [track] });
+      const result = await attempt(() => addToPlaylistAction({ playlistId, refs: [track] }));
       setBusyId(null);
       if (!result.ok) {
         setNotice({ tone: "danger", text: result.error.message });
@@ -81,12 +82,12 @@ function AddToPlaylistDialog({ open, onClose, track, title }: { open: boolean; o
     setNewError(null);
     setNotice(null);
     startWork(async () => {
-      const created = await createPlaylistAction({ name: newName, visibility: "private" });
+      const created = await attempt(() => createPlaylistAction({ name: newName, visibility: "private" }));
       if (!created.ok) {
         setNewError(created.error.fieldErrors?.name?.[0] ?? created.error.message);
         return;
       }
-      const added = await addToPlaylistAction({ playlistId: created.data.id, refs: [track] });
+      const added = await attempt(() => addToPlaylistAction({ playlistId: created.data.id, refs: [track] }));
       if (!added.ok) {
         setCreating(false);
         setNewName("");

@@ -29,6 +29,7 @@ import { ROOM_CATEGORIES, type RoomCategory } from "@/types/content";
 
 import { RoomCover } from "./room-cover";
 import { SourceBadge } from "./source-badge";
+import { attempt } from "@/lib/actions/attempt";
 
 const SOURCE_CHOICES = ["All", ...listSourceCapabilities().map((source) => source.label)] as const;
 const SORT_CHOICES = DISCOVER_SORTS.map((sort) => DISCOVER_SORT_LABEL[sort]);
@@ -159,7 +160,7 @@ export function DiscoverRooms({ initial, initialParams, viewerId }: { initial: D
     setJoiningId(room.id);
     setJoinError(null);
     startTransition(async () => {
-      const result = await joinRoomAction({ roomId: room.id });
+      const result = await attempt(() => joinRoomAction({ roomId: room.id }));
       setJoiningId(null);
       if (!result.ok) {
         setJoinError(result.error.message);

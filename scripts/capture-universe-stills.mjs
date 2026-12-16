@@ -19,7 +19,9 @@ const SHOTS = [
   // Landscape keeps the room the headline and names need (they are only made invisible).
   { file: "universe-wide.webp", width: 1440, height: 900, scale: 1.12, hide: "visibility: hidden", quality: 0.8 },
   // Portrait fills the whole frame: on a phone the text sits above and below the picture, not over it.
-  { file: "universe-tall.webp", width: 800, height: 1000, scale: 1, hide: "display: none", quality: 0.8 },
+  // 0.7, not 0.8: this is the picture every phone downloads with the home page, which has a size budget
+  // (tests/perf-lab). The difference cannot be seen; it is about 10 KB.
+  { file: "universe-tall.webp", width: 800, height: 1000, scale: 1, hide: "display: none", quality: 0.7 },
 ];
 
 const browser = await chromium.launch({ args: ["--use-angle=metal", "--enable-gpu"] });

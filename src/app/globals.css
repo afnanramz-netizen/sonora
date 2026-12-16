@@ -957,3 +957,659 @@ dialog.sn-drawer[data-closing="true"] > .sn-drawer-panel {
   -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 80%, transparent 100%);
   mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 80%, transparent 100%);
 }
+
+/*
+ * The camera journey (redesign Stage 7, docs/sonora-redesign/STAGE_7_REPORT.md).
+ *
+ * Default (phones, short windows, no 3D): the hero is as it was, and the places are a plain list of cards under it.
+ * Wide and tall enough: the section becomes several screens tall, its picture stays in view, and the page's own
+ * scroll position moves the camera. Nothing here captures or changes scrolling. The numbers 6 and 90 are the count
+ * of journeys between stations and SLICE_SVH in src/features/universe/journey/stations.ts (a unit test compares).
+ */
+.journey-anchor,
+.journey-rail {
+  display: none;
+}
+.journey-captions {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0 auto;
+  max-width: 34rem;
+  padding: 0.5rem 1.25rem 2rem;
+  list-style: none;
+}
+.journey-caption {
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--surface);
+  padding: 1rem 1.1rem 1.1rem;
+}
+.journey[data-journey="select"] .journey-caption {
+  transition: border-color 0.3s;
+}
+.journey[data-journey="select"][data-station="1"] [data-station-words="1"],
+.journey[data-journey="select"][data-station="2"] [data-station-words="2"],
+.journey[data-journey="select"][data-station="3"] [data-station-words="3"],
+.journey[data-journey="select"][data-station="4"] [data-station-words="4"],
+.journey[data-journey="select"][data-station="5"] [data-station-words="5"],
+.journey[data-journey="select"][data-station="6"] [data-station-words="6"] {
+  border-color: var(--accent);
+}
+.journey-kicker {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--accent-text);
+}
+.journey-title {
+  margin-top: 0.25rem;
+  font-family: var(--font-display, inherit);
+  font-size: 1.5rem;
+  line-height: 1.15;
+  color: var(--ink);
+}
+.journey-text {
+  margin-top: 0.5rem;
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  color: var(--ink-muted);
+}
+.journey-note {
+  margin-top: 0.5rem;
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: var(--ink-faint);
+}
+.journey-action {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  margin-top: 0.85rem;
+  padding: 0 1.15rem;
+  border: 1px solid var(--control-edge);
+  border-radius: 999px;
+  background: rgb(5 8 13 / 0.72);
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+/* The closing station's second way on: to the final scene at the foot of the page. */
+.journey-onward {
+  margin-left: 0.6rem;
+  border-color: transparent;
+  color: var(--accent-text);
+}
+.journey-action:hover {
+  border-color: var(--accent);
+  color: var(--accent-strong);
+}
+.journey-chips {
+  display: flex;
+  gap: 0.4rem;
+  overflow-x: auto;
+  padding: 0.6rem 1.25rem 0.2rem;
+  scrollbar-width: none;
+}
+.journey-chip {
+  flex: none;
+  min-height: 2.75rem;
+  padding: 0 0.95rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+.journey-chip.is-active {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+
+@media (min-width: 768px) and (min-height: 40rem) {
+  .journey:not([data-journey="list"]) {
+    height: calc(max(100svh, 46rem) + 6 * 90svh);
+  }
+  /* The picture stays in view. In a window shorter than the hero, it is its top (under the site's header) that goes out of view. */
+  .journey:not([data-journey="list"]) > .journey-frame {
+    /* How much of the picture's top is out of view above the screen, in a window shorter than the hero. */
+    --journey-hidden: max(0px, calc(46rem - 100svh));
+    position: sticky;
+    top: min(0px, calc(100svh - 46rem));
+    height: max(100svh, 46rem);
+    max-height: none;
+  }
+  /* Controls at the top of the picture stay below the site's header in such a window. */
+  .journey:not([data-journey="list"]) .journey-pinned {
+    translate: 0 var(--journey-hidden, 0px);
+  }
+  .journey:not([data-journey="list"]) > .journey-anchor {
+    display: block;
+    position: absolute;
+    top: calc(var(--station) * 90svh);
+    left: 0;
+    width: 1px;
+    height: 1px;
+    pointer-events: none;
+  }
+  /* The way out ("Skip the journey") is the very end of the section, so nothing of the picture is left on screen. */
+  .journey:not([data-journey="list"]) > #journey-end {
+    top: auto;
+    bottom: 0;
+  }
+  /* A second layer that stays in view over the picture: the words of the station you are at. */
+  .journey:not([data-journey="list"]) > .journey-captions {
+    display: block;
+    position: sticky;
+    top: 0;
+    z-index: 15;
+    height: 100svh;
+    max-width: none;
+    margin: calc(-1 * max(100svh, 46rem)) 0 0;
+    padding: 0;
+    pointer-events: none;
+  }
+  .journey:not([data-journey="list"]) .journey-caption {
+    position: absolute;
+    border: 0;
+    background: none;
+    padding: 0;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(0.85rem);
+    transition:
+      opacity 0.45s ease,
+      transform 0.45s ease,
+      visibility 0s linear 0.45s;
+  }
+  .journey:not([data-journey="list"]) .journey-caption[data-words="side"] {
+    top: 50%;
+    left: max(2rem, calc(50% - 40rem));
+    width: min(24rem, 36vw);
+    translate: 0 -50%;
+  }
+  /* A soft shadow behind the words, so they read over whatever the camera is passing. */
+  .journey:not([data-journey="list"]) .journey-caption::before {
+    content: "";
+    position: absolute;
+    inset: -3.5rem -5rem;
+    z-index: -1;
+    background: radial-gradient(closest-side, rgb(5 8 13 / 0.78), rgb(5 8 13 / 0.45) 60%, transparent);
+    pointer-events: none;
+  }
+  .journey:not([data-journey="list"]) .journey-caption[data-words="top"] {
+    top: 6.5rem;
+    left: 50%;
+    width: min(38rem, 78vw);
+    translate: -50% 0;
+    text-align: center;
+  }
+  .journey:not([data-journey="list"])[data-station="1"] [data-station-words="1"],
+  .journey:not([data-journey="list"])[data-station="2"] [data-station-words="2"],
+  .journey:not([data-journey="list"])[data-station="3"] [data-station-words="3"],
+  .journey:not([data-journey="list"])[data-station="4"] [data-station-words="4"],
+  .journey:not([data-journey="list"])[data-station="5"] [data-station-words="5"],
+  .journey:not([data-journey="list"])[data-station="6"] [data-station-words="6"] {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    pointer-events: auto;
+    transition:
+      opacity 0.45s ease,
+      transform 0.45s ease,
+      visibility 0s;
+  }
+  .journey:not([data-journey="list"]) .journey-title {
+    font-size: clamp(2rem, 3.4vw, 3.25rem);
+    line-height: 1.05;
+    background: var(--headline);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .journey:not([data-journey="list"]) .journey-text {
+    font-size: 1rem;
+  }
+
+  /* The hero's own headline belongs to the entrance, its room names to the entrance and the rooms. */
+  .journey:not([data-journey="list"]) [data-universe-overlay] {
+    transition:
+      opacity 0.4s ease,
+      visibility 0s;
+  }
+  .journey:not([data-journey="list"]):not([data-station="0"]) [data-universe-overlay="top"],
+  .journey:not([data-journey="list"]):not([data-station="0"]):not([data-station="1"]) [data-universe-overlay="bottom"] {
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity 0.4s ease,
+      visibility 0s linear 0.4s;
+  }
+
+  .journey:not([data-journey="list"]) .journey-rail {
+    display: block;
+    position: absolute;
+    top: calc(50% + var(--journey-hidden, 0px) / 2);
+    right: 0.75rem;
+    z-index: 20;
+    translate: 0 -50%;
+    padding: 0.35rem 0.4rem;
+    border: 1px solid var(--glass-border);
+    border-radius: 1rem;
+    background: rgb(5 8 13 / 0.62);
+    backdrop-filter: blur(8px);
+  }
+  .journey-rail ol {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .journey-rail-link {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.6rem;
+    min-height: 2.75rem;
+    padding: 0 0.5rem;
+    border-radius: 0.5rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--ink-faint);
+  }
+  .journey-rail-link > i {
+    display: block;
+    width: 0.9rem;
+    height: 2px;
+    border-radius: 2px;
+    background: currentColor;
+    transition: width 0.3s;
+  }
+  .journey-rail-link:hover {
+    color: var(--ink);
+  }
+  .journey-rail-link[aria-current="step"] {
+    color: var(--accent-strong);
+  }
+  .journey-rail-link[aria-current="step"] > i {
+    width: 1.9rem;
+  }
+  .journey-skip {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    min-height: 2.75rem;
+    margin-top: 0.25rem;
+    padding: 0 0.5rem;
+    border-radius: 0.5rem;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    color: var(--ink-faint);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  .journey-skip:hover {
+    color: var(--ink);
+  }
+}
+
+/* A short window: the journey's list is drawn tighter, so it fits under the pause button. */
+@media (min-width: 768px) and (min-height: 40rem) and (max-height: 46rem) {
+  .journey-rail-link,
+  .journey-skip {
+    min-height: 2.125rem;
+  }
+}
+
+/* Upright screens (a tablet held upright): the words sit under the scene instead of beside it. */
+@media (min-width: 768px) and (min-height: 40rem) and (max-aspect-ratio: 105/100) {
+  .journey:not([data-journey="list"]) .journey-caption[data-words="side"] {
+    top: auto;
+    bottom: 2.5rem;
+    left: 50%;
+    width: min(34rem, 86vw);
+    translate: -50% 0;
+    text-align: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .journey .journey-caption,
+  .journey [data-universe-overlay] {
+    transform: none !important;
+    transition: none !important;
+  }
+}
+
+/*
+ * The final scene (redesign Stage 8, docs/sonora-redesign/STAGE_8_REPORT.md): the site's footer.
+ *
+ * Dark in both themes: it is the universe's night. The scene fills the screen, the brand's words stand at its foot
+ * and the site's links follow. Without 3D a picture of the sculpture stands in, and the power control switches
+ * between a picture of each state. With 3D the control's button is laid over the dial drawn in the scene.
+ */
+.finale {
+  position: relative;
+  margin-top: 6rem;
+  background: #05080d;
+  color: #f0f4f6;
+}
+/* In the gap above it the page sinks into the night, whichever theme it is in. Nothing of the page lies under it. */
+.finale::before {
+  content: "";
+  position: absolute;
+  inset: -6rem 0 auto;
+  height: 6rem;
+  background: linear-gradient(to bottom, transparent, #05080d);
+  pointer-events: none;
+}
+.finale-scene {
+  --finale-view: calc(max(100svh, 40rem) - 22.5rem);
+  /* The picture's shape, and where the power control's dial is in it (scripts/capture-finale-stills.mjs prints these). */
+  --poster-ratio: 1.6;
+  --dial-y: 0.81;
+  --dial-size: 0.125;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: max(100svh, 40rem);
+  overflow: hidden;
+  isolation: isolate;
+  container-type: inline-size;
+}
+@media (max-width: 1023px) and (orientation: portrait) {
+  .finale-scene {
+    --poster-ratio: 0.8;
+    --dial-y: 0.693;
+    --dial-size: 0.07;
+  }
+}
+/* A phone: the scene is as tall as its picture and its words, with no empty band between them. */
+@media (max-width: 767px) {
+  .finale-scene {
+    --finale-view: min(calc(100svh - 21rem), 125cqi);
+    min-height: 0;
+  }
+}
+/* The scene's sky rises out of the dark the page ended in: no edge where the picture begins. */
+.finale-scene::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 2;
+  height: 11rem;
+  background: linear-gradient(to bottom, #05080d, transparent);
+  pointer-events: none;
+}
+/* Keeps the brand's words readable over whatever the scene is doing, in either state. */
+.finale-scene::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  z-index: 2;
+  height: 19rem;
+  background: linear-gradient(to top, #05080d 30%, rgb(5 8 13 / 0.72) 62%, transparent);
+  pointer-events: none;
+}
+.finale-view {
+  position: relative;
+  z-index: 0;
+  display: grid;
+  place-items: center;
+  height: var(--finale-view);
+  margin-top: 5.5rem;
+  transition: opacity 1.2s ease;
+}
+.finale-scene[data-finale-view="3d"] .finale-view {
+  opacity: 0;
+}
+.finale-poster {
+  grid-area: 1 / 1;
+}
+.finale-poster img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: min(100cqi, 76rem);
+  max-height: var(--finale-view);
+  /* The picture has the scene's blue night round it: its edges melt into the footer's own dark. */
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 15%, #000 85%, transparent), linear-gradient(to bottom, transparent, #000 13%, #000 84%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to right, transparent, #000 15%, #000 85%, transparent), linear-gradient(to bottom, transparent, #000 13%, #000 84%, transparent);
+  mask-composite: intersect;
+  transition:
+    opacity 2.4s ease,
+    filter 2.4s ease;
+}
+.finale-scene[data-power="off"] .finale-poster-on img {
+  opacity: 0;
+  filter: blur(12px) brightness(1.5);
+}
+.finale-poster-off img {
+  animation: finale-arrive 2.6s ease both;
+}
+.finale-scene[data-power="on"] .finale-poster-off img {
+  animation: none;
+  opacity: 0;
+}
+@keyframes finale-arrive {
+  from {
+    opacity: 0;
+  }
+}
+.finale-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  transition: opacity 1.2s ease;
+}
+.finale-hint {
+  position: absolute;
+  inset: 6.25rem 1rem auto;
+  z-index: 4;
+  text-align: center;
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  color: #75d8ed;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+.finale-tools {
+  position: absolute;
+  top: 5.75rem;
+  right: 1rem;
+  z-index: 6;
+  display: flex;
+  gap: 0.5rem;
+}
+/* The power control. Its place: over the dial in the picture, or wherever the 3D scene says its dial is. */
+.finale-control {
+  --poster-h: min(var(--finale-view), calc(min(100cqi, 76rem) / var(--poster-ratio)));
+  --size: max(4rem, calc(var(--poster-h) * var(--dial-size)));
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  top: calc(5.5rem + (var(--finale-view) - var(--poster-h)) / 2 + var(--poster-h) * var(--dial-y));
+}
+.finale-scene[data-finale-view="3d"] .finale-control {
+  --size: max(4rem, calc(var(--cr, 1.6rem) * 2.7));
+  left: var(--cx, 50%);
+  top: var(--cy, 66%);
+}
+.finale-power {
+  position: absolute;
+  left: 0;
+  top: calc(var(--size) / -2);
+  translate: -50% 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.55rem;
+  border-radius: 2.5rem;
+  padding: 0 0.9rem 0.6rem;
+  color: #f0f4f6;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.finale-power:focus-visible {
+  outline: none;
+}
+.finale-dial {
+  display: grid;
+  place-items: center;
+  width: var(--size);
+  height: var(--size);
+  border: 1px solid rgb(183 200 212 / 0.5);
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 30%, #16222f, #05080d 70%);
+  box-shadow:
+    inset 0 1px 0 rgb(240 244 246 / 0.18),
+    0 0 0 0.3rem rgb(5 8 13 / 0.9),
+    0 0 2rem rgb(117 216 237 / 0.28);
+  transition:
+    box-shadow 0.4s ease,
+    border-color 0.4s ease;
+}
+.finale-dial svg {
+  width: 46%;
+  height: 46%;
+  fill: none;
+  stroke: #75d8ed;
+  stroke-width: 3;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 0.35rem rgb(117 216 237 / 0.8));
+}
+.finale-power:hover .finale-dial {
+  border-color: #b7c8d4;
+  box-shadow:
+    inset 0 1px 0 rgb(240 244 246 / 0.18),
+    0 0 0 0.3rem rgb(5 8 13 / 0.9),
+    0 0 2.6rem rgb(117 216 237 / 0.5);
+}
+.finale-scene[data-power="off"] .finale-dial {
+  box-shadow:
+    inset 0 1px 0 rgb(240 244 246 / 0.18),
+    0 0 0 0.3rem rgb(5 8 13 / 0.9),
+    0 0 3.4rem rgb(117 216 237 / 0.7);
+}
+.finale-power:focus-visible .finale-dial {
+  outline: 2px solid #c4f2ff;
+  outline-offset: 5px;
+}
+/* Where the dial itself is in the picture or drawn in the 3D scene, the button keeps only its shape, its focus ring and a hover glow. */
+.finale-scene[data-pictured] .finale-dial,
+.finale-scene[data-finale-view="3d"] .finale-dial {
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+}
+.finale-scene[data-pictured] .finale-dial svg,
+.finale-scene[data-finale-view="3d"] .finale-dial svg {
+  visibility: hidden;
+}
+.finale-scene[data-pictured] .finale-power:hover .finale-dial {
+  box-shadow: 0 0 2.2rem rgb(117 216 237 / 0.4);
+}
+/* The words go under the platform's rim, which passes below the dial. */
+.finale-scene[data-pictured] .finale-power {
+  gap: calc(var(--size) * 0.5);
+}
+/* In 3D the words go just under the platform's rim, which passes below the dial. */
+.finale-scene[data-finale-view="3d"] .finale-power {
+  gap: calc(var(--cr, 1.5rem) * 1.05);
+}
+.finale-scene[data-finale-view="3d"] .finale-power:hover .finale-dial {
+  box-shadow: 0 0 2.2rem rgb(117 216 237 / 0.4);
+}
+.finale-power-label {
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: rgb(240 244 246 / 0.82);
+  text-shadow: 0 0 0.9rem #05080d;
+}
+.finale-power:hover .finale-power-label,
+.finale-power:focus-visible .finale-power-label {
+  color: #f0f4f6;
+}
+/* The brand's last words. */
+.finale-brand {
+  position: relative;
+  z-index: 4;
+  margin-top: auto;
+  padding: 0 1.25rem 2.25rem;
+  text-align: center;
+}
+.finale-wordmark {
+  margin-right: -0.36em;
+  background: linear-gradient(180deg, #f0f4f6 12%, #b7c8d4 58%, #62798a 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-size: clamp(2.5rem, min(8.2cqi, 11svh), 6.5rem);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.36em;
+  transition: filter 1.5s ease;
+}
+/* Switched off, the wordmark is what stays lit (last of all, once the sculpture has gone). */
+.finale-scene[data-power="off"] .finale-wordmark {
+  filter: brightness(1.18) drop-shadow(0 0 1.4rem rgb(117 216 237 / 0.5));
+  transition-delay: 1.6s;
+}
+.finale-scene[data-power="off"][data-finale-view="3d"] .finale-wordmark {
+  transition-delay: 4s;
+}
+.finale-tagline {
+  margin-top: 1.15rem;
+  margin-right: -0.4em;
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.4em;
+  text-transform: uppercase;
+  color: #75d8ed;
+}
+.finale-closing {
+  margin-top: 0.75rem;
+  font-family: var(--font-display, inherit);
+  font-size: clamp(1.15rem, 2.3cqi, 1.6rem);
+  line-height: 1.25;
+  color: rgb(240 244 246 / 0.88);
+}
+.finale-info {
+  position: relative;
+  border-top: 1px solid rgb(183 200 212 / 0.14);
+  padding: 3rem 0 2.5rem;
+}
+.finale-link {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: rgb(240 244 246 / 0.74);
+  transition: color 0.2s;
+}
+.finale-link:hover {
+  color: #f0f4f6;
+}
+.finale-rule {
+  margin-top: 2.5rem;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgb(183 200 212 / 0.4), transparent);
+}
+/* Where the system draws its own colours (high contrast), the wordmark is plain text again. */
+@media (forced-colors: active) {
+  .finale-wordmark {
+    background: none;
+    color: CanvasText;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .finale-view,
+  .finale-canvas,
+  .finale-poster img,
+  .finale-wordmark,
+  .finale-dial {
+    transition: none !important;
+    animation: none !important;
+  }
+}

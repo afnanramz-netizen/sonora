@@ -8,10 +8,11 @@ import { EXAMPLE_ROOMS } from "@/features/universe/examples";
 import { magneticOffset } from "@/features/universe/interaction/magnetic";
 import { createRotation, DRAG_THRESHOLD, move, press, release, reset, ROOM_LIMIT, step, turnBy } from "@/features/universe/interaction/rotation";
 import { activeRoom, createInteractionStore } from "@/features/universe/interaction/store";
-import { choose, cursorLabel, hasProfile, sameTarget, targetName, type Target } from "@/features/universe/interaction/targets";
+import { choose, cursorLabel, sameTarget, targetName, type Target } from "@/features/universe/interaction/targets";
 import { cameraPose, WIDE_LAYOUT } from "@/features/universe/layout";
-import type { RoomScene } from "@/features/universe/types";
 import { UniverseProvider } from "@/features/universe/hooks/use-interaction";
+import { UniverseRoomsProvider } from "@/features/universe/hooks/use-universe-rooms";
+import { environmentViews, INITIAL_ROOMS, scenesFor, type RoomsState } from "@/features/universe/rooms/adapter";
 import { RoomSelector } from "@/features/universe/components/room-selector";
 
 const room = (id: "midnight" | "pulse"): Target => ({ kind: "room", room: id });
@@ -38,7 +39,7 @@ describe("what the pointer means", () => {
 
   it("says what a click or drag would do, and offers a profile only to someone who has one", () => {
     const state = { selected: null, dragging: false } as const;
-    expect(cursorLabel({ ...state, hover: room("midnight") })).toBe("Explore");
+    expect(cursorLabel({ ...state, hover: room("midnight") })).toBe("Explore room");
     expect(cursorLabel({ ...state, hover: room("midnight"), selected: "midnight" })).toBe("Drag to rotate");
     expect(cursorLabel({ ...state, hover: { kind: "album", index: 0 } })).toBe("Discover");
     expect(cursorLabel({ ...state, hover: { kind: "core" } })).toBe("Drag to rotate");
@@ -49,21 +50,21 @@ describe("what the pointer means", () => {
 });
 
 describe("the preview words", () => {
-  it("calls a figure without a profile a placeholder, with no name, activity or presence", () => {
-    const preview = previewFor(person("midnight", 2))!;
+  const guest: RoomsState = { ...INITIAL_ROOMS, viewer: "guest" };
+  const words = (target: Target, state: RoomsState = guest) => previewFor(target, scenesFor(state), environmentViews(state));
+
+  it("calls a guest's figure a placeholder, with no name, activity or presence", () => {
+    const preview = words(person("midnight", 2))!;
     expect(preview.title).toBe("Listener place 3");
     expect(preview.note).toBe("A placeholder, not a real person.");
     expect(preview.person).toBeUndefined();
     expect(JSON.stringify(preview)).not.toMatch(/online|listening|playing/i);
   });
 
-  it("shows only what a real profile carries, ready for when rooms are connected", () => {
-    const rooms: RoomScene[] = [{ ...EXAMPLE_ROOMS[0], example: false, people: [{ id: "u1", name: "Sam Example", username: "sam", avatarUrl: null }] }];
-    const preview = previewFor(person("midnight", 0), rooms)!;
-    expect(preview).toMatchObject({ title: "Sam Example", note: "@sam" });
-    expect(hasProfile(preview.person)).toBe(true);
-    expect(previewFor({ kind: "core" })).toBeNull();
-    expect(previewFor({ kind: "album", index: 0 })!.note).toContain("No real track");
+  it("tells a guest to sign in, and says nothing about covers that is not true", () => {
+    expect(words(room("midnight"))).toMatchObject({ title: "Midnight Sessions", eyebrow: "Sign in to see rooms" });
+    expect(words({ kind: "core" })).toBeNull();
+    expect(words({ kind: "album", index: 0 })!.note).toContain("No real track");
   });
 });
 
@@ -167,11 +168,12 @@ describe("shared state, magnetic pull and camera", () => {
 });
 
 describe("reaching the universe without a mouse", () => {
-  it("renders a real button for each room, naming it and marking it an example", () => {
-    const html = renderToStaticMarkup(createElement(UniverseProvider, null, createElement(RoomSelector)));
+  it("renders a real button for each environment, claiming nothing before the viewer is known", () => {
+    const html = renderToStaticMarkup(createElement(UniverseProvider, null, createElement(UniverseRoomsProvider, null, createElement(RoomSelector))));
     expect(html.match(/<button/g)).toHaveLength(3);
     for (const entry of EXAMPLE_ROOMS) expect(html).toContain(entry.name);
-    expect(html.match(/Example room<\/span>/g)).toHaveLength(3);
+    // Before anyone is known to be signed in, nothing is claimed about what is inside.
+    expect(html.match(/Listening rooms<\/span>/g)).toHaveLength(3);
     expect(html).toContain('aria-expanded="false"');
   });
 

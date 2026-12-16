@@ -57,7 +57,7 @@ export function VoiceControls({
           <select
             value={mic.deviceId ?? ""}
             onChange={(event) => onSelectDevice(event.target.value)}
-            className="glass field-edge h-10 w-full rounded-control px-3 text-sm text-ink outline-none focus-visible:border-accent"
+            className="glass field-edge h-10 w-full rounded-control px-3 text-sm text-ink outline-none focus-visible:border-accent focus-visible:shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_25%,transparent)]"
           >
             {mic.deviceId === null || !mic.devices.some((d) => d.id === mic.deviceId) ? <option value="">Current microphone</option> : null}
             {mic.devices.map((device) => (

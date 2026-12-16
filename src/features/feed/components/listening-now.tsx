@@ -11,6 +11,7 @@ import { hueFromId } from "@/lib/profiles/profile";
 import type { ListeningNowEntry } from "@/lib/feed/types";
 
 import { loadListeningNowAction } from "../actions";
+import { attempt } from "@/lib/actions/attempt";
 
 const REFRESH_MS = 45_000;
 
@@ -27,7 +28,7 @@ export function ListeningNow({ initial }: { initial: ListeningNowEntry[] }) {
     let disposed = false;
     const look = async () => {
       if (document.hidden) return;
-      const result = await loadListeningNowAction();
+      const result = await attempt(() => loadListeningNowAction());
       if (!disposed && result.ok) setEntries(result.data.items);
     };
     const interval = window.setInterval(() => void look(), REFRESH_MS);

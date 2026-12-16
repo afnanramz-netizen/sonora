@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { Suspense } from "react";
 
@@ -20,6 +21,13 @@ import { SonoraPlayerProvider } from "@/features/player/player-provider";
 import { getSupabasePublicConfig, isSupabaseConfigured } from "@/config/env.public";
 import { getChatConfig } from "@/config/env.server";
 import { requireViewer } from "@/lib/auth/session";
+
+/**
+ * Everything in here needs a signed-in visitor. A signed-out visitor (and a search engine) is sent to the sign-in page
+ * before any of it is shown, and robots.txt asks engines to stay out; this says the same on the pages themselves, so
+ * a signed-in page can never be listed, whatever the site-wide indexing switch says after launch.
+ */
+export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 /**
  * The signed-in area: sidebar and top bar around the page, the shared demo

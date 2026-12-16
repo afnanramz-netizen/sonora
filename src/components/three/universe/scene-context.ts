@@ -21,6 +21,11 @@ export interface SceneSettings {
   readonly store: InteractionStore;
   readonly picks: PickRegistry;
   readonly field: PointerField;
+  /**
+   * 0 to 1: how much the music-like motion (bars, wave rings) may move. On the home page it is always 1 (ambient
+   * decoration). In a room it follows the room's real playback state, so nothing "plays" while the music is paused.
+   */
+  readonly music: { current: number };
 }
 
 export const SceneContext = createContext<SceneSettings | null>(null);
@@ -60,4 +65,9 @@ export function useSmoothDamping(target: () => number, halfLife = 0.12): RefObje
     invalidate();
   }, -1.2);
   return value;
+}
+
+/** Sets how strongly the music-like motion may move (see `music` above). */
+export function setMusicLevel(music: { current: number }, value: number): void {
+  music.current = value;
 }

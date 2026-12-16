@@ -12,6 +12,10 @@ export interface ScenePerson {
   readonly name: string | null;
   readonly username: string | null;
   readonly avatarUrl: string | null;
+  /** Why this person may be shown from outside the room. Absent on placeholders. */
+  readonly relation?: "host" | "moderator" | "friend" | "member";
+  /** Inside a room only: here right now (true or false), or unknown while the live connection is down (null). */
+  readonly online?: boolean | null;
 }
 
 export interface RoomScene {

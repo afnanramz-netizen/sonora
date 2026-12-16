@@ -26,6 +26,7 @@ import { canDo, type RoomRules } from "@/lib/rooms/permissions";
 import { LINK_LIFETIME_OPTIONS } from "@/lib/rooms/settings";
 import type { LiveRoomMember, RoomInvitationItem } from "@/lib/rooms/types";
 import type { RoomRole } from "@/types/rooms";
+import { attempt } from "@/lib/actions/attempt";
 
 type InviteTab = "friends" | "link" | "sent";
 
@@ -98,7 +99,7 @@ export function InvitePanel({
     run(
       friendId,
       async () => {
-        const result = await inviteFriendAction({ roomId, friendId });
+        const result = await attempt(() => inviteFriendAction({ roomId, friendId }));
         return result.ok ? { ok: true } : { ok: false, message: result.error.message };
       },
       () => toast({ title: `Invited ${name}`, description: "They can accept from their Rooms page.", tone: "success" }),
@@ -107,7 +108,7 @@ export function InvitePanel({
 
   function makeLink() {
     run("new-link", async () => {
-      const result = await createInviteLinkAction({ roomId, maxUses, lifetimeHours });
+      const result = await attempt(() => createInviteLinkAction({ roomId, maxUses, lifetimeHours }));
       if (!result.ok) return { ok: false, message: result.error.message };
       // The token exists only in this answer: show it now, once.
       setCreated({ url: `${window.location.origin}${result.data.path}`, link: result.data });
@@ -254,7 +255,7 @@ export function InvitePanel({
                         {link.state === "active" ? "Active" : link.state === "used_up" ? "Used up" : link.state === "expired" ? "Expired" : "Switched off"}
                       </Badge>
                       {link.state === "active" ? (
-                        <Button size="sm" variant="secondary" disabled={busyId === link.id} onClick={() => run(link.id, async () => { const result = await revokeInviteLinkAction({ linkId: link.id }); return result.ok ? { ok: true } : { ok: false, message: result.error.message }; })}>
+                        <Button size="sm" variant="secondary" disabled={busyId === link.id} onClick={() => run(link.id, async () => { const result = await attempt(() => revokeInviteLinkAction({ linkId: link.id })); return result.ok ? { ok: true } : { ok: false, message: result.error.message }; })}>
                           <X className="size-4" aria-hidden="true" /> Switch off
                         </Button>
                       ) : null}
@@ -282,7 +283,7 @@ export function InvitePanel({
                   </div>
                   <Badge tone={item.state === "pending" ? "accent" : item.state === "accepted" ? "ready" : "pending"}>{STATE_LABEL[item.state]}</Badge>
                   {item.state === "pending" ? (
-                    <Button size="sm" variant="secondary" disabled={busyId === item.id} onClick={() => run(item.id, async () => { const result = await revokeInvitationAction({ invitationId: item.id }); return result.ok ? { ok: true } : { ok: false, message: result.error.message }; })}>
+                    <Button size="sm" variant="secondary" disabled={busyId === item.id} onClick={() => run(item.id, async () => { const result = await attempt(() => revokeInvitationAction({ invitationId: item.id })); return result.ok ? { ok: true } : { ok: false, message: result.error.message }; })}>
                       Take back<span className="sr-only"> the invitation to {item.invitee.displayName}</span>
                     </Button>
                   ) : null}

@@ -15,6 +15,7 @@ import { losesFollowers, PROFILE_VISIBILITY_LABEL, SECTION_VISIBILITY_LABEL } fr
 import { PROFILE_VISIBILITIES, SECTION_VISIBILITIES, type BlockedPerson, type PrivacySettings } from "@/lib/social/types";
 
 import { setPrivacyAction, unblockUserAction } from "../actions";
+import { attempt } from "@/lib/actions/attempt";
 
 const divider = "border-t border-border pt-5";
 
@@ -48,7 +49,7 @@ export function PrivacyPanel({ saved }: { saved: PrivacySettings | null }) {
 
   const save = async () => {
     setBusy(true);
-    const result = await setPrivacyAction(draft);
+    const result = await attempt(() => setPrivacyAction(draft));
     setBusy(false);
     setConfirming(false);
     if (!result.ok) {
@@ -132,7 +133,7 @@ export function BlockedList({ blocks }: { blocks: BlockedPerson[] | null }) {
 
   const unblock = async (person: BlockedPerson) => {
     setWorking(person.id);
-    const result = await unblockUserAction({ userId: person.id });
+    const result = await attempt(() => unblockUserAction({ userId: person.id }));
     setWorking(null);
     if (!result.ok) {
       toast({ title: "That did not work", description: result.error.message, tone: "warning" });

@@ -78,7 +78,7 @@ export function MidnightSessions({ room }: { room: RoomScene }) {
 
       {/* One tall thin ring standing behind the sculpture. */}
       <mesh material={materials.chrome} position={[0, 1.55, -0.75]} rotation={[0, 0.18, 0]}>
-        <torusGeometry args={[1.72, 0.022, 12, 160]} />
+        <torusGeometry args={[1.72, 0.022, 8, 128]} />
       </mesh>
 
       {/* The central sculpture: a mirror sphere with one orbit line. */}
@@ -87,15 +87,15 @@ export function MidnightSessions({ room }: { room: RoomScene }) {
       </mesh>
       <Ring radius={0.47} tube={0.011} material={materials.lineSilver} y={0.19} />
       <mesh ref={sphere} material={materials.chrome} position={[0, 1.28, 0]}>
-        <sphereGeometry args={[0.52, 64, 48]} />
+        <sphereGeometry args={[0.52, 48, 36]} />
       </mesh>
       <group position={[0, 1.28, 0]} rotation={[-Math.PI / 2 + 0.3, 0.16, 0]}>
         <mesh ref={orbit} material={materials.lineSilver}>
-          <torusGeometry args={[0.86, 0.008, 8, 128, Math.PI * 1.75]} />
+          <torusGeometry args={[0.86, 0.008, 4, 96, Math.PI * 1.75]} />
         </mesh>
       </group>
 
-      <AvatarOrbit identity="midnight" people={room.people} radius={1.95} period={150} scale={1.1} />
+      {room.people.length > 0 ? <AvatarOrbit identity="midnight" people={room.people} radius={1.95} period={150} scale={1.1} /> : null}
       <FloorGlow size={5.4} color="#6d8aa8" opacity={0.2} y={0.02} />
       <FloorGlow size={9} color="#3b5f86" opacity={0.3} y={-1.45} />
       <LightBeam color={COLOR.silver} height={4.6} top={0.2} bottom={2.3} strength={0.032} />

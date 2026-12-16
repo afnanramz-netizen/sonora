@@ -15,6 +15,7 @@ import { PEOPLE_QUERY_MAX, type PeoplePage } from "@/lib/people/types";
 
 import { discoverPeopleAction } from "../actions";
 import { PersonCard } from "./person-card";
+import { attempt } from "@/lib/actions/attempt";
 
 const ANY_GENRE = "Any genre";
 
@@ -53,7 +54,7 @@ export function PeopleView({ initial, ownGenres }: { initial: PeoplePage | null;
   const load = useCallback(async (q: string | null, g: string | null, p: number) => {
     const id = ++request.current;
     setPhase("loading");
-    const answer = await discoverPeopleAction({ query: q, genre: g, page: p });
+    const answer = await attempt(() => discoverPeopleAction({ query: q, genre: g, page: p }));
     if (id !== request.current) return;
     if (!answer.ok) {
       setPhase("failed");

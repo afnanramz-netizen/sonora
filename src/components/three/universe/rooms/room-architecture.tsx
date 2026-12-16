@@ -6,6 +6,15 @@ import { useScene } from "../scene-context";
 
 /** Small architectural pieces the three rooms share. Each room arranges them differently. */
 
+/**
+ * How finely a ring is drawn. A line of light thinner than 2 cm has four sides (its roundness cannot be seen), a rim
+ * has six. A small ring needs fewer steps round it than a large one for the same smoothness: about one step every
+ * 17 cm, never fewer than 40 for a full circle and never more than 88. (Redesign Stage 9: the home scene has thirty
+ * of these, and every one is drawn twice where the floor mirrors.)
+ */
+export const ringSides = (tube: number) => (tube < 0.02 ? 4 : 6);
+export const ringSteps = (radius: number, arc = Math.PI * 2) => Math.max(12, Math.round(Math.min(88, Math.max(40, radius * 36)) * (arc / (Math.PI * 2))));
+
 /** A thin ring lying flat (or a part of one): rims, floor traces and light lines. */
 export function Ring({
   radius,
@@ -24,7 +33,7 @@ export function Ring({
 }) {
   return (
     <mesh material={material} position={[0, y, 0]} rotation={[-Math.PI / 2, 0, turn]}>
-      <torusGeometry args={[radius, tube, 6, Math.max(24, Math.round(88 * (arc / (Math.PI * 2)))), arc]} />
+      <torusGeometry args={[radius, tube, ringSides(tube), ringSteps(radius, arc), arc]} />
     </mesh>
   );
 }
@@ -40,7 +49,7 @@ export function FloorGlow({ size, color, opacity, y = 0 }: { size: number; color
   );
 }
 
-const BEAM_VERTEX = /* glsl */ `
+export const BEAM_VERTEX = /* glsl */ `
   varying vec2 vUv;
   varying vec3 vNormalView;
   varying vec3 vView;
@@ -53,7 +62,7 @@ const BEAM_VERTEX = /* glsl */ `
   }
 `;
 
-const BEAM_FRAGMENT = /* glsl */ `
+export const BEAM_FRAGMENT = /* glsl */ `
   uniform vec3 uColor;
   uniform float uStrength;
   varying vec2 vUv;

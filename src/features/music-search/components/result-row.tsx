@@ -1,10 +1,10 @@
 "use client";
 
 import { ExternalLink, Music2, User } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import type { ComponentPropsWithRef, ReactNode } from "react";
 
+import { ArtworkImage } from "@/components/music/artwork-image";
 import { Badge } from "@/components/ui/badge";
 import { CatalogMarkButton } from "@/features/library/components/catalog-mark-button";
 import { LikeButton } from "@/features/library/components/like-button";
@@ -82,9 +82,17 @@ export function ResultRow({
         )}
       >
         {result.artworkUrl ? (
-          // The provider's own image URL, unaltered: Spotify and YouTube forbid editing their artwork,
-          // so it is not run through SONORA's image optimiser.
-          <Image src={result.artworkUrl} alt="" fill sizes="64px" unoptimized className="object-contain" referrerPolicy="no-referrer" />
+          // The provider's own image URL, unaltered; if it no longer works, the icon stands in.
+          <ArtworkImage
+            key={result.artworkUrl}
+            src={result.artworkUrl}
+            sizes="64px"
+            fallback={
+              <span className="flex size-full items-center justify-center text-ink-faint" aria-hidden="true">
+                <FallbackIcon className="size-6" />
+              </span>
+            }
+          />
         ) : (
           <span className="flex size-full items-center justify-center text-ink-faint" aria-hidden="true">
             <FallbackIcon className="size-6" />

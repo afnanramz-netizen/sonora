@@ -16,6 +16,7 @@ import { hueFromId } from "@/lib/profiles/profile";
 import { canDo, type RoomRules } from "@/lib/rooms/permissions";
 import type { LiveRoomMember } from "@/lib/rooms/types";
 import { roleLabel, type RoomRole } from "@/types/rooms";
+import { attempt } from "@/lib/actions/attempt";
 
 type Pending = { kind: "remove" | "transfer"; member: LiveRoomMember } | null;
 
@@ -61,7 +62,7 @@ export function MembersPanel({
     setBusy(true);
     setProblem(null);
     startTransition(async () => {
-      const result = await setMemberRoleAction({ roomId, userId: member.userId, role });
+      const result = await attempt(() => setMemberRoleAction({ roomId, userId: member.userId, role }));
       setBusy(false);
       if (!result.ok) setProblem(result.error.message);
       else toast({ title: role === "co_host" ? `${member.displayName} is now a moderator` : `${member.displayName} is a member again`, tone: "success" });
@@ -77,8 +78,8 @@ export function MembersPanel({
     startTransition(async () => {
       const result =
         kind === "remove"
-          ? await removeMemberAction({ roomId, userId: member.userId })
-          : await transferOwnershipAction({ roomId, userId: member.userId });
+          ? await attempt(() => removeMemberAction({ roomId, userId: member.userId }))
+          : await attempt(() => transferOwnershipAction({ roomId, userId: member.userId }));
       setBusy(false);
       setPending(null);
       if (!result.ok) setProblem(result.error.message);

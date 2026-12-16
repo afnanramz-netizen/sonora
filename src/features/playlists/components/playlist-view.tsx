@@ -25,6 +25,7 @@ import { CopyLinkButton } from "./copy-link-button";
 import { PlaylistCover } from "./playlist-cover";
 import { PlaylistFormDialog } from "./playlist-form-dialog";
 import { PlaylistTrackList } from "./playlist-track-list";
+import { attempt } from "@/lib/actions/attempt";
 
 /**
  * One playlist. The owner can rename it, change who can open it, add liked songs,
@@ -60,7 +61,7 @@ export function PlaylistView({ playlist }: { playlist: PlaylistDetail }) {
     if (!entry.trackId) return;
     const before = snapshot();
     removeEntry(trackKey(entry));
-    const result = await removeFromPlaylistAction({ playlistId: playlist.id, trackId: entry.trackId });
+    const result = await attempt(() => removeFromPlaylistAction({ playlistId: playlist.id, trackId: entry.trackId }));
     if (!result.ok) {
       restore(before);
       toast({ title: "Could not remove that song", description: result.error.message, tone: "warning" });
@@ -71,7 +72,7 @@ export function PlaylistView({ playlist }: { playlist: PlaylistDetail }) {
     if (!entry.trackId || !target.trackId) return;
     const before = snapshot();
     moveEntryTo(trackKey(entry), trackKey(target));
-    const result = await moveInPlaylistAction({ playlistId: playlist.id, trackId: entry.trackId, targetId: target.trackId });
+    const result = await attempt(() => moveInPlaylistAction({ playlistId: playlist.id, trackId: entry.trackId, targetId: target.trackId }));
     if (!result.ok) {
       restore(before);
       toast({ title: "Could not move that song", description: result.error.message, tone: "warning" });
@@ -80,7 +81,7 @@ export function PlaylistView({ playlist }: { playlist: PlaylistDetail }) {
 
   function addLiked() {
     startWorking(async () => {
-      const result = await addLikedToPlaylistAction({ playlistId: playlist.id });
+      const result = await attempt(() => addLikedToPlaylistAction({ playlistId: playlist.id }));
       if (!result.ok) {
         toast({ title: "Could not add your liked songs", description: result.error.message, tone: "warning" });
         return;
@@ -100,7 +101,7 @@ export function PlaylistView({ playlist }: { playlist: PlaylistDetail }) {
 
   function copyPlaylist() {
     startWorking(async () => {
-      const result = await duplicatePlaylistAction({ playlistId: playlist.id });
+      const result = await attempt(() => duplicatePlaylistAction({ playlistId: playlist.id }));
       if (!result.ok) {
         toast({ title: "Could not copy that playlist", description: result.error.message, tone: "warning" });
         return;
@@ -112,7 +113,7 @@ export function PlaylistView({ playlist }: { playlist: PlaylistDetail }) {
 
   function confirmDelete() {
     startWorking(async () => {
-      const result = await deletePlaylistAction({ playlistId: playlist.id });
+      const result = await attempt(() => deletePlaylistAction({ playlistId: playlist.id }));
       if (!result.ok) {
         setConfirmingDelete(false);
         toast({ title: "Could not delete that playlist", description: result.error.message, tone: "warning" });

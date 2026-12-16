@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils/cn";
 import type { LiveQueueItem, LiveRoomMember } from "@/lib/rooms/types";
 
 import { RoomSongSearch } from "./room-song-search";
+import { attempt } from "@/lib/actions/attempt";
 
 /**
  * The room's shared queue. It lists what members have added; what each row shows
@@ -64,7 +65,7 @@ export function QueuePanel({
     event.preventDefault();
     setError(null);
     startTransition(async () => {
-      const result = await addQueueItemAction({ roomId, input, label: askLabel ? label : null });
+      const result = await attempt(() => addQueueItemAction({ roomId, input, label: askLabel ? label : null }));
       if (!result.ok) {
         setError(result.error.fieldErrors?.input?.[0] ?? result.error.message);
         return;
@@ -78,7 +79,7 @@ export function QueuePanel({
   async function remove(itemId: string) {
     setError(null);
     setRemoving(itemId);
-    const result = await removeQueueItemAction({ roomId, itemId });
+    const result = await attempt(() => removeQueueItemAction({ roomId, itemId }));
     setRemoving(null);
     if (!result.ok) setError(result.error.message);
     onChanged();
@@ -88,7 +89,7 @@ export function QueuePanel({
   async function reorder(itemId: string, afterItemId: string | null) {
     setError(null);
     setReordering(true);
-    const result = await moveQueueItemAction({ roomId, itemId, afterItemId });
+    const result = await attempt(() => moveQueueItemAction({ roomId, itemId, afterItemId }));
     setReordering(false);
     if (!result.ok) setError(result.error.message);
     onChanged();
@@ -97,7 +98,7 @@ export function QueuePanel({
   async function shuffleUpcoming() {
     setError(null);
     setReordering(true);
-    const result = await shuffleQueueAction({ roomId });
+    const result = await attempt(() => shuffleQueueAction({ roomId }));
     setReordering(false);
     if (!result.ok) setError(result.error.message);
     else toast({ title: "Upcoming songs shuffled", description: "Songs that already played, and the one playing now, stay where they are.", tone: "success" });
@@ -149,7 +150,7 @@ export function QueuePanel({
               maxLength={300}
               autoComplete="off"
               spellCheck={false}
-              className="glass field-edge h-11 min-w-0 flex-1 rounded-control px-4 text-sm text-ink outline-none placeholder:text-ink-faint focus-visible:border-accent"
+              className="glass field-edge h-11 min-w-0 flex-1 rounded-control px-4 text-sm text-ink outline-none placeholder:text-ink-faint focus-visible:border-accent focus-visible:shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_25%,transparent)]"
             />
             {askLabel ? (
               <>
@@ -163,7 +164,7 @@ export function QueuePanel({
                   placeholder="Title (optional)"
                   maxLength={80}
                   autoComplete="off"
-                  className="glass field-edge h-11 min-w-0 rounded-control px-4 text-sm text-ink outline-none placeholder:text-ink-faint focus-visible:border-accent sm:w-52"
+                  className="glass field-edge h-11 min-w-0 rounded-control px-4 text-sm text-ink outline-none placeholder:text-ink-faint focus-visible:border-accent focus-visible:shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_25%,transparent)] sm:w-52"
                 />
               </>
             ) : null}

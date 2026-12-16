@@ -45,29 +45,55 @@ const toneClasses: Record<ToastTone, string> = {
 
 const MAX_VISIBLE = 3;
 const LIFETIME_MS = 4500;
+/** A warning usually says something failed and what to do: it stays long enough to be read. */
+const WARNING_LIFETIME_MS = 9000;
 
 /**
- * Toast notifications. Messages are announced politely to screen readers and
- * disappear on their own. They are used for demo feedback ("link copied",
- * "demo room created"), so they always say when something is demo only.
+ * Toast notifications. Messages are announced politely to screen readers (the region is the live one, so a message
+ * added to it is read out) and disappear on their own, but not while the pointer or the keyboard focus is on them:
+ * a message someone is reading, or reaching for the button of, must not vanish under them.
  */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const nextId = useRef(1);
   const reduceMotion = useReducedMotion();
 
-  const dismiss = useCallback((id: number) => {
-    setToasts((current) => current.filter((toast) => toast.id !== id));
+  const timers = useRef(new Map<number, number>());
+
+  /** Stops a message's clock (the pointer or the focus is on it). */
+  const hold = useCallback((id: number) => {
+    window.clearTimeout(timers.current.get(id));
+    timers.current.delete(id);
   }, []);
+
+  const dismiss = useCallback(
+    (id: number) => {
+      hold(id);
+      setToasts((current) => current.filter((toast) => toast.id !== id));
+    },
+    [hold],
+  );
+
+  /** Starts (or restarts) a message's clock. */
+  const arm = useCallback(
+    (id: number, tone: ToastTone) => {
+      hold(id);
+      timers.current.set(
+        id,
+        window.setTimeout(() => dismiss(id), tone === "warning" ? WARNING_LIFETIME_MS : LIFETIME_MS),
+      );
+    },
+    [dismiss, hold],
+  );
 
   const show = useCallback(
     (options: ToastOptions) => {
       const id = nextId.current++;
       const item: ToastItem = { ...options, id, tone: options.tone ?? "info" };
       setToasts((current) => [...current.slice(-(MAX_VISIBLE - 1)), item]);
-      window.setTimeout(() => dismiss(id), LIFETIME_MS);
+      arm(id, item.tone);
     },
-    [dismiss],
+    [arm],
   );
 
   const value = useMemo(() => show, [show]);
@@ -78,6 +104,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <div
         role="region"
         aria-label="Notifications"
+        aria-live="polite"
+        aria-relevant="additions text"
         className="pointer-events-none fixed inset-x-0 bottom-[calc(6rem+var(--player-lift,0px))] z-[70] flex flex-col items-center gap-2 px-4 lg:bottom-8 lg:items-end lg:px-8"
       >
         <AnimatePresence initial={false}>
@@ -91,7 +119,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.96 }}
                 transition={{ duration: 0.25, ease: [0.2, 0.8, 0.2, 1] }}
-                role="status"
+                onMouseEnter={() => hold(toast.id)}
+                onMouseLeave={() => arm(toast.id, toast.tone)}
+                onFocus={() => hold(toast.id)}
+                onBlur={() => arm(toast.id, toast.tone)}
                 className="glass-strong pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-card p-4"
               >
                 <Icon

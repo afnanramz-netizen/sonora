@@ -40,6 +40,10 @@ const PARTICLE_FRAGMENT = /* glsl */ `
   }
 `;
 
+function dim(material: THREE.ShaderMaterial, opacity: number): void {
+  material.uniforms.uOpacity!.value = opacity;
+}
+
 /** Fine motes of light in a ring-shaped cloud that turns very slowly. One draw call. */
 export function ParticleField({
   count,
@@ -51,6 +55,7 @@ export function ParticleField({
   speed = 0.02,
   seed = 1,
   opacity = 0.7,
+  level,
 }: {
   count: number;
   inner: number;
@@ -61,6 +66,8 @@ export function ParticleField({
   speed?: number;
   seed?: number;
   opacity?: number;
+  /** Dims the whole cloud (0 to 1), read every frame: for a scene that changes its own light. */
+  level?: { current: number };
 }) {
   const { materials, tier, field } = useScene();
   const amount = tier === "full" ? count : Math.round(count * 0.35);
@@ -91,6 +98,7 @@ export function ParticleField({
   const points = useRef<THREE.Points>(null);
   useSceneTime((time) => {
     if (points.current) points.current.rotation.y = time * speed;
+    if (level) dim(cloud.material, opacity * level.current);
   });
 
   return <points ref={points} geometry={cloud.geometry} material={cloud.material} frustumCulled={false} />;

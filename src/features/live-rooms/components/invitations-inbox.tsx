@@ -19,6 +19,7 @@ import type { MyInvitation } from "@/lib/rooms/types";
 
 import { RoomCover } from "./room-cover";
 import { SourceBadge } from "./source-badge";
+import { attempt } from "@/lib/actions/attempt";
 
 /**
  * Invitations to rooms: who sent each, what the room is, accept or decline. An
@@ -40,7 +41,7 @@ export function InvitationsInbox({ initial }: { initial: readonly MyInvitation[]
   function answer(invitation: MyInvitation, accept: boolean) {
     setBusyId(invitation.id);
     startTransition(async () => {
-      const result = await respondInvitationAction({ invitationId: invitation.id, accept });
+      const result = await attempt(() => respondInvitationAction({ invitationId: invitation.id, accept }));
       setBusyId(null);
       if (!result.ok) {
         toast({ title: result.error.message, tone: "warning" });

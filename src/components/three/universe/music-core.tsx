@@ -18,7 +18,7 @@ import { SoundWaveRing } from "./sound-wave-rings";
  */
 const RADIUS = 1.58;
 
-const ENERGY_VERTEX = /* glsl */ `
+export const ENERGY_VERTEX = /* glsl */ `
   varying vec3 vPoint;
   varying vec3 vNormalView;
   varying vec3 vView;
@@ -31,13 +31,17 @@ const ENERGY_VERTEX = /* glsl */ `
   }
 `;
 
-const ENERGY_FRAGMENT = /* glsl */ `
+/** `uLevel` dims the light (1 = as on the home page); `uSolid` below 1 lets the sphere dissolve into grains. */
+export const ENERGY_FRAGMENT = /* glsl */ `
   uniform float uTime;
   uniform float uBoost;
+  uniform float uLevel;
+  uniform float uSolid;
   varying vec3 vPoint;
   varying vec3 vNormalView;
   varying vec3 vView;
   void main() {
+    if (uSolid < 1.0 && fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) > uSolid) discard;
     float longitude = atan(vPoint.x, vPoint.z);
     float flow = sin(vPoint.y * 9.0 + sin(longitude * 3.0 + uTime * 0.7) * 1.6 - uTime * 1.3);
     float fine = sin(longitude * 14.0 - uTime * 2.1 + vPoint.y * 5.0);
@@ -45,7 +49,7 @@ const ENERGY_FRAGMENT = /* glsl */ `
     float facing = max(dot(normalize(vView), normalize(vNormalView)), 0.0);
     vec3 deep = vec3(0.005, 0.03, 0.06);
     vec3 cyan = vec3(0.18, 0.69, 0.84);
-    vec3 color = deep + cyan * (energy * (1.35 + uBoost * 1.4) + pow(1.0 - facing, 2.0) * (0.6 + uBoost * 0.6));
+    vec3 color = (deep + cyan * (energy * (1.35 + uBoost * 1.4) + pow(1.0 - facing, 2.0) * (0.6 + uBoost * 0.6))) * uLevel;
     gl_FragColor = vec4(color, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -53,7 +57,13 @@ const ENERGY_FRAGMENT = /* glsl */ `
 `;
 
 /** Bands of the shell: from, to (share of the way from top to bottom), how far round, and how fast it turns. */
-const BANDS = [
+/**
+ * How many rows of faces a band of the shell needs from top to bottom: a narrow band is nearly flat that way, so two
+ * or three are enough; the caps need more. (Ten for every band drew 15,000 triangles where 6,000 look the same.)
+ */
+export const bandRows = (band: { from: number; to: number }) => Math.max(2, Math.round((band.to - band.from) * 40));
+
+export const BANDS = [
   { from: 0.0, to: 0.165, sweep: 1, turn: 0 },
   { from: 0.19, to: 0.265, sweep: 0.86, turn: 0.11 },
   { from: 0.29, to: 0.42, sweep: 1, turn: 0 },
@@ -73,7 +83,7 @@ export function MusicCore() {
   const pointed = useSmoothDamping(() => (store.get().hover?.kind === "core" ? 1 : 0), 0.14);
   const surge = useRef(0);
   const bands = useRef<THREE.Group>(null);
-  const uniforms = useMemo(() => ({ uTime: { value: 0 }, uBoost: { value: 0 } }), []);
+  const uniforms = useMemo(() => ({ uTime: { value: 0 }, uBoost: { value: 0 }, uLevel: { value: 1 }, uSolid: { value: 1 } }), []);
   const energy = useRef<THREE.ShaderMaterial>(null);
 
   useSceneTime((time) => {
@@ -119,13 +129,13 @@ export function MusicCore() {
       <group ref={spin}>
       <group rotation={[0.16, 0, -0.11]}>
         <mesh>
-          <sphereGeometry args={[RADIUS * 0.9, 64, 48]} />
+          <sphereGeometry args={[RADIUS * 0.9, 48, 32]} />
           <shaderMaterial ref={energy} vertexShader={ENERGY_VERTEX} fragmentShader={ENERGY_FRAGMENT} uniforms={uniforms} />
         </mesh>
         <group ref={bands}>
           {BANDS.map((band) => (
             <mesh key={band.from} material={materials.silverCore}>
-              <sphereGeometry args={[RADIUS, 96, 10, 0, Math.PI * 2 * band.sweep, band.from * Math.PI, (band.to - band.from) * Math.PI]} />
+              <sphereGeometry args={[RADIUS, 96, bandRows(band), 0, Math.PI * 2 * band.sweep, band.from * Math.PI, (band.to - band.from) * Math.PI]} />
             </mesh>
           ))}
         </group>
@@ -140,7 +150,7 @@ export function MusicCore() {
       </group>
       <group rotation={[0.2, 0, -0.14]}>
         <mesh material={materials.chrome} rotation={[-Math.PI / 2, 0, 0]}>
-          <torusGeometry args={[1.86, 0.02, 10, 160]} />
+          <torusGeometry args={[1.86, 0.02, 8, 128]} />
         </mesh>
       </group>
       <ParticleField count={tier === "full" ? 420 : 300} inner={1.9} outer={3.5} thickness={1.5} color={COLOR.cyan} size={0.055} speed={0.05} seed={11} />

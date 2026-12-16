@@ -29,6 +29,16 @@ async function focusIndicator(page: Page) {
   });
 }
 
+/**
+ * The sign-in page arrives in two steps: first a "loading" screen with nothing to focus, then the form in its place.
+ * A Tab pressed while the loading screen is still up has nowhere to go and the focus leaves the page. On a busy
+ * computer the form can arrive after the network has gone quiet, so the tests wait for the form itself before the
+ * first key. (Found in redesign Stage 9: this is why these tests failed now and then when many ran at once.)
+ */
+async function formIsThere(page: Page) {
+  await expect(page.getByPlaceholder("you@example.com")).toBeVisible();
+}
+
 test.describe("keyboard use", () => {
   // Safari on an iPhone has no Tab key navigation without an external keyboard, so walking the form by Tab is not a thing a phone user does.
   test.beforeEach(({ browserName, isMobile }) => {
@@ -38,6 +48,7 @@ test.describe("keyboard use", () => {
   test("the first Tab offers 'Skip to main content', and pressing Enter moves into the page", async ({ page, browserName }) => {
     await page.goto("/login");
     await page.waitForLoadState("networkidle"); // WebKit can lose the first keys while the page is still starting up
+    await formIsThere(page);
     await page.keyboard.press(nextKey(browserName));
     const skip = page.getByRole("link", { name: "Skip to main content" });
     await expect(skip).toBeFocused();
@@ -52,6 +63,7 @@ test.describe("keyboard use", () => {
     test.setTimeout(90_000);
     await page.goto("/login");
     await page.waitForLoadState("networkidle"); // WebKit can lose the first keys while the page is still starting up
+    await formIsThere(page);
     const stops: string[] = [];
     for (let step = 0; step < 20; step += 1) {
       await page.keyboard.press(nextKey(browserName));

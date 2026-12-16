@@ -16,6 +16,7 @@ import { MAX_QUERY_LENGTH, MIN_QUERY_LENGTH, normalizeQuery } from "@/lib/music/
 import type { TrackResult } from "@/lib/music/search/types";
 import { getSourceCapabilities } from "@/lib/music/sources/capabilities";
 import { describeAdded } from "@/lib/rooms/add-songs";
+import { attempt } from "@/lib/actions/attempt";
 
 /**
  * "Find songs" inside a room: a search that only looks in the room's own music
@@ -85,7 +86,7 @@ function SearchBody({
     setBusyId(track.providerId);
     setNotice(null);
     startWork(async () => {
-      const result = await addSongsToRoomAction({ roomId, refs: [{ provider: source, providerId: track.providerId }] });
+      const result = await attempt(() => addSongsToRoomAction({ roomId, refs: [{ provider: source, providerId: track.providerId }] }));
       setBusyId(null);
       if (!result.ok) {
         setNotice({ tone: "danger", text: result.error.message });

@@ -8,7 +8,9 @@ import { AUTH_MESSAGES, classifyAuthError } from "@/lib/auth/errors";
 import { getEmailRedirectOrigin } from "@/lib/auth/origin";
 import { safeNextPath } from "@/lib/auth/redirect";
 import { getAuthUser } from "@/lib/auth/session";
+import { createRateLimiter } from "@/lib/music/search/rate-limit";
 import { logEvent } from "@/lib/observability/log";
+import { takeShared } from "@/lib/rate-limit/shared";
 import { clearAuthCookies, createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   changePasswordFormSchema,
@@ -302,6 +304,12 @@ export async function resetPasswordAction(
 // Change password (Settings, while signed in)
 // ---------------------------------------------------------------------------
 
+/**
+ * Five tries a minute for each person: every try checks the current password, so an open session must not be a way
+ * to guess it (the same limit as deleting the account).
+ */
+const passwordCheckLimiter = createRateLimiter({ windowMs: 60_000, max: 5 });
+
 export async function changePasswordAction(
   _previous: FormState | null,
   formData: FormData,
@@ -310,6 +318,9 @@ export async function changePasswordAction(
 
   const user = await getAuthUser();
   if (!user) return errorState(AUTH_MESSAGES.unauthenticated);
+
+  const taken = await takeShared("member_action", user.id, passwordCheckLimiter);
+  if (!taken.allowed) return errorState("Too many tries. Wait a minute and try again. Your password was not changed.");
 
   const parsed = parseInput(changePasswordFormSchema, {
     currentPassword: text(formData, "currentPassword"),
