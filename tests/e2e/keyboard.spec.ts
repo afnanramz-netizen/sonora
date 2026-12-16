@@ -47,6 +47,9 @@ test.describe("keyboard use", () => {
   });
 
   test("the sign-in form can be completed with the keyboard alone, and every stop shows where you are", async ({ page, browserName }) => {
+    // The sign-in page draws a 3D accent in software here, which makes every key press slow: on GitHub's computers this
+    // test took 24 s when it passed and ran past the usual 30 s when it failed.
+    test.setTimeout(90_000);
     await page.goto("/login");
     await page.waitForLoadState("networkidle"); // WebKit can lose the first keys while the page is still starting up
     const stops: string[] = [];
