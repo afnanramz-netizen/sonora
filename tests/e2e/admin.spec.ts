@@ -25,9 +25,13 @@ test("the sign-in page is labelled, hidden from search engines and usable from t
   await expect(page.getByRole("heading", { level: 1, name: "Sign in to the SONORA Control Room" })).toBeAttached();
   await expect(page.getByText("CONTROL ROOM", { exact: true })).toBeVisible();
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+  // The form arrives a moment after the frame: a key pressed before it is in place would go nowhere.
+  await expect(page.getByLabel("Email")).toBeVisible();
+  await page.waitForLoadState("networkidle");
   await expect(page.getByLabel("Email")).toHaveAttribute("autocomplete", "username");
   await expect(page.getByLabel("Password", { exact: true })).toHaveAttribute("type", "password");
   await page.getByLabel("Email").focus();
+  await expect(page.getByLabel("Email")).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByLabel("Password", { exact: true })).toBeFocused();
   await page.getByRole("link", { name: "Back to SONORA" }).click();
