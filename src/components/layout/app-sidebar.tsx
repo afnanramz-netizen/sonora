@@ -7,6 +7,7 @@ import { Logo } from "@/components/brand/logo";
 import { useViewer } from "@/components/providers/auth-provider";
 import { Avatar } from "@/components/ui/avatar";
 import { appNav, isActivePath } from "@/config/nav";
+import { AdminLink } from "@/features/admin/admin-link";
 import { SignOutRowButton } from "@/features/auth/components/sign-out-button";
 import { MessagesUnreadBadge } from "@/features/messaging/components/unread-badge";
 import { hueFromId } from "@/lib/profiles/profile";
@@ -58,6 +59,7 @@ export function AppSidebar() {
               </Link>
             );
           })}
+          <AdminLink className="group flex h-12 items-center gap-3.5 rounded-control px-4 text-sm font-semibold text-ink-muted transition-colors hover:bg-ink/5 hover:text-ink" iconClassName="size-[18px] group-hover:text-accent-text" />
         </nav>
 
         <div className="chrome-line my-3" />

@@ -1,0 +1,72 @@
+/*
+ * SONORA Control Room: its own quiet, dark look, separate from the member app.
+ * Everything is scoped under .cr, so nothing here touches SONORA itself, and the
+ * member's light/dark choice does not change the Control Room (it is always dark).
+ * Charcoal surfaces, thin graphite lines, one electric-violet accent.
+ */
+.cr {
+  --cr-bg: #0a0b0f;
+  --cr-surface: #12141a;
+  --cr-surface-2: #181b23;
+  --cr-line: #252935;
+  --cr-line-strong: #383e4d;
+  --cr-text: #f2f3f6;
+  --cr-muted: #a6acbb;
+  --cr-faint: #848a9b;
+  --cr-accent: #6a59f2;
+  --cr-accent-hover: #7a6bff;
+  --cr-accent-text: #aca2ff;
+  --cr-accent-soft: rgb(122 107 255 / 0.14);
+  --cr-ok: #52c78f;
+  --cr-warn: #e3b154;
+  --cr-bad: #f27982;
+  --cr-radius: 0.75rem;
+  color-scheme: dark;
+  min-height: 100dvh;
+  background: var(--cr-bg);
+  color: var(--cr-text);
+}
+.cr ::selection { background: var(--cr-accent); color: #fff; }
+.cr :focus-visible { outline: 2px solid var(--cr-accent-text); outline-offset: 2px; }
+
+.cr-card { background: var(--cr-surface); border: 1px solid var(--cr-line); border-radius: var(--cr-radius); }
+.cr-frost { background: rgb(12 13 18 / 0.78); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+
+.cr-btn {
+  display: inline-flex; min-height: 2.5rem; align-items: center; justify-content: center; gap: 0.5rem;
+  border: 1px solid transparent; border-radius: 0.6rem; padding: 0 1rem;
+  font-size: 0.875rem; font-weight: 600; cursor: pointer; transition: background-color 150ms, border-color 150ms, color 150ms;
+}
+.cr-btn[data-tone="primary"] { background: var(--cr-accent); color: #fff; }
+.cr-btn[data-tone="primary"]:hover:not(:disabled) { background: var(--cr-accent-hover); }
+.cr-btn[data-tone="secondary"] { border-color: var(--cr-line-strong); background: var(--cr-surface-2); color: var(--cr-text); }
+.cr-btn[data-tone="secondary"]:hover:not(:disabled) { border-color: var(--cr-accent-text); }
+.cr-btn[data-tone="ghost"] { color: var(--cr-muted); }
+.cr-btn[data-tone="ghost"]:hover:not(:disabled) { background: var(--cr-surface-2); color: var(--cr-text); }
+.cr-btn[data-tone="danger"] { border-color: rgb(242 121 130 / 0.4); color: var(--cr-bad); }
+.cr-btn[data-tone="danger"]:hover:not(:disabled) { background: rgb(242 121 130 / 0.1); }
+.cr-btn:disabled { cursor: not-allowed; opacity: 0.55; }
+
+.cr-input {
+  width: 100%; min-height: 2.75rem; border: 1px solid var(--cr-line-strong); border-radius: 0.6rem;
+  background: var(--cr-bg); padding: 0 0.85rem; font-size: 0.9375rem; color: var(--cr-text);
+}
+.cr-input::placeholder { color: var(--cr-faint); }
+.cr-input:focus-visible { border-color: var(--cr-accent-text); outline: 2px solid var(--cr-accent-soft); outline-offset: 0; }
+.cr-input[aria-invalid="true"] { border-color: var(--cr-bad); }
+.cr-input:disabled { cursor: not-allowed; opacity: 0.7; }
+
+.cr-label { font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--cr-faint); }
+
+.cr-nav-link { display: flex; min-height: 2.5rem; align-items: center; gap: 0.75rem; border-radius: 0.6rem; padding: 0 0.75rem; font-size: 0.875rem; font-weight: 500; color: var(--cr-muted); transition: background-color 150ms, color 150ms; }
+.cr-nav-link:hover { background: var(--cr-surface-2); color: var(--cr-text); }
+.cr-nav-link[aria-current="page"] { background: var(--cr-accent-soft); color: var(--cr-text); box-shadow: inset 2px 0 0 var(--cr-accent-text); }
+
+.cr-menu { border: 1px solid var(--cr-line-strong); border-radius: var(--cr-radius); background: var(--cr-surface-2); box-shadow: 0 18px 50px rgb(0 0 0 / 0.55); }
+
+.cr-dialog { margin: auto; width: min(26rem, calc(100vw - 2rem)); border: 1px solid var(--cr-line-strong); border-radius: 1rem; background: var(--cr-surface); color: var(--cr-text); padding: 1.5rem; box-shadow: 0 30px 80px rgb(0 0 0 / 0.6); }
+.cr-dialog::backdrop { background: rgb(4 5 8 / 0.7); }
+.cr-drawer { margin: 0 auto 0 0; height: 100dvh; max-height: 100dvh; width: min(18rem, 86vw); border: 0; border-right: 1px solid var(--cr-line-strong); background: var(--cr-bg); color: var(--cr-text); padding: 0; }
+.cr-drawer::backdrop { background: rgb(4 5 8 / 0.65); }
+
+@media (prefers-reduced-motion: reduce) { .cr * { transition: none !important; animation: none !important; } }

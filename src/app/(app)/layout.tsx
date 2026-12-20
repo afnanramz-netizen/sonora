@@ -20,6 +20,8 @@ import { PlayerChrome } from "@/features/player/components/player-chrome";
 import { SonoraPlayerProvider } from "@/features/player/player-provider";
 import { getSupabasePublicConfig, isSupabaseConfigured } from "@/config/env.public";
 import { getChatConfig } from "@/config/env.server";
+import { AdminAccessProvider } from "@/features/admin/admin-link";
+import { getAdminVisitor } from "@/features/admin/guard";
 import { requireViewer } from "@/lib/auth/session";
 
 /**
@@ -48,7 +50,10 @@ async function SignedInShell({ children }: { children: ReactNode }) {
   const viewer = await requireViewer();
   const { url, publishableKey } = isSupabaseConfigured() ? getSupabasePublicConfig() : { url: "", publishableKey: "" };
   const { maxUploadBytes } = getChatConfig();
+  // Only decides whether the "Control Room" link is drawn. The Control Room checks again itself.
+  const { visitor } = await getAdminVisitor();
   return (
+    <AdminAccessProvider isAdmin={visitor.kind === "admin"}>
     <AuthProvider viewer={viewer}>
       <LiveConfigProvider config={url && publishableKey ? { supabaseUrl: url, publishableKey, viewerId: viewer.profile.id } : null}>
         <ChatProvider maxFileBytes={maxUploadBytes}>
@@ -82,6 +87,7 @@ async function SignedInShell({ children }: { children: ReactNode }) {
         </ChatProvider>
       </LiveConfigProvider>
     </AuthProvider>
+    </AdminAccessProvider>
   );
 }
 

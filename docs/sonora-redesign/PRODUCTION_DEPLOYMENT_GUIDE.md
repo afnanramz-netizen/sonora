@@ -66,7 +66,8 @@ A change of the site's address (your own domain) means changing the Spotify redi
 | 1 to 20 | everything up to Phase 11 | the live site | live (per the documents) |
 | **21** `account_trust` | reports, "download my data", account deletion | Settings pages (they say "not available yet" until it is run) | **not run** |
 | **22** `discover_block_filter` | rooms hosted by someone you blocked no longer appear in Discover or in the universe | Stage 4's real rooms (works without it; the blocked host's room is simply still listed) | **not run** |
-| **23** `members_control_playback` | every member of a room can play, pause and change the song, not only the host and moderators | rooms work without it, with the older rule | **not run** |
+| **23** `members_control_playback` | every member of a room can play, pause and change the song, not only the host and moderators | rooms work without it, with the older rule | live (run 2026-12-20) |
+| **24** `admin_foundation` | the Control Room at `/admin` (see [docs/ADMIN_ROLES_AND_PERMISSIONS.md](../ADMIN_ROLES_AND_PERMISSIONS.md)) | `/admin` only: nobody can enter it until this is run | live (run 2026-12-20) |
 
 Each of 19 to 22 has a matching file in `supabase/rollbacks/`. Make an export of the database first: on the Free plan there is no automatic backup ([docs/BACKUP_AND_RECOVERY.md](../BACKUP_AND_RECOVERY.md)).
 

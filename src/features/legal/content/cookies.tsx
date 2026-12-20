@@ -24,6 +24,7 @@ const storage: readonly Row[] = [
   { name: "sonora-recent-emoji", what: "The emoji you used most recently.", lasts: "Until you clear it." },
   { name: "sonora:recent-searches:v1", what: "Your recent music searches. They stay on this device and are never sent to SONORA.", lasts: "Until you clear them." },
   { name: "sonora:player:volume:v1", what: "Your volume setting.", lasts: "Until you clear it." },
+  { name: "sonora:admin:sidebar", what: "Whether a side menu is folded away.", lasts: "Until you clear it." },
   { name: "sonora:autoplay", what: "Whether a YouTube room plays a suggested song when its queue ends.", lasts: "Until you clear it." },
   { name: "sonora:queue:v1:<your id>", what: "Your personal play queue.", lasts: "Until you clear it." },
   { name: "sonora-demo-room", what: "The choices you made in the sample room on the home page.", lasts: "Until you clear it." },
