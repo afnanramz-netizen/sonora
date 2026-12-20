@@ -1613,3 +1613,109 @@ dialog.sn-drawer[data-closing="true"] > .sn-drawer-panel {
     animation: none !important;
   }
 }
+
+/*
+ * The cursor is a cable (mouse and trackpad only): a quiet edge normally, a cyan one over things you can click.
+ * !important so it also wins over the grab, zoom and pointer utilities. Text fields keep the text cursor and
+ * switched-off controls "not allowed". :where() keeps these rules weak against each other: the later one wins.
+ */
+@media (hover: hover) and (pointer: fine) {
+  html,
+  html * {
+    cursor: url('/cursor/cable.png') 4 4, auto !important;
+  }
+
+  html :where(
+    a[href],
+    button,
+    select,
+    summary,
+    label[for],
+    [role='button'],
+    [role='tab'],
+    [role='switch'],
+    [role='option'],
+    [role='menuitem'],
+    input[type='checkbox'],
+    input[type='radio'],
+    input[type='range'],
+    input[type='submit'],
+    input[type='button'],
+    input[type='file'],
+    .cursor-pointer,
+    .cursor-zoom-in,
+    [style*='cursor: pointer'],
+    [style*='cursor:pointer']
+  ),
+  html :where(a[href], button, summary, label[for], [role='button'], [role='tab'], [role='option'], [role='menuitem']) * {
+    cursor: url('/cursor/cable-link.png') 4 4, pointer !important;
+  }
+
+  /* sharp on high-density screens where the browser can pick a picture per density */
+  @supports (cursor: image-set(url('a.png') 2x) 0 0, auto) {
+    html,
+    html * {
+      cursor: image-set(url('/cursor/cable.png') 1x, url('/cursor/cable@2x.png') 2x) 4 4, auto !important;
+    }
+
+    html :where(
+    a[href],
+    button,
+    select,
+    summary,
+    label[for],
+    [role='button'],
+    [role='tab'],
+    [role='switch'],
+    [role='option'],
+    [role='menuitem'],
+    input[type='checkbox'],
+    input[type='radio'],
+    input[type='range'],
+    input[type='submit'],
+    input[type='button'],
+    input[type='file'],
+    .cursor-pointer,
+    .cursor-zoom-in,
+    [style*='cursor: pointer'],
+    [style*='cursor:pointer']
+    ),
+    html :where(a[href], button, summary, label[for], [role='button'], [role='tab'], [role='option'], [role='menuitem']) * {
+      cursor: image-set(url('/cursor/cable-link.png') 1x, url('/cursor/cable-link@2x.png') 2x) 4 4, pointer !important;
+    }
+  }
+
+  html :where(input:not([type='checkbox'], [type='radio'], [type='range'], [type='submit'], [type='button'], [type='file']), textarea, [contenteditable='true']) {
+    cursor: text !important;
+  }
+
+  html :where(button:disabled, input:disabled, select:disabled, [aria-disabled='true']),
+  html :where(button:disabled, [aria-disabled='true']) * {
+    cursor: not-allowed !important;
+  }
+}
+
+/* Over the 3D world SONORA draws its own pointer (universe-cursor.tsx): the cable takes the place of its dot, ring
+   and trail. The words ("Join room" ...) stay, moved below the cable. */
+.u-cursor-ring,
+.u-cursor-trail {
+  display: none;
+}
+.u-cursor-part > .u-cursor-dot {
+  width: 44px;
+  height: 44px;
+  border-radius: 0;
+  background: url('/cursor/cable.webp') center / contain no-repeat;
+  translate: -3px -4px; /* the plug's tip */
+  transform-origin: 3px 4px;
+  transition:
+    scale 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 0.22s;
+}
+.u-cursor:not([data-state='idle']) .u-cursor-dot {
+  scale: 1.16;
+  filter: drop-shadow(0 0 3px #50deff) drop-shadow(0 0 8px #50deff);
+}
+.u-cursor-label {
+  top: 62px;
+}
