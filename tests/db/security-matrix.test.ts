@@ -48,6 +48,7 @@ const SECRETS = {
 const SECRET_WORDS = Object.values(SECRETS);
 
 const EXPECTED_BROWSER_RIGHTS: string[] = [
+  "admin_roles:SELECT",
   "friendships:SELECT",
   "playlist_tracks:SELECT",
   "playlists:DELETE",

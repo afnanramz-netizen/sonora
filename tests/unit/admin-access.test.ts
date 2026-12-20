@@ -1,0 +1,142 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { NextRequest } from "next/server";
+
+import { ADMIN_HOME, ADMIN_LOGIN, adminLoginUrl, decideAdminAccess, isAdminPath, safeAdminNext } from "@/features/admin/access";
+import { AUDIT_ACTIONS, recordAdminAction, scrubDetails } from "@/features/admin/audit";
+import { ADMIN_SECTIONS, groupsFor, sectionFor } from "@/features/admin/nav";
+import { ADMIN_ROLES, PERMISSIONS, can, isAdminRole } from "@/features/admin/roles";
+
+describe("who may see what", () => {
+  it("knows the five roles and nothing else", () => {
+    expect([...ADMIN_ROLES]).toEqual(["super_admin", "admin", "moderator", "content_manager", "support"]);
+    for (const odd of ["owner", "Admin", "", null, undefined, 1]) expect(isAdminRole(odd)).toBe(false);
+  });
+
+  it("lets only a super admin manage roles, and everyone open the dashboard and their own account", () => {
+    for (const role of ADMIN_ROLES) {
+      expect(can(role, "roles.manage")).toBe(role === "super_admin");
+      expect(can(role, "dashboard.view")).toBe(true);
+      expect(can(role, "settings.account")).toBe(true);
+    }
+    expect(can("super_admin", "system.view")).toBe(true);
+    expect(ADMIN_ROLES.filter((r) => can(r, "moderation.view"))).toEqual(["super_admin", "admin", "moderator"]);
+    expect(Object.values(PERMISSIONS).every((roles) => roles.includes("super_admin" as never))).toBe(true);
+  });
+
+  it("shows each role only its own menu", () => {
+    const hrefs = (role: (typeof ADMIN_ROLES)[number]) => groupsFor(role).flatMap((g) => g.sections.map((s) => s.href));
+    expect(hrefs("super_admin")).toHaveLength(ADMIN_SECTIONS.length);
+    expect(hrefs("support")).toEqual(["/admin/dashboard", "/admin/users", "/admin/rooms", "/admin/settings"]);
+    expect(hrefs("content_manager")).toEqual(["/admin/dashboard", "/admin/music", "/admin/playlists", "/admin/settings"]);
+    expect(sectionFor("/admin/users")).toMatchObject({ group: "Management", section: { label: "Users & Accounts" } });
+    expect(sectionFor("/admin/usersx")).toBeNull();
+  });
+
+  it("has a page file for every section", async () => {
+    const { existsSync } = await import("node:fs");
+    expect(ADMIN_SECTIONS).toHaveLength(12);
+    for (const section of ADMIN_SECTIONS) expect(existsSync(`src/app/admin/(panel)/${section.href.split("/")[2]}/page.tsx`), section.href).toBe(true);
+  });
+});
+
+describe("where a visitor belongs", () => {
+  const decide = (visitor: Parameters<typeof decideAdminAccess>[0]) => decideAdminAccess(visitor, "users.view", "/admin/users");
+
+  it("sends a stranger to the Control Room's own sign-in, remembering the page", () => {
+    expect(decide({ kind: "signed_out" })).toEqual({ allow: false, to: "/admin/login?next=%2Fadmin%2Fusers" });
+  });
+  it("sends a normal member back to SONORA", () => {
+    expect(decide({ kind: "not_admin" })).toEqual({ allow: false, to: "/dashboard" });
+  });
+  it("lets nobody in while the database is not set up", () => {
+    expect(decide({ kind: "not_set_up" })).toEqual({ allow: false, to: ADMIN_LOGIN });
+  });
+  it("lets a role in only where it may go", () => {
+    expect(decide({ kind: "admin", role: "support" })).toEqual({ allow: true });
+    expect(decide({ kind: "admin", role: "moderator" })).toEqual({ allow: false, to: ADMIN_HOME });
+  });
+
+  it("only ever returns to a page inside the Control Room", () => {
+    for (const bad of ["https://evil.example/admin", "//evil.example", "/dashboard", "/admin/login", "/admin", "/administrator", "/admin\\..\\x", 7, undefined]) {
+      expect(safeAdminNext(bad), String(bad)).toBe(ADMIN_HOME);
+    }
+    expect(safeAdminNext("/admin/users?page=2")).toBe("/admin/users?page=2");
+    expect(adminLoginUrl("/admin/dashboard")).toBe(ADMIN_LOGIN);
+    expect(isAdminPath("/administrator")).toBe(false);
+  });
+});
+
+describe("the audit log never takes secrets, and never breaks the action", () => {
+  it("drops secret-looking fields at any depth", () => {
+    expect(scrubDetails({ reason: "spam", password: "x", nested: { access_token: "y", ok: [{ Cookie: "z", n: 1 }] } })).toEqual({ reason: "spam", nested: { ok: [{ n: 1 }] } });
+  });
+  it("sends the scrubbed entry, and reports failure without throwing", async () => {
+    const calls: unknown[] = [];
+    const fine = { rpc: async (name: string, args: unknown) => (calls.push([name, args]), { error: null }) };
+    expect(await recordAdminAction(fine, { action: "room.closed", targetType: "room", targetId: "1", details: { token: "t", why: "w" } })).toBe(true);
+    expect(calls).toEqual([["admin_log_action", { p_action: "room.closed", p_target_type: "room", p_target_id: "1", p_details: { why: "w" } }]]);
+    expect(await recordAdminAction({ rpc: async () => ({ error: { code: "42501" } }) }, { action: "admin.sign_in" })).toBe(false);
+    expect(await recordAdminAction({ rpc: () => Promise.reject(new Error("offline")) }, { action: "admin.sign_out" })).toBe(false);
+  });
+  it("names the actions later stages must record", () => {
+    for (const action of ["account.suspended", "account.restored", "room.closed", "content.removed", "admin.role_changed", "moderation.decided"]) expect(AUDIT_ACTIONS).toContain(action);
+  });
+});
+
+/* ---- the gate in front of every page (src/proxy.ts) ----------------------- */
+
+const session = { sub: null as string | null, role: null as string | null, rpcError: false, asked: 0 };
+vi.mock("@supabase/ssr", () => ({
+  createServerClient: () => ({
+    auth: { getClaims: async () => ({ data: session.sub ? { claims: { sub: session.sub } } : null }) },
+    rpc: async () => {
+      session.asked += 1;
+      return session.rpcError ? { data: null, error: { code: "PGRST202" } } : { data: session.role, error: null };
+    },
+  }),
+}));
+vi.mock("@/config/env.public", async (original) => ({
+  ...(await original<typeof import("@/config/env.public")>()),
+  isSupabaseConfigured: () => true,
+  getSupabasePublicConfig: () => ({ url: "http://127.0.0.1:1", publishableKey: "k" }),
+}));
+
+describe("the proxy guards /admin before a page is drawn", () => {
+  const visit = async (path: string) => {
+    const { updateSession } = await import("@/lib/supabase/proxy");
+    const response = await updateSession(new NextRequest(`http://localhost:3000${path}`));
+    const to = response.headers.get("location");
+    return to ? new URL(to).pathname + new URL(to).search : "through";
+  };
+  beforeEach(() => Object.assign(session, { sub: null, role: null, rpcError: false, asked: 0 }));
+
+  it("turns a visitor to the admin sign-in, and leaves that page open", async () => {
+    expect(await visit("/admin")).toBe("/admin/login");
+    expect(await visit("/admin/users")).toBe("/admin/login?next=%2Fadmin%2Fusers");
+    expect(await visit("/admin/login")).toBe("through");
+  });
+  it("turns a signed-in member without a role away to SONORA", async () => {
+    session.sub = "member";
+    expect(await visit("/admin/dashboard")).toBe("/dashboard");
+    expect(await visit("/admin/settings")).toBe("/dashboard");
+  });
+  it("lets an administrator through, and asks the database each time", async () => {
+    Object.assign(session, { sub: "boss", role: "super_admin" });
+    expect(await visit("/admin/dashboard")).toBe("through");
+    expect(await visit("/admin/system")).toBe("through");
+    expect(session.asked).toBe(2);
+  });
+  it("lets nobody in when the database cannot answer", async () => {
+    Object.assign(session, { sub: "boss", rpcError: true });
+    expect(await visit("/admin/dashboard")).toBe("/admin/login");
+    expect(decideAdminAccess({ kind: "not_set_up" }, "dashboard.view", "/admin/dashboard").allow).toBe(false);
+  });
+  it("leaves the rest of SONORA as it was, without asking about roles", async () => {
+    expect(await visit("/")).toBe("through");
+    expect(await visit("/dashboard")).toBe("/login?next=%2Fdashboard");
+    session.sub = "member";
+    expect(await visit("/dashboard")).toBe("through");
+    expect(await visit("/login")).toBe("/dashboard");
+    expect(session.asked).toBe(0);
+  });
+});

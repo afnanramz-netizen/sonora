@@ -21,6 +21,7 @@ import { hueFromId } from "@/lib/profiles/profile";
 import { cn } from "@/lib/utils/cn";
 
 import { NotificationsMenu } from "./notifications-menu";
+import { AdminLink } from "@/features/admin/admin-link";
 
 /**
  * Top bar of the signed-in area: a reminder that the sample rooms are
@@ -96,6 +97,7 @@ export function AppTopbar() {
               </Link>
             );
           })}
+          <AdminLink onClick={() => setMenuOpen(false)} className="flex h-13 items-center gap-4 rounded-card px-4 text-base font-semibold text-ink-muted transition-colors hover:bg-ink/5 hover:text-ink" iconClassName="size-5" />
         </nav>
         <div className="mt-auto space-y-3 pt-6">
           <div className="flex items-center justify-between rounded-card border border-border px-4 py-2">

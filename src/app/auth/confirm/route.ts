@@ -19,7 +19,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
  * /auth/callback, which needs the browser that asked for the email). That needs
  * the email templates in docs/SUPABASE_SETUP.md.
  */
-const ALLOWED_TYPES: readonly EmailOtpType[] = ["signup", "email", "recovery"];
+const ALLOWED_TYPES: readonly EmailOtpType[] = ["signup", "email", "recovery", "email_change"];
 
 export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl;

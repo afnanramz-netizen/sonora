@@ -8,6 +8,8 @@ import {
   applyCookiePolicy,
   shouldUseSecureCookies,
 } from "@/lib/auth/cookie-policy";
+import { ADMIN_LOGIN, adminLoginUrl, isAdminPath } from "@/features/admin/access";
+import { isAdminRole } from "@/features/admin/roles";
 import { DEFAULT_SIGNED_IN_PATH, loginUrlWithNext } from "@/lib/auth/redirect";
 import { isGuestOnlyPath, isProtectedPath } from "@/lib/auth/routes";
 
@@ -28,6 +30,8 @@ function redirectTo(request: NextRequest, path: string, source?: NextResponse) {
  *     just read, so a forged cookie is rejected.
  *  3. Sends visitors without a login away from protected pages, and signed-in
  *     visitors away from the sign-in pages.
+ *  4. Keeps the Control Room (/admin) for administrators: a visitor goes to its
+ *     own sign-in page, and a signed-in member without a role back to SONORA.
  *
  * This is the FIRST check, not the only one: pages and Server Actions check the
  * user again on the server (see src/lib/auth/session.ts).
@@ -38,7 +42,10 @@ function redirectTo(request: NextRequest, path: string, source?: NextResponse) {
 export async function updateSession(request: NextRequest): Promise<NextResponse> {
   const pathname = request.nextUrl.pathname;
 
+  const adminPage = isAdminPath(pathname) && pathname !== ADMIN_LOGIN;
+
   if (!isSupabaseConfigured()) {
+    if (adminPage) return redirectTo(request, ADMIN_LOGIN);
     if (isProtectedPath(pathname)) {
       return redirectTo(request, loginUrlWithNext(`${pathname}${request.nextUrl.search}`));
     }
@@ -83,6 +90,15 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
       loginUrlWithNext(`${pathname}${request.nextUrl.search}`),
       response,
     );
+  }
+
+  if (adminPage) {
+    if (!signedIn) return redirectTo(request, adminLoginUrl(`${pathname}${request.nextUrl.search}`), response);
+    // Asked of the database each time. If it cannot answer, nobody goes in: the sign-in page says why.
+    const { data: role, error } = await supabase.rpc("admin_my_role");
+    if (error) return redirectTo(request, ADMIN_LOGIN, response);
+    if (!isAdminRole(role)) return redirectTo(request, DEFAULT_SIGNED_IN_PATH, response);
+    response.headers.set("Cache-Control", "private, no-store");
   }
 
   if (signedIn && isGuestOnlyPath(pathname)) {
