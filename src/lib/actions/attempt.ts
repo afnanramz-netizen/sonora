@@ -24,3 +24,20 @@ export async function attempt<T>(run: () => Promise<ActionResult<T>>): Promise<A
     return { ok: false, error: { code: "unavailable", message: UNREACHABLE_MESSAGE } };
   }
 }
+
+/** What a member is told when SONORA's server has not answered in time. */
+export const SLOW_MESSAGE = "SONORA's server did not answer in time. Check your connection and try again.";
+
+/**
+ * The same as `attempt`, for a button that stays disabled until the answer arrives: a request can also just hang
+ * (a phone moving between networks, or put to sleep), and then nothing is ever thrown. After `timeoutMs` this
+ * answers for it. The request is not cancelled; if it gets through later, the page hears of it the usual way.
+ */
+export function attemptWithin<T>(timeoutMs: number, run: () => Promise<ActionResult<T>>): Promise<ActionResult<T>> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => resolve({ ok: false, error: { code: "unavailable", message: SLOW_MESSAGE } }), timeoutMs);
+    attempt(run)
+      .then(resolve, reject)
+      .finally(() => clearTimeout(timer));
+  });
+}

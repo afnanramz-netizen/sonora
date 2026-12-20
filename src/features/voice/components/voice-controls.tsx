@@ -1,6 +1,6 @@
 "use client";
 
-import { Mic, MicOff, PhoneOff, Volume1, Volume2, VolumeX } from "lucide-react";
+import { Mic, MicOff, PhoneOff, Video, VideoOff, Volume1, Volume2, VolumeX } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
@@ -16,6 +16,7 @@ export function VoiceControls({
   onEnableMic,
   onVolume,
   onLeave,
+  onCamera,
 }: {
   voice: VoiceSnapshot;
   onMute: (muted: boolean) => void;
@@ -23,6 +24,7 @@ export function VoiceControls({
   onEnableMic: () => void;
   onVolume: (volume: number) => void;
   onLeave: () => void;
+  onCamera: (on: boolean) => void;
 }) {
   const { mic, listenOnly, outputVolume } = voice;
   const VolumeIcon = outputVolume === 0 ? VolumeX : outputVolume < 0.5 ? Volume1 : Volume2;
@@ -46,10 +48,20 @@ export function VoiceControls({
           </IconButton>
         )}
         {!listenOnly ? <span className="text-xs font-medium text-ink-muted">{mic.muted ? "You are muted" : "You are live"}</span> : <span className="text-xs text-ink-muted">Listening only</span>}
+        <Button size="sm" variant={voice.camera.state === "on" ? "primary" : "secondary"} disabled={voice.camera.state === "starting"} onClick={() => onCamera(voice.camera.state !== "on")}>
+          {voice.camera.state === "on" ? <Video className="size-4" aria-hidden="true" /> : <VideoOff className="size-4" aria-hidden="true" />}
+          {voice.camera.state === "on" ? "Turn camera off" : voice.camera.state === "starting" ? "Starting camera…" : "Turn camera on"}
+        </Button>
         <Button size="sm" variant="danger" className="ml-auto" onClick={onLeave}>
           <PhoneOff className="size-4" aria-hidden="true" /> Leave voice
         </Button>
       </div>
+
+      {voice.camera.message ? (
+        <p role="alert" className="text-xs leading-5 text-danger">
+          <span className="font-semibold">{voice.camera.message.title}.</span> {voice.camera.message.hint}
+        </p>
+      ) : null}
 
       {mic.devices.length > 1 && !listenOnly ? (
         <label className="block">

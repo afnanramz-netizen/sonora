@@ -3,17 +3,20 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { recordPlay } from "@/features/library/record-play";
-import { playbackCommandAction } from "@/features/live-rooms/actions";
+import { autoplayNextAction, playbackCommandAction } from "@/features/live-rooms/actions";
+import { loadUpNext, readAutoplay } from "@/features/live-rooms/up-next-client";
 import {
   loadYouTubeApi,
   playerStatusFromCode,
   youtubeErrorMessage,
   type YouTubePlayer,
 } from "@/features/live-rooms/youtube-api";
+import { attempt, attemptWithin } from "@/lib/actions/attempt";
 import { planFollow, type FollowAction, type PlayerStatus } from "@/lib/music/sources/follow";
 import type { RoomCommand } from "@/lib/music/sources/playback-commands";
 import { toSyncedState } from "@/lib/rooms/mappers";
-import type { LivePlayback } from "@/lib/rooms/types";
+import { afterSongEnds } from "@/lib/music/sources/after-song";
+import type { LivePlayback, LiveQueueItem } from "@/lib/rooms/types";
 
 import type { RoomVideoActions, RoomVideoState, RoomVideoView } from "./store";
 
@@ -22,6 +25,10 @@ const ACTION_COOLDOWN_MS = 1500;
 /** If the room is playing but this player has not started after this long, ask the member to press play. */
 const AUTOPLAY_HINT_MS = 4000;
 const TICK_MS = 1000;
+/** The longest a room button stays greyed out waiting for the server. */
+const COMMAND_TIMEOUT_MS = 12_000;
+/** After starting the next song ahead of the room, how long the player waits for the room to catch up. */
+const AHEAD_MS = 6000;
 /** The volume a member starts with in a room. It only affects this browser. */
 const DEFAULT_ROOM_VOLUME = 80;
 
@@ -32,6 +39,7 @@ interface Latest {
   clockReady: boolean;
   canControl: boolean;
   serverNow: () => number;
+  queue: readonly LiveQueueItem[];
 }
 
 export interface RoomYouTubeInput {
@@ -41,6 +49,8 @@ export interface RoomYouTubeInput {
   /** The element YouTube's player is built inside (it lives in the app shell, not in the room page). */
   box: HTMLElement | null;
   playback: LivePlayback | null;
+  /** The room's queue: what comes after the song that ends. */
+  queue: readonly LiveQueueItem[];
   canControl: boolean;
   clockReady: boolean;
   serverNow: () => number;
@@ -61,13 +71,18 @@ export interface RoomYouTubeInput {
  * time this pauses a video for visibility is when the whole browser tab is hidden.
  */
 export function useRoomYouTube(input: RoomYouTubeInput): RoomVideoView {
-  const { roomId, enabled, box, playback, canControl, clockReady, serverNow, applyPlayback, refetch, suspended = false } = input;
+  const { roomId, enabled, box, playback, queue, canControl, clockReady, serverNow, applyPlayback, refetch, suspended = false } = input;
 
   const playerRef = useRef<YouTubePlayer | null>(null);
   const readyRef = useRef(false);
   const loadedIdRef = useRef<string | null>(null);
   const lastActionAtRef = useRef(0);
   const waitingSinceRef = useRef<number | null>(null);
+  /** Set when this player started the next song before the room's state says so. */
+  const aheadRef = useRef<{ revision: number; until: number } | null>(null);
+  const seenRevisionRef = useRef<number | null>(null);
+  /** True between one song ending and the next starting, so the window does not vanish in between. */
+  const [advancing, setAdvancing] = useState(false);
 
   const [following, setFollowing] = useState(false);
   const [tabVisible, setTabVisible] = useState(true);
@@ -86,9 +101,9 @@ export function useRoomYouTube(input: RoomYouTubeInput): RoomVideoView {
   /** The id of the video the player has been given. State (not only a ref) because the window shows or hides with it. */
   const [loadedId, setLoadedId] = useState<string | null>(null);
 
-  const latest = useRef<Latest>({ playback, following, visible, clockReady, canControl, serverNow });
+  const latest = useRef<Latest>({ playback, following, visible, clockReady, canControl, serverNow, queue });
   useEffect(() => {
-    latest.current = { playback, following, visible, clockReady, canControl, serverNow };
+    latest.current = { playback, following, visible, clockReady, canControl, serverNow, queue };
   });
 
   /* ---- Acting on the member's own player ---- */
@@ -132,6 +147,15 @@ export function useRoomYouTube(input: RoomYouTubeInput): RoomVideoView {
       return;
     }
     if (!l.following || !l.playback || !l.clockReady) return;
+    // This player is a step ahead (it started the next song itself): do not pull it back to the old one.
+    const ahead = aheadRef.current;
+    if (ahead && l.playback.revision === ahead.revision && now < ahead.until) return;
+    aheadRef.current = null;
+    // A change in the room is acted on at once; the pause between actions is only for repeating one.
+    if (seenRevisionRef.current !== l.playback.revision) {
+      seenRevisionRef.current = l.playback.revision;
+      lastActionAtRef.current = 0;
+    }
     if (now - lastActionAtRef.current < ACTION_COOLDOWN_MS) return;
 
     const duration = player.getDuration();
@@ -183,12 +207,77 @@ export function useRoomYouTube(input: RoomYouTubeInput): RoomVideoView {
     async (itemId: string) => {
       const pb = latest.current.playback;
       if (!pb) return;
-      const result = await playbackCommandAction({ roomId, expectedRevision: pb.revision, command: { type: "advance", itemId } });
+      const result = await attempt(() => playbackCommandAction({ roomId, expectedRevision: pb.revision, command: { type: "advance", itemId } }));
       if (result.ok) applyPlayback(result.data.playback);
       else void refetch(); // someone else got there first: take their state
     },
     [roomId, applyPlayback, refetch],
   );
+
+  /**
+   * A song finished on this player: what happens next. A member who may control
+   * the room moves the room on, starting the next video here at once so there is
+   * no wait for the server. With nothing left in the queue, a suggested song is
+   * added (if autoplay is on). Watching on your own moves on only for you.
+   */
+  const songEnded = useCallback(async () => {
+    const endedVideo = loadedIdRef.current;
+    if (!endedVideo) return;
+    const l = latest.current;
+    const roomSong = l.following && l.playback?.providerItemId === endedVideo ? l.playback : null;
+    // Following without the right to control: whoever controls the room moves it on.
+    if (roomSong && !l.canControl) return;
+    if (l.following && !roomSong) return;
+
+    const playHere = (videoId: string) => {
+      lastActionAtRef.current = Date.now();
+      act({ type: "load", videoId, startMs: 0, autoplay: true });
+    };
+    const suggestion = async () => {
+      if (!readAutoplay()) return null;
+      const queued = new Set(latest.current.queue.map((item) => item.providerItemId));
+      const list = await loadUpNext(endedVideo).catch(() => []);
+      return list.find((track) => !queued.has(track.providerId))?.providerId ?? null;
+    };
+
+    setAdvancing(true);
+    const plan = afterSongEnds({
+      queue: l.queue,
+      endedItemId: roomSong?.queueItemId ?? l.queue.find((item) => item.providerItemId === endedVideo)?.id ?? null,
+      // Repeat belongs to the room, so it does not apply to someone watching on their own.
+      repeatMode: roomSong ? roomSong.repeatMode : "off",
+    });
+
+    if (!roomSong) {
+      const videoId = plan.kind === "play" ? plan.item.providerItemId : await suggestion();
+      if (videoId && !latest.current.following && loadedIdRef.current === endedVideo) playHere(videoId);
+      else setAdvancing(false);
+      return;
+    }
+
+    const itemId = roomSong.queueItemId;
+    if (!itemId) return setAdvancing(false);
+    if (plan.kind === "play") {
+      aheadRef.current = { revision: roomSong.revision, until: Date.now() + AHEAD_MS };
+      playHere(plan.item.providerItemId);
+      return sendAdvance(itemId);
+    }
+    const videoId = await suggestion();
+    const now = latest.current.playback;
+    // The room may have moved while suggestions were being fetched.
+    if (!now || now.revision !== roomSong.revision) return setAdvancing(false);
+    if (!videoId) {
+      setAdvancing(false);
+      return sendAdvance(itemId);
+    }
+    aheadRef.current = { revision: roomSong.revision, until: Date.now() + AHEAD_MS };
+    playHere(videoId);
+    const result = await attempt(() => autoplayNextAction({ roomId, expectedRevision: roomSong.revision, endedItemId: itemId, videoId }));
+    aheadRef.current = null;
+    if (result.ok) applyPlayback(result.data.playback);
+    // Either way, read the room again: the queue may have gained the new song.
+    void refetch();
+  }, [act, sendAdvance, roomId, applyPlayback, refetch]);
 
   useEffect(() => {
     if (!enabled || !box) return;
@@ -218,6 +307,7 @@ export function useRoomYouTube(input: RoomYouTubeInput): RoomVideoView {
             onStateChange: (event) => {
               const status = playerStatusFromCode(event.data);
               setPlayerStatus(status);
+              if (status === "playing" || status === "buffering") setAdvancing(false);
               const length = playerRef.current?.getDuration();
               const videoId = loadedIdRef.current;
               if (length && length > 0 && videoId) setPlayerLength({ videoId, ms: length * 1000 });
@@ -227,18 +317,7 @@ export function useRoomYouTube(input: RoomYouTubeInput): RoomVideoView {
                 // For the member's "Recently played" (ignores a resume of the same video).
                 if (loadedIdRef.current) recordPlay({ provider: "youtube", providerId: loadedIdRef.current });
               }
-              // The host's player reaching the end moves the whole room on.
-              const l = latest.current;
-              if (
-                status === "ended" &&
-                l.canControl &&
-                l.following &&
-                l.playback?.providerItemId &&
-                l.playback.queueItemId &&
-                l.playback.providerItemId === loadedIdRef.current
-              ) {
-                void sendAdvance(l.playback.queueItemId);
-              }
+              if (status === "ended") void songEnded();
             },
             onError: (event) => setVideoError({ message: youtubeErrorMessage(event.data), videoId: loadedIdRef.current }),
             onAutoplayBlocked: () => setNeedsPress(true),
@@ -260,7 +339,7 @@ export function useRoomYouTube(input: RoomYouTubeInput): RoomVideoView {
       playerRef.current = null;
       holder.replaceChildren();
     };
-  }, [enabled, box, sendAdvance]);
+  }, [enabled, box, songEnded]);
 
   /* ---- Only a hidden browser tab pauses the video: the window is always on screen otherwise ---- */
 
@@ -297,8 +376,10 @@ export function useRoomYouTube(input: RoomYouTubeInput): RoomVideoView {
       if (!pb) return;
       setBusy(true);
       setNotice(null);
-      const result = await playbackCommandAction({ roomId, expectedRevision: pb.revision, command });
-      setBusy(false);
+      // `busy` greys out the room's buttons, so it must always come off again: whatever the connection does.
+      const result = await attemptWithin(COMMAND_TIMEOUT_MS, () =>
+        playbackCommandAction({ roomId, expectedRevision: pb.revision, command }),
+      ).finally(() => setBusy(false));
       if (result.ok) {
         applyPlayback(result.data.playback);
         // Pressing a room control is also a choice to have this player do the same.
@@ -327,6 +408,8 @@ export function useRoomYouTube(input: RoomYouTubeInput): RoomVideoView {
     waitingSinceRef.current = null;
     setLoadedId(null);
     setFollowing(false);
+    setAdvancing(false);
+    aheadRef.current = null;
     setVideoError(null);
     setNeedsPress(false);
     setNotice(null);
@@ -338,7 +421,7 @@ export function useRoomYouTube(input: RoomYouTubeInput): RoomVideoView {
     [setFollowingAndClear, watchOnMyOwn, send, close],
   );
 
-  const hasVideo = loadedId !== null && playerStatus !== "ended";
+  const hasVideo = loadedId !== null && (playerStatus !== "ended" || advancing);
 
   const state = useMemo<RoomVideoState>(
     () => ({ following, playerReady, playerStatus, loadError, videoError, needsPress, notice, busy, volume, muted, playerLength, hasVideo }),

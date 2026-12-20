@@ -30,6 +30,14 @@ export const addQueueItemSchema = z.object({
 
 export const removeQueueItemSchema = z.object({ roomId: uuidSchema, itemId: uuidSchema });
 
+/** The queue ran out: add this video and keep playing. `endedItemId` is the song that just finished. */
+export const autoplayNextSchema = z.object({
+  roomId: uuidSchema,
+  expectedRevision: z.number().int().min(0),
+  endedItemId: uuidSchema,
+  videoId: z.string().regex(/^[A-Za-z0-9_-]{11}$/),
+});
+
 /** Put one song after another (or first, when afterItemId is null). */
 export const moveQueueItemSchema = z.object({
   roomId: uuidSchema,

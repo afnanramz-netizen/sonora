@@ -120,6 +120,8 @@ export interface RoomSnapshot {
   readonly inviteCode: string | null;
   /** The server's clock when this was read, in epoch ms. */
   readonly serverNowMs: number;
+  /** Every member may change what plays (true once migration 23 is run; before that, the host and moderators only). */
+  readonly membersCanControl?: boolean;
 }
 
 /** A person who runs a public room: the host, or a moderator. */

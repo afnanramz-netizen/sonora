@@ -27,6 +27,7 @@ import { fail, ok } from "@/lib/utils/result";
 import { parseInput } from "@/lib/validation/parse";
 import {
   addQueueItemSchema,
+  autoplayNextSchema,
   createLiveRoomSchema,
   joinByCodeSchema,
   moveQueueItemSchema,
@@ -351,7 +352,9 @@ export async function playbackCommandAction(input: unknown): Promise<ActionResul
   }
   const role = toRole(membership.data.role);
   if (role !== "host" && role !== "co_host") {
-    return fail("forbidden", "Only the host can control playback for the room.");
+    // Every member may, once migration 23 is run (the function exists only then; the database enforces it either way).
+    const open = await supabase.rpc("members_can_control_playback");
+    if (open.error || open.data !== true) return fail("forbidden", "Only the host can control playback for the room.");
   }
 
   const current = toLivePlayback(stateRow.data);
@@ -395,4 +398,46 @@ export async function playbackCommandAction(input: unknown): Promise<ActionResul
   if (error) return roomFailure(error, "That could not be applied. Try again in a moment.");
   if (!data) return fail("conflict", "The room changed while you were pressing that. It has been refreshed.");
   return ok({ playback: toLivePlayback(data) });
+}
+
+/**
+ * Autoplay: the queue ran out, so add a suggested song and play it. Several
+ * players can see the same song end at once; only the first change of that
+ * revision wins, and a song added for a losing one is taken back out.
+ */
+export async function autoplayNextAction(input: unknown): Promise<ActionResult<{ playback: LivePlayback }>> {
+  const auth = await requireUser();
+  if ("failure" in auth) return auth.failure;
+  const parsed = parseInput(autoplayNextSchema, input);
+  if (!parsed.ok) return parsed;
+  const { roomId, expectedRevision, endedItemId, videoId } = parsed.data;
+
+  const supabase = await createSupabaseServerClient();
+  const [room, stateRow, last] = await Promise.all([
+    supabase.from("rooms").select("music_source").eq("id", roomId).maybeSingle<{ music_source: string }>(),
+    supabase.from("room_playback_state").select(PLAYBACK_COLUMNS).eq("room_id", roomId).maybeSingle<PlaybackRow>(),
+    supabase
+      .from("room_queue_items")
+      .select(QUEUE_COLUMNS)
+      .eq("room_id", roomId)
+      .order("sort_key", { ascending: false })
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .limit(1),
+  ]);
+  if (!room.data || !stateRow.data) return fail("not_found", "That room does not exist, or you are not in it.");
+  if (toSource(room.data.music_source) !== "youtube") return fail("validation_failed", "Autoplay works in YouTube rooms.");
+
+  const current = toLivePlayback(stateRow.data);
+  // Someone else has moved the room on, or a song was added after this one: nothing to do here.
+  const lastItem = ((last.data ?? []) as QueueRow[]).map(toQueueItem)[0];
+  if (current.revision !== expectedRevision || current.queueItemId !== endedItemId || lastItem?.id !== endedItemId) {
+    return playbackCommandAction({ roomId, expectedRevision, command: { type: "advance", itemId: endedItemId } });
+  }
+
+  const added = await addQueueItemAction({ roomId, input: videoId, label: null });
+  if (!added.ok) return added;
+  const played = await playbackCommandAction({ roomId, expectedRevision, command: { type: "load", itemId: added.data.itemId } });
+  if (!played.ok) await removeQueueItemAction({ roomId, itemId: added.data.itemId });
+  return played;
 }

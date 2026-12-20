@@ -75,6 +75,7 @@ async function RoomLoader({ params, searchParams }: RoomPageProps) {
 
   return (
     <LiveRoomView
+      openSettings={first(query.settings) === "1"}
       initial={access.snapshot}
       live={{ supabaseUrl: url, publishableKey }}
       spotifyConfigured={getSpotifyConfig() !== null}

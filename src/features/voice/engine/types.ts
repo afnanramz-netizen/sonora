@@ -89,6 +89,16 @@ export interface VoiceParticipantView {
   readonly mutedByMe: boolean;
   /** Connection tries used so far (0 when healthy). */
   readonly attempts: number;
+  /** Their camera picture, while their camera is on (mine for me). Null otherwise. */
+  readonly video: MediaStream | null;
+}
+
+export type CameraState = "off" | "starting" | "on";
+
+export interface CameraInfo {
+  readonly state: CameraState;
+  /** Plain words when the camera could not be used. */
+  readonly message: { readonly title: string; readonly hint: string } | null;
 }
 
 export interface VoiceError {
@@ -102,6 +112,7 @@ export interface VoiceSnapshot {
   /** Something that ended voice or changed it without being an error (shown once). */
   readonly notice: string | null;
   readonly mic: MicInfo;
+  readonly camera: CameraInfo;
   readonly listenOnly: boolean;
   readonly participants: readonly VoiceParticipantView[];
   readonly summary: VoiceConnectionSummary;

@@ -30,7 +30,7 @@ export const D = "00000000-0000-4000-8000-00000000000d";
 let trackCounter = 0;
 
 export class FakeTrack {
-  readonly kind = "audio";
+  kind: "audio" | "video" = "audio";
   readonly id = `track-${(trackCounter += 1)}`;
   enabled = true;
   readyState: "live" | "ended" = "live";
@@ -58,7 +58,10 @@ export class FakeStream {
     return this.tracks;
   }
   getAudioTracks() {
-    return this.tracks;
+    return this.tracks.filter((track) => track.kind === "audio");
+  }
+  getVideoTracks() {
+    return this.tracks.filter((track) => track.kind === "video");
   }
 }
 
@@ -96,6 +99,12 @@ export function createFakeMicrophone(): FakeMicrophone {
         await waiting;
       }
       if (failure) throw { name: failure };
+      if (!constraints.audio && constraints.video) {
+        const camera = new FakeTrack("camera");
+        camera.kind = "video";
+        tracks.push(camera);
+        return new FakeStream([camera]) as unknown as MediaStream;
+      }
       const audio = constraints.audio as MediaTrackConstraints;
       const exact = (audio.deviceId as ConstrainDOMStringParameters | undefined)?.exact;
       const track = new FakeTrack(typeof exact === "string" ? exact : "default-mic");
@@ -106,6 +115,21 @@ export function createFakeMicrophone(): FakeMicrophone {
 }
 
 /* ------------------------------------------------------------ peer connections */
+
+/** The data channel that says "my camera is on". Messages reach the other end once the network is up. */
+export class FakeDataChannel {
+  readyState: "connecting" | "open" | "closed" = "connecting";
+  onopen: (() => void) | null = null;
+  onmessage: ((event: { data: unknown }) => void) | null = null;
+  other: FakeDataChannel | null = null;
+  send(data: unknown) {
+    this.other?.onmessage?.({ data });
+  }
+  open(other: FakeDataChannel) {
+    this.other = other;
+    this.readyState = "open";
+  }
+}
 
 interface FakeSender {
   track: FakeTrack | null;
@@ -175,6 +199,13 @@ export class FakePeerConnection {
   getTransceivers() {
     return this.transceivers;
   }
+  channel: FakeDataChannel | null = null;
+  createDataChannel(label: string, options: { negotiated: boolean; id: number }) {
+    void label;
+    void options;
+    this.channel = new FakeDataChannel();
+    return this.channel;
+  }
   async createOffer(options?: { iceRestart?: boolean }) {
     this.counter += 1;
     const sdp = `offer from ${this.owner} #${this.counter}${options?.iceRestart ? " restart" : ""}`;
@@ -202,6 +233,7 @@ export class FakePeerConnection {
     if (description.type === "offer" && this.transceivers.length === 0) {
       // Applying an offer creates the receiving end (receive-only until we say otherwise).
       this.transceivers.push({ direction: "recvonly", sender: createSender(), receiver: { track: { kind: "audio" } } });
+      this.transceivers.push({ direction: "recvonly", sender: createSender(), receiver: { track: { kind: "video" } } });
     }
   }
   async addIceCandidate(candidate: RTCIceCandidateInit) {
@@ -235,6 +267,8 @@ export class FakePeerConnection {
 
 export class FakeNetwork {
   readonly all: FakePeerConnection[] = [];
+  /** Also deliver a camera track when a pair comes up (the tests that use it provide a MediaStream). */
+  withVideo = false;
 
   /** A factory for one person's engine. */
   factoryFor(owner: string) {
@@ -262,6 +296,13 @@ export class FakeNetwork {
       if (!other) continue;
       pc.bringUp(new FakeStream([new FakeTrack()]));
       other.bringUp(new FakeStream([new FakeTrack()]));
+      if (this.withVideo) for (const end of [pc, other]) end.ontrack?.({ track: { kind: "video" }, streams: [] });
+      if (pc.channel && other.channel) {
+        pc.channel.open(other.channel);
+        other.channel.open(pc.channel);
+        pc.channel.onopen?.();
+        other.channel.onopen?.();
+      }
     }
   }
 }

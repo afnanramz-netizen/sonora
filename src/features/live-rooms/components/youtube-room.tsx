@@ -19,6 +19,7 @@ import type { LiveQueueItem, LivePlayback, LiveRoomMember } from "@/lib/rooms/ty
 
 import { NowPlayingCard } from "./now-playing-card";
 import { QueuePanel } from "./queue-panel";
+import { UpNextCard } from "./up-next-card";
 
 /** The default volume a member starts with in a room (the real one lives in the player). */
 const DEFAULT_ROOM_VOLUME = 80;
@@ -61,6 +62,7 @@ export function YouTubeRoom({
   members,
   details,
   canControl,
+  canManage,
   clockReady,
   serverNow,
   refetch,
@@ -74,7 +76,10 @@ export function YouTubeRoom({
   members: readonly LiveRoomMember[];
   /** Titles and covers read live from YouTube (never saved), by video id. */
   details: Readonly<Record<string, ResolvedTrack>>;
+  /** May change what plays. */
   canControl: boolean;
+  /** May remove other people's songs and reorder the queue (the host and moderators). */
+  canManage: boolean;
   clockReady: boolean;
   serverNow: () => number;
   refetch: () => Promise<boolean>;
@@ -214,13 +219,23 @@ export function YouTubeRoom({
         onCommand={send}
       />
 
+      <UpNextCard
+        roomId={roomId}
+        videoId={playback?.providerItemId ?? queue[queue.length - 1]?.providerItemId ?? null}
+        queuedIds={new Set(queue.map((item) => item.providerItemId))}
+        canControl={canControl}
+        busy={busy}
+        onPlayNow={(itemId) => send({ type: "load", itemId })}
+        onChanged={() => void refetch()}
+      />
+
       <QueuePanel
         roomId={roomId}
         source="youtube"
         items={queue}
         viewerId={viewerId}
         members={members}
-        canManage={canControl}
+        canManage={canManage}
         currentItemId={playback?.queueItemId ?? null}
         onChanged={() => void refetch()}
         renderItem={(item) => {

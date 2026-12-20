@@ -28,8 +28,8 @@ export const showcaseFeatures: readonly Feature[] = [
     id: "listening",
     eyebrow: "Shared listening",
     title: "One queue, listened to together",
-    body: "Everyone in the room adds songs to a shared queue, and the host and moderators press play. In a YouTube room, each person who follows the host hears the same song at the same moment. In a Spotify room everyone plays the queue on their own Premium account.",
-    points: ["A shared queue the whole room can add to", "Host and moderator playback controls", "YouTube rooms: follow the host with one switch"],
+    body: "Everyone in the room adds songs to a shared queue. In a YouTube room, each person who follows the host hears the same song at the same moment. In a Spotify room everyone plays the queue on their own Premium account.",
+    points: ["A shared queue the whole room can add to", "Play, pause and next for the whole room", "YouTube rooms: follow the host with one switch"],
     visual: <ListeningPreview />,
   },
   {

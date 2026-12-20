@@ -180,9 +180,16 @@ export function ScreenPanel({
         </FormAlert>
       ) : null}
       {!screen.capture.supported && !share && availability === "ok" && !screen.notSetUp ? (
-        <p className="mt-2 text-xs leading-5 text-ink-faint">
-          {screen.capture.reason === "insecure" ? screen.capture.message.hint : "This device can watch a shared screen but not share its own. Phones and tablets cannot share; a computer can."}
-        </p>
+        <FormAlert tone="info" className="mt-3">
+          {screen.capture.reason === "insecure" ? (
+            screen.capture.message.hint
+          ) : (
+            <>
+              <span className="font-semibold">You cannot share your screen from this device.</span> Phones and tablets do not allow it. To share,
+              open this room on a laptop or computer. You can still watch here when someone else shares.
+            </>
+          )}
+        </FormAlert>
       ) : null}
 
       {/* Someone else is sharing. */}

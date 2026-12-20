@@ -102,12 +102,13 @@ export function ActiveRoom({
   const [box, setBox] = useState<HTMLElement | null>(null);
   const role = snapshot.viewer.role;
   const closed = snapshot.room.status === "closed";
-  const canControl = (role === "host" || role === "co_host") && !closed;
+  const canControl = (role === "host" || role === "co_host" || snapshot.membersCanControl === true) && !closed;
   const video = useRoomYouTube({
     roomId,
     enabled: source === "youtube",
     box,
     playback: snapshot.playback,
+    queue: snapshot.queue,
     canControl,
     clockReady: clock.ready,
     serverNow: clock.serverNow,

@@ -1,5 +1,9 @@
 /**
- * One audio connection to one other person (one edge of the mesh).
+ * One connection to one other person (one edge of the mesh): their voice, and
+ * their camera when it is on. The video slot is opened with the voice and stays
+ * empty until a camera is put in it, so turning a camera on or off never needs a
+ * new round of signaling. A tiny data channel on the same connection says whether
+ * the camera is on, so the other side knows when to show a picture.
  *
  * The person with the smaller user id is the OFFERER and the only one who ever
  * sends an offer; the other only answers (see isOfferer). Each connection attempt
@@ -8,6 +12,7 @@
  * says the connection is, and "failed" when it is not going to work.
  */
 import { CANDIDATE_BATCH_MS, CONNECT_TIMEOUT_MS, ICE_RESTART_AFTER_MS, MAX_CANDIDATES_PER_SIGNAL, OPUS_MAX_BITRATE_BPS } from "@/lib/voice/constants";
+import { videoBitrateFor, videoCodecsToOffer } from "@/lib/voice/video";
 import type { PeerStatus, VoicePeer } from "@/lib/voice/mesh-plan";
 import { newLinkId, type IncomingSignal, type OutgoingSignal } from "@/lib/voice/signals";
 
@@ -19,6 +24,14 @@ export interface PeerLinkOptions {
   readonly createPeerConnection: (config: RTCConfiguration) => RTCPeerConnection;
   readonly rtcConfig: RTCConfiguration;
   readonly localTrack: MediaStreamTrack | null;
+  /** My camera, when it is on. */
+  readonly localVideo?: MediaStreamTrack | null;
+  /** How many others I am connected to (the more there are, the less picture each gets). */
+  readonly peerCount?: () => number;
+  /** Their camera picture arrived (it may be empty until they switch the camera on). */
+  readonly onVideo?: (track: MediaStreamTrack) => void;
+  /** They switched their camera on or off. */
+  readonly onPeerCamera?: (on: boolean) => void;
   /** Sends one signaling message to this person. May reject. */
   readonly send: (signal: OutgoingSignal) => Promise<void>;
   readonly onStatus: (status: PeerStatus) => void;
@@ -34,6 +47,9 @@ export class PeerLink {
   private readonly options: PeerLinkOptions;
   private pc: RTCPeerConnection | null;
   private sender: RTCRtpSender | null = null;
+  private videoSender: RTCRtpSender | null = null;
+  private video: MediaStreamTrack | null;
+  private channel: RTCDataChannel | null = null;
   private status: PeerStatus = "connecting";
   private closed = false;
   private pendingRemoteCandidates: RTCIceCandidateInit[] = [];
@@ -47,8 +63,10 @@ export class PeerLink {
     this.them = options.them;
     this.offerer = options.offerer;
     this.linkId = options.linkId ?? newLinkId();
+    this.video = options.localVideo ?? null;
     this.pc = options.createPeerConnection(options.rtcConfig);
     this.wire(this.pc);
+    this.openChannel(this.pc);
     this.connectTimer = setTimeout(() => this.fail(), CONNECT_TIMEOUT_MS);
   }
 
@@ -65,6 +83,12 @@ export class PeerLink {
     const transceiver = this.pc.addTransceiver("audio", { direction: "sendrecv" });
     this.sender = transceiver.sender;
     await this.sender.replaceTrack(this.options.localTrack);
+    // And one video slot, for a camera. Fewer codecs keep the offer small enough to send.
+    const camera = this.pc.addTransceiver("video", { direction: "sendrecv" });
+    const codecs = videoCodecsToOffer();
+    if (codecs && camera.setCodecPreferences) camera.setCodecPreferences(codecs);
+    this.videoSender = camera.sender;
+    if (this.video) await this.videoSender.replaceTrack(this.video);
     await this.negotiate(false);
   }
 
@@ -114,6 +138,20 @@ export class PeerLink {
     }
   }
 
+  /** Put my camera into this connection, or take it out (null), and tell them. */
+  async setLocalVideo(track: MediaStreamTrack | null): Promise<void> {
+    this.video = track;
+    if (this.videoSender && !this.closed) {
+      try {
+        await this.videoSender.replaceTrack(track);
+        await this.capVideo();
+      } catch {
+        // the sender may be closing
+      }
+    }
+    this.sayCamera();
+  }
+
   /** Ends the connection. `notify` tells the other side (best effort). */
   close(reason: "leaving" | "failed" | "rebuild" = "leaving", notify = true): void {
     if (this.closed) return;
@@ -123,6 +161,8 @@ export class PeerLink {
     const pc = this.pc;
     this.pc = null;
     this.sender = null;
+    this.videoSender = null;
+    this.channel = null;
     if (pc) {
       pc.onicecandidate = null;
       pc.ontrack = null;
@@ -153,6 +193,10 @@ export class PeerLink {
     };
     pc.ontrack = (event) => {
       if (this.closed) return;
+      if (event.track?.kind === "video") {
+        this.options.onVideo?.(event.track);
+        return;
+      }
       const stream = event.streams[0] ?? new MediaStream([event.track]);
       this.options.onStream(stream);
     };
@@ -171,6 +215,8 @@ export class PeerLink {
       clearTimeout(this.restartTimer);
       this.setStatus("connected");
       void this.capBitrate();
+      void this.capVideo();
+      this.sayCamera();
     } else if (state === "disconnected") {
       this.setStatus("reconnecting");
       // Often a blip. If it lasts, the offerer asks for fresh network paths.
@@ -206,10 +252,45 @@ export class PeerLink {
     }
   }
 
-  /** The answerer's audio slot appears when the offer is applied; use it for sending too. */
+  /** The channel both sides open with the same number, so it needs no signaling of its own. */
+  private openChannel(pc: RTCPeerConnection): void {
+    try {
+      const channel = pc.createDataChannel?.("camera", { negotiated: true, id: 0 });
+      if (!channel) return;
+      channel.onopen = () => this.sayCamera();
+      channel.onmessage = (event: MessageEvent) => {
+        if (this.closed) return;
+        if (event.data === "camera:on") this.options.onPeerCamera?.(true);
+        else if (event.data === "camera:off") this.options.onPeerCamera?.(false);
+      };
+      this.channel = channel;
+    } catch {
+      // Without the channel voice works as before; only the camera notice is missing.
+    }
+  }
+
+  private sayCamera(): void {
+    if (this.closed || this.channel?.readyState !== "open") return;
+    try {
+      this.channel.send(this.video ? "camera:on" : "camera:off");
+    } catch {
+      // the channel may be closing
+    }
+  }
+
+  /** The answerer's slots appear when the offer is applied; use them for sending too. */
   private adoptReceiver(): void {
     const pc = this.pc;
-    if (!pc || this.sender) return;
+    if (!pc) return;
+    if (!this.videoSender) {
+      const camera = pc.getTransceivers().find((t) => t.receiver.track?.kind === "video");
+      if (camera) {
+        camera.direction = "sendrecv";
+        this.videoSender = camera.sender;
+        if (this.video) void this.videoSender.replaceTrack(this.video).catch(() => {});
+      }
+    }
+    if (this.sender) return;
     const transceiver = pc.getTransceivers().find((t) => t.receiver.track?.kind === "audio");
     if (!transceiver) return;
     transceiver.direction = "sendrecv";
@@ -251,6 +332,20 @@ export class PeerLink {
       await sender.setParameters(params);
     } catch {
       // not every browser lets the bitrate be capped; voice still works
+    }
+  }
+
+  /** A camera picture is kept small: every extra person is one more copy to send. */
+  private async capVideo(): Promise<void> {
+    const sender = this.videoSender;
+    if (!sender?.getParameters || !this.video) return;
+    try {
+      const params = sender.getParameters();
+      if (!params.encodings || params.encodings.length === 0) params.encodings = [{}];
+      params.encodings[0]!.maxBitrate = videoBitrateFor(this.options.peerCount?.() ?? 1);
+      await sender.setParameters(params);
+    } catch {
+      // not every browser lets the bitrate be capped; video still works
     }
   }
 
