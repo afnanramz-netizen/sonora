@@ -2,7 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { VoiceEngine } from "@/features/voice/engine/voice-engine";
 
-import { A, B, C, D, FakeAudioOutput, FakeBackend, FakeLevels, FakeNetwork, FakeVoiceServer, createFakeMicrophone, type FakeTrack } from "./voice-fakes";
+import { videoBitrateFor, videoCodecsToOffer } from "@/lib/voice/video";
+
+import { A, B, C, D, FakeAudioOutput, FakeBackend, FakeLevels, FakeNetwork, FakeStream, FakeVoiceServer, createFakeMicrophone, type FakeTrack } from "./voice-fakes";
 
 /**
  * The engine's real code, driven with fakes for the browser (microphone, peer
@@ -703,5 +705,79 @@ describe("track types", () => {
       }
     }
     expect(tracks.every((t) => t.stopped || t.readyState === "ended")).toBe(true);
+  });
+});
+
+describe("video calls: a camera in the same connections", () => {
+  beforeEach(() => {
+    network.withVideo = true;
+    vi.stubGlobal("MediaStream", FakeStream);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  const other = (p: Person, id: string) => p.snap().participants.find((x) => x.userId === id)!;
+  const videoSender = (owner: string) => network.of(owner)[0]!.getTransceivers().find((t) => t.receiver.track.kind === "video")!.sender;
+
+  it("asks for the camera only when switched on, and the other person then sees a picture", async () => {
+    const a = person(A);
+    const b = person(B);
+    await joinAll(a, b);
+    expect(a.mic.requests.every((r) => !r.video)).toBe(true);
+    expect(other(b, A).video).toBeNull();
+
+    expect(await a.engine.setCamera(true)).toBe(true);
+    await converge(2);
+    expect(a.snap().camera.state).toBe("on");
+    expect(a.mic.requests.at(-1)).toMatchObject({ audio: false });
+    expect(videoSender(A).track?.kind).toBe("video");
+    expect(other(a, A).video).not.toBeNull();
+    expect(other(b, A).video).not.toBeNull();
+    // Voice is untouched.
+    expect(linkOf(a, B)).toBe("connected");
+  });
+
+  it("stops the camera and takes the picture away when switched off, and again when leaving", async () => {
+    const a = person(A);
+    const b = person(B);
+    await joinAll(a, b);
+    await a.engine.setCamera(true);
+    const first = a.mic.tracks.at(-1) as FakeTrack;
+    await a.engine.setCamera(false);
+    await converge(2);
+    expect(first.stopped).toBe(true);
+    expect(videoSender(A).track).toBeNull();
+    expect(other(b, A).video).toBeNull();
+
+    await a.engine.setCamera(true);
+    const second = a.mic.tracks.at(-1) as FakeTrack;
+    await a.engine.leave();
+    expect(second.stopped).toBe(true);
+  });
+
+  it("shows a camera that was already on to someone who joins later", async () => {
+    const a = person(A);
+    await joinAll(a);
+    await a.engine.setCamera(true);
+    const b = person(B);
+    await joinAll(b);
+    expect(other(b, A).video).not.toBeNull();
+  });
+
+  it("says plainly when the camera is refused, and stays in the call", async () => {
+    const a = person(A);
+    await joinAll(a);
+    a.mic.failWith("NotAllowedError");
+    expect(await a.engine.setCamera(true)).toBe(false);
+    expect(a.snap().camera).toMatchObject({ state: "off", message: { title: "The camera was not allowed" } });
+    expect(a.snap().phase).toBe("active");
+  });
+
+  it("sends each person less picture as more join, and keeps the offer to two video formats", () => {
+    expect(videoBitrateFor(1)).toBe(600_000);
+    expect(videoBitrateFor(5)).toBe(300_000);
+    expect(videoBitrateFor(20)).toBe(180_000);
+    const codecs = videoCodecsToOffer({ codecs: ["video/VP8", "video/rtx", "video/VP9", "video/AV1", "video/H264", "video/ulpfec"].map((mimeType) => ({ mimeType })) });
+    expect(codecs!.map((c) => c.mimeType)).toEqual(["video/VP8", "video/rtx", "video/H264"]);
+    expect(videoCodecsToOffer({ codecs: [{ mimeType: "video/rtx" }] })).toBeNull();
   });
 });

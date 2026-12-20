@@ -3,7 +3,7 @@
 import { ArrowLeft, DoorClosed, Flag, Lock, LogOut, Settings, UserPlus, Users } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { useToast } from "@/components/providers/toast-provider";
 import { Avatar } from "@/components/ui/avatar";
@@ -77,6 +77,7 @@ export function LiveRoomView({
   spotifyStatus,
   messageLink = null,
   community = null,
+  openSettings = false,
 }: {
   initial: RoomSnapshot;
   live: RoomLiveConfig | null;
@@ -86,6 +87,8 @@ export function LiveRoomView({
   messageLink?: { id: string; seq: number } | null;
   /** The room's tags, moderators and liveliness. Null when the server has not had the discovery update. */
   community?: RoomCommunity | null;
+  /** The page was opened from "Edit room" on a room card. */
+  openSettings?: boolean;
 }) {
   const router = useRouter();
   const toast = useToast();
@@ -95,7 +98,17 @@ export function LiveRoomView({
   const sessionStore = useRoomSessionStore();
   const { snapshot, status, removed, onlineIds, refetch, clock } = session;
   const [inviting, setInviting] = useState(false);
-  const [settings, setSettings] = useState({ open: false, epoch: 0 });
+  const [settings, setSettings] = useState({ open: openSettings, epoch: 0 });
+  // Next.js may show a page it kept rather than a new one, so a later "Edit room" is picked up here.
+  const [askedFor, setAskedFor] = useState(openSettings);
+  if (askedFor !== openSettings) {
+    setAskedFor(openSettings);
+    if (openSettings) setSettings((current) => ({ open: true, epoch: current.epoch + 1 }));
+  }
+  // The address is tidied, so reloading the page does not open the settings again.
+  useEffect(() => {
+    if (openSettings) window.history.replaceState(window.history.state, "", window.location.pathname);
+  }, [openSettings]);
   const [reporting, setReporting] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -107,6 +120,8 @@ export function LiveRoomView({
   const closed = room.status === "closed";
   const isHost = viewer.role === "host";
   const canManage = (viewer.role === "host" || viewer.role === "co_host") && !closed;
+  // Who may change what plays. Managing the room (removing people or other people's songs) stays with canManage.
+  const canControlMusic = !closed && (canManage || snapshot.membersCanControl === true);
   const mayInvite = canDo("invite_friend", viewer.role, rules) || canDo("create_link", viewer.role, rules);
   const host = members.find((member) => member.userId === room.hostId);
   // Titles and covers for the queue and for the "started a song" lines, read from YouTube (never saved).
@@ -297,7 +312,8 @@ export function LiveRoomView({
               viewerId={viewer.id}
               members={members}
               details={details}
-              canControl={canManage}
+              canControl={canControlMusic}
+              canManage={canManage}
               clockReady={clock.ready}
               serverNow={clock.serverNow}
               refetch={refetch}

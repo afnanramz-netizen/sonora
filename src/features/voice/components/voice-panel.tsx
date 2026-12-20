@@ -1,6 +1,6 @@
 "use client";
 
-import { AudioLines, ChevronDown, ChevronUp, Headphones, Loader2, Mic, MicOff, TriangleAlert } from "lucide-react";
+import { AudioLines, ChevronDown, ChevronUp, Headphones, Loader2, Mic, MicOff, TriangleAlert, Video, VideoOff } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils/cn";
 import { useLevelGlow } from "../hooks/use-level-glow";
 import { useVoiceSnapshot } from "../hooks/use-voice";
 import type { VoiceController } from "../voice-controller";
+import { VideoGrid } from "./video-grid";
 import { VoiceControls } from "./voice-controls";
 import { VoiceStage } from "./voice-stage";
 import { VoiceTile } from "./voice-tile";
@@ -120,6 +121,13 @@ export function VoicePanel({
     await controller.join({ listenOnly });
   };
 
+  /** Join the call with the camera on. */
+  const onVideoCall = async () => {
+    setExpanded(true);
+    if (await controller.join({ listenOnly: false })) controller.setCamera(true);
+  };
+  const cameraOn = voice.camera.state === "on";
+
   const unsupported = availability === "unsupported";
   const peekCount = peek?.length ?? null;
   const count = joined ? voice.participants.length : peekCount;
@@ -128,6 +136,17 @@ export function VoicePanel({
   const micProblem = !joined && voice.mic.message && voice.mic.state !== "off" && voice.mic.state !== "on" && voice.mic.state !== "requesting";
   const hiddenGlobalPlayerGap = "bottom-[10.9rem] lg:bottom-[7.75rem]";
   const clearOfVideo = floatingVoiceStyle(avoid);
+
+  // The camera stays on when you move to another page, so the way to switch it off moves with you.
+  const cameraButton = joined && cameraOn ? (
+    <IconButton label="Turn camera off" tone="primary" size="md" onClick={() => controller.setCamera(false)}>
+      <Video className="size-5" aria-hidden="true" />
+    </IconButton>
+  ) : joined ? (
+    <IconButton label="Turn camera on" tone="glass" size="md" disabled={voice.camera.state === "starting"} onClick={() => controller.setCamera(true)}>
+      <VideoOff className="size-5" aria-hidden="true" />
+    </IconButton>
+  ) : null;
 
   const muteButton = joined ? (
     <IconButton
@@ -187,6 +206,9 @@ export function VoicePanel({
             <Button onClick={() => void onJoin(false)} disabled={busy}>
               <Mic className="size-4" aria-hidden="true" /> {voice.mic.state === "requesting" ? "Waiting for permission…" : joining ? "Joining…" : micProblem ? "Try the microphone again" : "Join voice"}
             </Button>
+            <Button variant="secondary" onClick={() => void onVideoCall()} disabled={busy}>
+              <Video className="size-4" aria-hidden="true" /> Video call
+            </Button>
             <Button variant="secondary" onClick={() => void onJoin(true)} disabled={busy}>
               <Headphones className="size-4" aria-hidden="true" /> Join to listen
             </Button>
@@ -207,6 +229,8 @@ export function VoicePanel({
               <span className="font-semibold">{voice.mic.message.title}.</span> {voice.mic.message.hint}
             </FormAlert>
           ) : null}
+
+          <VideoGrid participants={voice.participants} nameOf={nameOf} />
 
           <VoiceStage levels={levels} nameOf={nameOf} avatarOf={avatarOf} youId={viewerId} />
 
@@ -241,6 +265,7 @@ export function VoicePanel({
             onEnableMic={() => controller.enableMic()}
             onVolume={(volume) => controller.setOutputVolume(volume)}
             onLeave={() => void controller.leave()}
+            onCamera={(on) => controller.setCamera(on)}
           />
         </>
       )}
@@ -270,12 +295,16 @@ export function VoicePanel({
           <h2 className="font-display text-xl text-ink">Voice</h2>
           {statusBadge}
           <span className="text-xs text-ink-muted">{joined && count !== null && count > 0 ? `${count} in voice` : joined ? "" : countText}</span>
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
             {muteButton}
+            {cameraButton}
             {!joined && !expanded && !unsupported && !roomClosed ? (
               <>
                 <Button size="sm" onClick={() => void onJoin(false)} disabled={busy}>
                   <Mic className="size-4" aria-hidden="true" /> Join voice
+                </Button>
+                <Button size="sm" variant="secondary" onClick={() => void onVideoCall()} disabled={busy}>
+                  <Video className="size-4" aria-hidden="true" /> Video call
                 </Button>
                 <Button size="sm" variant="secondary" onClick={() => void onJoin(true)} disabled={busy}>
                   <Headphones className="size-4" aria-hidden="true" /> Listen
@@ -316,6 +345,7 @@ export function VoicePanel({
     return (
       <div className={cn("fixed right-3 z-30 flex items-center gap-2 lg:right-8", hiddenGlobalPlayerGap)} style={clearOfVideo.bottom ? { bottom: clearOfVideo.bottom } : undefined}>
         {muteButton}
+        {cameraButton}
         <button
           type="button"
           onClick={() => {

@@ -89,7 +89,7 @@ export async function loadRoomAccess(roomId: string, viewerId: string): Promise<
   }
 
   const role = toRole(membership.role);
-  const [members, queue, playback, invite, events] = await Promise.all([
+  const [members, queue, playback, invite, events, openControl] = await Promise.all([
     supabase.rpc("list_room_members", { p_room_id: roomId }),
     supabase
       .from("room_queue_items")
@@ -101,6 +101,8 @@ export async function loadRoomAccess(roomId: string, viewerId: string): Promise<
     supabase.from("room_playback_state").select(PLAYBACK_COLUMNS).eq("room_id", roomId).maybeSingle<PlaybackRow>(),
     supabase.from("room_invites").select("code").eq("room_id", roomId).maybeSingle<{ code: string }>(),
     supabase.rpc("list_room_events", { p_room_id: roomId, p_limit: 30 }),
+    // Exists only once migration 23 has been run; an error means the old rule still applies.
+    supabase.rpc("members_can_control_playback"),
   ]);
 
   const summary = toRoomSummary(roomRow, role);
@@ -131,6 +133,7 @@ export async function loadRoomAccess(roomId: string, viewerId: string): Promise<
       events: ((events.data ?? []) as RoomEventRow[]).map(toRoomEvent),
       inviteCode: invite.data?.code ?? null,
       serverNowMs: Date.now(),
+      membersCanControl: openControl.error === null && openControl.data === true,
     },
   };
 }

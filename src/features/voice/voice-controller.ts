@@ -42,6 +42,7 @@ export const IDLE_VOICE: VoiceSnapshot = {
   error: null,
   notice: null,
   mic: { state: "off", message: null, muted: false, deviceId: null, devices: [] },
+  camera: { state: "off", message: null },
   listenOnly: false,
   participants: [],
   summary: "alone",
@@ -206,6 +207,10 @@ export class VoiceController {
   }
   setMuted(muted: boolean): void {
     void this.engine?.setMuted(muted);
+  }
+  /** My camera in the call, on or off. */
+  setCamera(on: boolean): void {
+    void this.engine?.setCamera(on);
   }
   selectDevice(deviceId: string): void {
     void this.engine?.selectDevice(deviceId);

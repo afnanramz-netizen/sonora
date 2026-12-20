@@ -14,8 +14,8 @@ import { buildContentSecurityPolicy } from "./src/lib/security/csp";
  * where Next.js's own tooling would drown the reports. See src/lib/security/csp.ts
  * and docs/SECURITY_PLAN.md.
  *
- * Permissions-Policy already allows the microphone and screen capture for our
- * own origin only, because voice and screen sharing are core features.
+ * Permissions-Policy already allows the microphone, camera and screen capture for
+ * our own origin only, because calls and screen sharing are core features.
  */
 const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
@@ -27,7 +27,7 @@ const securityHeaders = [
   {
     key: "Permissions-Policy",
     value:
-      "camera=(), microphone=(self), display-capture=(self), geolocation=(), payment=()",
+      "camera=(self), microphone=(self), display-capture=(self), geolocation=(), payment=()",
   },
 ];
 

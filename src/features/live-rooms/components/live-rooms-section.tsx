@@ -12,12 +12,14 @@ import { roleLabel } from "@/types/rooms";
 import { DiscoverRooms } from "./discover-rooms";
 import { InvitationsInbox } from "./invitations-inbox";
 import { JoinByCodeForm } from "./join-cards";
+import { RoomCardMenu } from "./room-card-menu";
 import { RoomCover } from "./room-cover";
 import { SourceBadge } from "./source-badge";
 
 function MyRoomCard({ room }: { room: LiveRoomSummary }) {
   return (
-    <GlassCard as="li" interactive className="relative flex gap-3.5 p-3">
+    <li className="relative has-[[aria-expanded=true]]:z-30">
+      <GlassCard interactive className="flex h-full gap-3.5 p-3 pr-12">
       <RoomCover roomId={room.id} coverUrl={room.coverUrl ?? null} className="size-20 shrink-0 rounded-control" iconClassName="size-6" />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
@@ -40,7 +42,9 @@ function MyRoomCard({ room }: { room: LiveRoomSummary }) {
           {room.role ? (room.role === "host" ? "You host this room" : `You are a ${roleLabel(room.role).toLowerCase()}`) : "Member"}
         </p>
       </div>
-    </GlassCard>
+      </GlassCard>
+      <RoomCardMenu roomId={room.id} roomName={room.name} isHost={room.role === "host"} isPrivate={room.isPrivate} />
+    </li>
   );
 }
 

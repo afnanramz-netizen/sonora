@@ -15,7 +15,7 @@ import { Reveal } from "@/components/shared/reveal";
 const steps = [
   { title: "Create a room", body: "Name it, choose YouTube or Spotify as its music, and decide who may come in." },
   { title: "Invite your friends", body: "Share an invite link, or invite people you are already friends with." },
-  { title: "Add songs and press play", body: "Everyone can add to the queue. The host and moderators run the playback." },
+  { title: "Add songs and press play", body: "Everyone can add to the queue, and the room plays it together." },
 ] as const;
 
 /** Each tile jumps to its section further down this page. */

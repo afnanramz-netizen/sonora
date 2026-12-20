@@ -17,7 +17,7 @@ export const privacySections: readonly { id: string; title: string; body: ReactN
           items={[
             "SONORA keeps what you give it (your account, profile, rooms, messages, playlists) and a record of what you listen to in rooms, so the features that use them can work.",
             "SONORA does not sell your data, does not show advertising, and has no analytics or tracking cookies.",
-            "Music, voice and screen sharing are not recorded or stored by SONORA. Music plays through YouTube's or Spotify's own player; voice and screen sharing go directly between people's browsers.",
+            "Music, calls and screen sharing are not recorded or stored by SONORA. Music plays through YouTube's or Spotify's own player; voice, video and screen sharing go directly between people's browsers.",
             "Messages are not end-to-end encrypted. They are stored in our database and protected by access rules, and the person who runs SONORA can technically read the database.",
             "You can download your data and delete your account yourself, in Settings, Account. Deleting is permanent.",
           ]}
@@ -60,7 +60,7 @@ export const privacySections: readonly { id: string; title: string; body: ReactN
           passwords and no message text). SONORA also keeps small counters that limit how fast one account can do things, to stop abuse.
         </p>
         <p>
-          <strong className="text-ink">Voice and screen sharing:</strong> the sound and the pictures go straight between the browsers of
+          <strong className="text-ink">Voice, video and screen sharing:</strong> your camera is off unless you turn it on. The sound and the pictures go straight between the browsers of
           the people in the room. They do not pass through SONORA and are not recorded by it. To connect, browsers must tell each other
           their network addresses, so <em>other people in the call can see your IP address</em>, and so does the STUN server that helps
           browsers find each other (Google&apos;s public STUN servers, unless SONORA is set up to use others).
