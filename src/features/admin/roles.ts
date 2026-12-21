@@ -48,7 +48,17 @@ export function can(role: AdminRole, permission: Permission): boolean {
 
 /** Who the database lets call each of its reading functions (checked against the real SQL by a test). */
 export const FUNCTION_ROLES: Record<
-  "admin_dashboard_metrics" | "admin_platform_activity" | "admin_live_rooms" | "admin_recent_registrations" | "admin_popular_tracks" | "admin_moderation_overview" | "admin_audit_recent",
+  | "admin_dashboard_metrics"
+  | "admin_platform_activity"
+  | "admin_live_rooms"
+  | "admin_recent_registrations"
+  | "admin_popular_tracks"
+  | "admin_moderation_overview"
+  | "admin_audit_recent"
+  // Migration 25 (the Overview). The activity feed also hides, per role, the kinds of event that role may not see.
+  | "admin_overview"
+  | "admin_live_rooms_detail"
+  | "admin_recent_activity",
   readonly AdminRole[]
 > = {
   admin_dashboard_metrics: EVERYONE,
@@ -58,4 +68,7 @@ export const FUNCTION_ROLES: Record<
   admin_popular_tracks: PERMISSIONS["music.view"],
   admin_moderation_overview: PERMISSIONS["moderation.view"],
   admin_audit_recent: PERMISSIONS["audit.view"],
+  admin_overview: EVERYONE,
+  admin_live_rooms_detail: PERMISSIONS["rooms.view"],
+  admin_recent_activity: EVERYONE,
 };

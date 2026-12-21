@@ -107,24 +107,6 @@ export function AdminPageHeader({ title, subtitle, children }: { title: string; 
   );
 }
 
-/** A number the database gave, or a plain "Unavailable" with the reason. Never a made-up or assumed figure. */
-export function AdminStatCard({ label, value, note, unavailable, icon }: { label: string; value?: number; note?: string; unavailable?: string; icon?: ReactNode }) {
-  return (
-    <section className="cr-card p-5" aria-label={label}>
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-sm font-medium text-[var(--cr-muted)]">{label}</h2>
-        {icon ? <span className="text-[var(--cr-faint)]" aria-hidden="true">{icon}</span> : null}
-      </div>
-      {value === undefined ? (
-        <p className="mt-3 text-lg font-semibold text-[var(--cr-faint)]">Unavailable</p>
-      ) : (
-        <p className="mt-2 text-3xl font-semibold tracking-tight tabular-nums">{value.toLocaleString("en-GB")}</p>
-      )}
-      <p className="mt-1 text-xs leading-5 text-[var(--cr-faint)]">{value === undefined ? (unavailable ?? "This number cannot be read yet.") : note}</p>
-    </section>
-  );
-}
-
 export function AdminEmptyState({ title, children, icon }: { title: string; children?: ReactNode; icon?: ReactNode }) {
   return (
     <div className="flex flex-col items-center gap-2 px-4 py-8 text-center">

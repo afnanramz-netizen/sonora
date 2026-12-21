@@ -32,6 +32,7 @@ export function AdminSidebar({
   onSignOut: () => void;
 }) {
   const pathname = usePathname();
+  const groups = groupsFor(identity.role);
   return (
     <div className="flex h-full flex-col">
       <div className={cn("flex h-16 shrink-0 items-center gap-3 border-b border-[var(--cr-line)] px-4", collapsed && "justify-center px-2")}>
@@ -49,9 +50,9 @@ export function AdminSidebar({
       </div>
 
       <nav aria-label="Control Room" className="min-h-0 flex-1 space-y-5 overflow-y-auto px-3 py-4">
-        {groupsFor(identity.role).map((group) => (
+        {groups.map((group) => (
           <div key={group.label}>
-            {collapsed ? <div className="mx-2 mb-2 border-t border-[var(--cr-line)]" aria-hidden="true" /> : <p className="cr-label mb-2 px-3">{group.label}</p>}
+            {groups.length < 2 ? null : collapsed ? <div className="mx-2 mb-2 border-t border-[var(--cr-line)]" aria-hidden="true" /> : <p className="cr-label mb-2 px-3">{group.label}</p>}
             <ul className="space-y-0.5">
               {group.sections.map((section) => {
                 const active = pathname === section.href || pathname.startsWith(`${section.href}/`);

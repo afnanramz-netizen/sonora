@@ -49,6 +49,14 @@ SONORA account has that address, and nothing changed.
 
 Your address is deliberately not written in any file: the repository is public.
 
+## What the Overview shows each role
+
+The Overview's three functions (migration 25) are called by every role, but what comes back differs: the live rooms list
+is for super admins, admins, moderators and support; in the activity feed each role sees only the kinds of event of the
+sections it may open (support: new members and rooms; moderators: rooms; content managers: songs and playlists; super
+admins and admins: everything). A private room's name, its owner and its music, and the owner of a private playlist,
+are never sent to anyone.
+
 ## Removing an administrator
 
 Signed in as a super admin there is no screen for this yet. In the SQL Editor:

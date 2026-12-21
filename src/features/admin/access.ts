@@ -36,8 +36,9 @@ export function adminLoginUrl(destination: string): string {
 
 export function decideAdminAccess(visitor: AdminVisitor, permission: Permission, pathname: string): AdminDecision {
   if (visitor.kind === "signed_out") return { allow: false, to: adminLoginUrl(pathname) };
-  // A normal member is sent back to SONORA itself.
-  if (visitor.kind === "not_admin") return { allow: false, to: "/dashboard" };
+  // A normal member gets no further than the sign-in page, which says why. (Sending them back to SONORA left an owner
+  // with two accounts looking for a Control Room that never appeared.)
+  if (visitor.kind === "not_admin") return { allow: false, to: adminLoginUrl(pathname) };
   if (visitor.kind === "not_set_up") return { allow: false, to: ADMIN_LOGIN };
   if (!can(visitor.role, permission)) return { allow: false, to: ADMIN_HOME };
   return { allow: true };

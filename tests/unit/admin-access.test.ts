@@ -28,7 +28,9 @@ describe("who may see what", () => {
     expect(hrefs("super_admin")).toHaveLength(ADMIN_SECTIONS.length);
     expect(hrefs("support")).toEqual(["/admin/dashboard", "/admin/users", "/admin/rooms", "/admin/settings"]);
     expect(hrefs("content_manager")).toEqual(["/admin/dashboard", "/admin/music", "/admin/playlists", "/admin/settings"]);
-    expect(sectionFor("/admin/users")).toMatchObject({ group: "Management", section: { label: "Users & Accounts" } });
+    expect(sectionFor("/admin/users")).toMatchObject({ section: { label: "Users" } });
+    // The menu's names and order are the ones the Stage 02 brief lists.
+    expect(ADMIN_SECTIONS.map((s) => s.label)).toEqual(["Overview", "Users", "Listening Rooms", "Music Library", "Playlists", "Social Activity", "Moderation", "Analytics", "Integrations", "Notifications", "System Health", "Settings"]);
     expect(sectionFor("/admin/usersx")).toBeNull();
   });
 
@@ -45,8 +47,8 @@ describe("where a visitor belongs", () => {
   it("sends a stranger to the Control Room's own sign-in, remembering the page", () => {
     expect(decide({ kind: "signed_out" })).toEqual({ allow: false, to: "/admin/login?next=%2Fadmin%2Fusers" });
   });
-  it("sends a normal member back to SONORA", () => {
-    expect(decide({ kind: "not_admin" })).toEqual({ allow: false, to: "/dashboard" });
+  it("stops a normal member at the sign-in page, not somewhere else", () => {
+    expect(decide({ kind: "not_admin" })).toEqual({ allow: false, to: "/admin/login?next=%2Fadmin%2Fusers" });
   });
   it("lets nobody in while the database is not set up", () => {
     expect(decide({ kind: "not_set_up" })).toEqual({ allow: false, to: ADMIN_LOGIN });
@@ -115,10 +117,12 @@ describe("the proxy guards /admin before a page is drawn", () => {
     expect(await visit("/admin/users")).toBe("/admin/login?next=%2Fadmin%2Fusers");
     expect(await visit("/admin/login")).toBe("through");
   });
-  it("turns a signed-in member without a role away to SONORA", async () => {
+  it("turns a signed-in member without a role to the admin sign-in, and lets them see it", async () => {
     session.sub = "member";
-    expect(await visit("/admin/dashboard")).toBe("/dashboard");
-    expect(await visit("/admin/settings")).toBe("/dashboard");
+    expect(await visit("/admin")).toBe("/admin/login");
+    expect(await visit("/admin/dashboard")).toBe("/admin/login");
+    expect(await visit("/admin/settings")).toBe("/admin/login?next=%2Fadmin%2Fsettings");
+    expect(await visit("/admin/login")).toBe("through");
   });
   it("lets an administrator through, and asks the database each time", async () => {
     Object.assign(session, { sub: "boss", role: "super_admin" });
