@@ -13,13 +13,19 @@ export const metadata: Metadata = { title: "Sign in" };
 async function Door({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const query = await searchParams;
   const next = safeAdminNext(Array.isArray(query.next) ? query.next[0] : query.next);
-  const { visitor } = await getAdminVisitor();
+  const { visitor, user } = await getAdminVisitor();
   if (visitor.kind === "admin") redirect(next || ADMIN_HOME);
   return (
     <>
       {visitor.kind === "not_set_up" ? (
         <p role="status" className="mb-4 rounded-lg border border-[rgb(227_177_84/0.4)] px-3 py-2.5 text-sm leading-6 text-[var(--cr-warn)]">
           The Control Room is not set up on this server yet: database migration 24 has not been run.
+        </p>
+      ) : null}
+      {visitor.kind === "not_admin" && user ? (
+        <p role="status" className="mb-4 rounded-lg border border-[rgb(227_177_84/0.4)] px-3 py-2.5 text-sm leading-6 text-[var(--cr-warn)]">
+          You are signed in to SONORA as <span className="font-semibold break-all">{user.email}</span>, which is not an administrator account. Sign in
+          below with your administrator account.
         </p>
       ) : null}
       <AdminLoginForm next={next} />

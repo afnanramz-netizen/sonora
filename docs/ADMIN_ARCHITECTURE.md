@@ -36,9 +36,10 @@ sign-in as SONORA's, and what makes someone an administrator is their row in
 
 Four locks, each enough to keep a stranger out of the data:
 
-1. **Proxy** (`src/lib/supabase/proxy.ts`): a visitor gets a 307 to `/admin/login`;
-   a signed-in member without a role gets a 307 to `/dashboard`; if the database
-   cannot say, nobody goes in.
+1. **Proxy** (`src/lib/supabase/proxy.ts`): a visitor, and a signed-in member
+   without a role, get a 307 to `/admin/login`; if the database cannot say,
+   nobody goes in. The sign-in page tells a signed-in member that their account is
+   not an administrator, so someone with two accounts knows to use the other one.
 2. **Page** (`requireAdmin(permission)`): every admin page asks again, because a
    layout is not run again when moving between pages.
 3. **Action**: every admin server action asks who is acting.
@@ -70,13 +71,26 @@ data or the reason it is not there. A number that cannot be read is shown as
 A private room's name is never sent to the Control Room, and neither is who
 reported something or who listened to a track.
 
+### Stage 02: the Overview
+
+`/admin/dashboard` is now the command centre (see `docs/ADMIN_STAGE_02_REPORT.md`). The page reads its first numbers
+on the server; after that the browser asks again through four Server Actions in `src/features/admin/overview/actions.ts`
+(a time range, the next page of rooms or events, the service checks). Each one confirms the caller is an administrator
+whose role allows it, and the database checks again inside migration 25's functions. Nothing uses an elevated key.
+A short message on the private channel `admin:activity` ("something happened", no details) makes an open Overview read
+the feed and the rooms again at once; without it the page asks on a timer. The page is keyed by person and role, because
+Next.js keeps pages you have left alive and would otherwise show the next person to sign in on the same tab the previous
+person's numbers.
+
 ## 5. Components
 
 In `src/features/admin/components/`: AdminButton, AdminInput, AdminCard,
 AdminModal, AdminTable, AdminBadge, AdminSidebar, AdminHeader, AdminBreadcrumb,
-AdminPageHeader, AdminStatCard, AdminEmptyState, AdminLoadingState,
-AdminErrorState, AdminAvatar, plus AdminShell, the sign-in and account forms and
-the activity chart. The look is in `src/features/admin/admin.css`.
+AdminPageHeader, AdminEmptyState, AdminLoadingState,
+AdminErrorState, AdminAvatar, plus AdminShell, the sign-in and account forms and the command search. The Overview's own
+parts (KPI card, time-series chart, hour bars, distribution bars, live rooms panel, activity feed, system status, quick
+actions, range control) are in `src/features/admin/overview/components/`. The look ("arctic glass") is in
+`src/features/admin/admin.css`.
 
 ## 6. Audit log
 

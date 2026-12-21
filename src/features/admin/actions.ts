@@ -15,7 +15,7 @@ import { clearAuthCookies, createSupabaseServerClient } from "@/lib/supabase/ser
 import { firstErrors, loginFormSchema, forgotPasswordFormSchema } from "@/lib/validation/forms";
 import { parseInput } from "@/lib/validation/parse";
 
-import { ADMIN_LOGIN, safeAdminNext } from "./access";
+import { ADMIN_LOGIN, adminLoginUrl, safeAdminNext } from "./access";
 import { recordAdminAction } from "./audit";
 import { getAdminVisitor } from "./guard";
 import { isAdminRole } from "./roles";
@@ -65,8 +65,8 @@ export async function adminSignInAction(_previous: FormState | null, formData: F
     logEvent("warn", "admin_sign_in_failed", { step: "role", code: roleError.code ?? "unknown" });
     return errorState(NOT_SET_UP, { values });
   }
-  // A normal member who signs in here goes to SONORA itself, with no Control Room.
-  if (!isAdminRole(role)) redirect("/dashboard");
+  // A normal member who signs in here stays on this page, which then says their account has no admin access.
+  if (!isAdminRole(role)) redirect(adminLoginUrl(safeAdminNext(text(formData, "next"))));
 
   await recordAdminAction(supabase, { action: "admin.sign_in" });
   redirect(safeAdminNext(text(formData, "next")));
