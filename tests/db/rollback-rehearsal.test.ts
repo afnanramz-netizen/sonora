@@ -90,6 +90,7 @@ const cases = [
   { migration: "20261220100000_members_control_playback.sql", rollback: "20261220100000_members_control_playback.down.sql", number: 23 },
   { migration: "20261221100000_admin_foundation.sql", rollback: "20261221100000_admin_foundation.down.sql", number: 24 },
   { migration: "20261222100000_admin_overview.sql", rollback: "20261222100000_admin_overview.down.sql", number: 25 },
+  { migration: "20261223100000_user_management.sql", rollback: "20261223100000_user_management.down.sql", number: 26 },
 ];
 
 const open: PGlite[] = [];
@@ -98,7 +99,7 @@ afterAll(async () => {
 });
 
 describe("rollback scripts exist for exactly the migrations that claim one", () => {
-  it("has a script next to no migration but the seven rehearsed here, and each is named after its migration", () => {
+  it("has a script next to no migration but the eight rehearsed here, and each is named after its migration", () => {
     const scripts = readdirSync(ROLLBACKS).filter((file) => file.endsWith(".down.sql")).sort();
     expect(scripts).toEqual(cases.map((c) => c.rollback));
     for (const c of cases) expect(FILES).toContain(c.migration);

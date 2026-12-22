@@ -24,7 +24,11 @@ export function AdminModal({ open, onClose, title, description, children }: { op
       className="cr-dialog"
       aria-labelledby={titleId}
       aria-describedby={description ? noteId : undefined}
-      onClose={onClose}
+      // A "close" announced while the dialog is open again is stale: it is the echo of React (in development) opening, closing and
+      // re-opening a modal that was mounted already open. Only a close that leaves it closed means the person closed it.
+      onClose={() => {
+        if (!ref.current?.open) onClose();
+      }}
       onClick={(event) => {
         if (event.target === ref.current) onClose();
       }}

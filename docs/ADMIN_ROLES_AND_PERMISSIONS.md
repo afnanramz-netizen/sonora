@@ -49,6 +49,8 @@ SONORA account has that address, and nothing changed.
 
 Your address is deliberately not written in any file: the repository is public.
 
+User management has its own, fuller table (who may see e-mail addresses, warn, suspend, deactivate, change roles, export; the rank rules): [docs/USER_MANAGEMENT_PERMISSIONS.md](USER_MANAGEMENT_PERMISSIONS.md). Note that moderators now open the member directory (without e-mail addresses).
+
 ## What the Overview shows each role
 
 The Overview's three functions (migration 25) are called by every role, but what comes back differs: the live rooms list

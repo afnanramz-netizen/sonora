@@ -25,7 +25,15 @@ const LEADS = ["super_admin", "admin"] as const;
 /** Which roles may see each part of the Control Room. */
 export const PERMISSIONS = {
   "dashboard.view": EVERYONE,
-  "users.view": [...LEADS, "support"],
+  // The directory and a person's profile. Moderators need it to do their work; they never see an email address.
+  "users.view": [...LEADS, "moderator", "support"],
+  "users.email": [...LEADS, "support"],
+  "users.notes": [...LEADS, "moderator", "support"],
+  "users.warn": [...LEADS, "moderator"],
+  "users.suspend": [...LEADS, "moderator"],
+  "users.deactivate": LEADS,
+  "users.roles": LEADS,
+  "users.export": LEADS,
   "rooms.view": [...LEADS, "moderator", "support"],
   "music.view": [...LEADS, "content_manager"],
   "playlists.view": [...LEADS, "content_manager"],
@@ -58,17 +66,52 @@ export const FUNCTION_ROLES: Record<
   // Migration 25 (the Overview). The activity feed also hides, per role, the kinds of event that role may not see.
   | "admin_overview"
   | "admin_live_rooms_detail"
-  | "admin_recent_activity",
+  | "admin_recent_activity"
+  // Migration 26 (user management)
+  | "admin_users_list"
+  | "admin_users_summary"
+  | "admin_users_insights"
+  | "admin_user_detail"
+  | "admin_user_history"
+  | "admin_user_notes"
+  | "admin_user_note_add"
+  | "admin_user_note_update"
+  | "admin_user_note_delete"
+  | "admin_users_export"
+  | "admin_user_suspend"
+  | "admin_user_restore"
+  | "admin_user_warn"
+  | "admin_user_deactivate"
+  | "admin_user_set_role"
+  | "admin_set_role",
   readonly AdminRole[]
 > = {
   admin_dashboard_metrics: EVERYONE,
   admin_platform_activity: EVERYONE,
   admin_live_rooms: PERMISSIONS["rooms.view"],
-  admin_recent_registrations: PERMISSIONS["users.view"],
+  // Stage 01's own list: it never changed when moderators gained the user directory.
+  admin_recent_registrations: [...LEADS, "support"],
   admin_popular_tracks: PERMISSIONS["music.view"],
   admin_moderation_overview: PERMISSIONS["moderation.view"],
   admin_audit_recent: PERMISSIONS["audit.view"],
   admin_overview: EVERYONE,
   admin_live_rooms_detail: PERMISSIONS["rooms.view"],
   admin_recent_activity: EVERYONE,
+  // Migration 26 (user management)
+  admin_users_list: PERMISSIONS["users.view"],
+  admin_users_summary: PERMISSIONS["users.view"],
+  admin_users_insights: PERMISSIONS["users.view"],
+  admin_user_detail: PERMISSIONS["users.view"],
+  admin_user_history: PERMISSIONS["users.view"],
+  admin_user_notes: PERMISSIONS["users.notes"],
+  admin_user_note_add: PERMISSIONS["users.notes"],
+  admin_user_note_update: PERMISSIONS["users.notes"],
+  admin_user_note_delete: PERMISSIONS["users.notes"],
+  admin_users_export: PERMISSIONS["users.export"],
+  admin_user_suspend: PERMISSIONS["users.suspend"],
+  admin_user_restore: PERMISSIONS["users.suspend"],
+  admin_user_warn: PERMISSIONS["users.warn"],
+  admin_user_deactivate: PERMISSIONS["users.deactivate"],
+  admin_user_set_role: PERMISSIONS["users.roles"],
+  admin_set_role: ["super_admin"],
 };
