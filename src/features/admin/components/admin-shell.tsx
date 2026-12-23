@@ -57,7 +57,7 @@ export function AdminShell({ identity, children }: { identity: AdminIdentity; ch
   };
 
   return (
-    <div className={cn("min-h-dvh", folded ? "lg:pl-[4.5rem]" : "lg:pl-64")}>
+    <div data-cr-shell="" className={cn("min-h-dvh", folded ? "lg:pl-[4.5rem]" : "lg:pl-64")}>
       <aside className={cn("fixed inset-y-0 left-0 z-40 hidden border-r border-[var(--cr-line)] bg-[var(--cr-bg)] lg:block", folded ? "w-[4.5rem]" : "w-64")}>
         <AdminSidebar identity={identity} collapsed={folded} onToggleCollapsed={() => writeFolded(!folded)} onSignOut={askToSignOut} />
       </aside>

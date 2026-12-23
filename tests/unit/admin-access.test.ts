@@ -133,6 +133,46 @@ describe("the proxy guards /admin before a page is drawn", () => {
     expect(await visit("/admin/system")).toBe("through");
     expect(session.asked).toBe(2);
   });
+  const respond = async (path: string) => {
+    const { updateSession } = await import("@/lib/supabase/proxy");
+    return updateSession(new NextRequest(`http://localhost:3000${path}`));
+  };
+  const SPELLINGS = ["/%61dmin/dashboard", "/admin%2Fusers", "/%61dmin%2fusers", "/%2561dmin/dashboard", "/%252561dmin/dashboard", "//admin//users", "/admin/./users", "/x/../admin/users", "/admin\\users", "/%61%64%6d%69%6e/system"];
+
+  it("treats every spelling of an admin address as that address (a percent-encoded spelling once walked past this gate on the live site)", async () => {
+    for (const path of SPELLINGS) {
+      expect(new URL((await respond(path)).headers.get("location") ?? "http://x/through").pathname, `visitor ${path}`).toBe("/admin/login");
+      session.sub = "member";
+      expect(new URL((await respond(path)).headers.get("location") ?? "http://x/through").pathname, `member ${path}`).toBe("/admin/login");
+      session.sub = null;
+    }
+    // The sign-in page stays open in any spelling, and an administrator is let through (with nothing kept by a shared cache).
+    expect((await respond("/%61dmin/login")).headers.get("location")).toBeNull();
+    Object.assign(session, { sub: "boss", role: "super_admin" });
+    for (const path of SPELLINGS) {
+      const response = await respond(path);
+      expect([path, response.headers.get("location")]).toEqual([path, null]);
+      expect([path, response.headers.get("cache-control")]).toEqual([path, "private, no-store"]);
+    }
+  });
+
+  it("does the same for the signed-in part of SONORA, and for the sign-in pages", async () => {
+    for (const path of ["/%64ashboard", "/%6cibrary", "/%73ettings", "/rooms%2Fabc", "/u/%2e%2e/dashboard"]) {
+      const to = (await respond(path)).headers.get("location");
+      expect([path, to && new URL(to).pathname]).toEqual([path, "/login"]);
+    }
+    session.sub = "member";
+    for (const path of ["/%6cogin", "/sign%75p"]) {
+      const to = (await respond(path)).headers.get("location");
+      expect([path, to && new URL(to).pathname]).toEqual([path, "/dashboard"]);
+    }
+  });
+
+  it("keeps the Control Room's sign-in page out of shared caches, because it can name the signed-in person", async () => {
+    session.sub = "member";
+    expect((await respond("/admin/login")).headers.get("cache-control")).toBe("private, no-store");
+  });
+
   it("lets nobody in when the database cannot answer", async () => {
     Object.assign(session, { sub: "boss", rpcError: true });
     expect(await visit("/admin/dashboard")).toBe("/admin/login");

@@ -11,7 +11,7 @@ import {
 import { ADMIN_LOGIN, adminLoginUrl, isAdminPath } from "@/features/admin/access";
 import { isAdminRole } from "@/features/admin/roles";
 import { DEFAULT_SIGNED_IN_PATH, loginUrlWithNext } from "@/lib/auth/redirect";
-import { isGuestOnlyPath, isProtectedPath } from "@/lib/auth/routes";
+import { isGuestOnlyPath, isProtectedPath, routedPath } from "@/lib/auth/routes";
 
 function redirectTo(request: NextRequest, path: string, source?: NextResponse) {
   const response = NextResponse.redirect(new URL(path, request.url));
@@ -42,7 +42,9 @@ function redirectTo(request: NextRequest, path: string, source?: NextResponse) {
 export async function updateSession(request: NextRequest): Promise<NextResponse> {
   const pathname = request.nextUrl.pathname;
 
-  const adminPage = isAdminPath(pathname) && pathname !== ADMIN_LOGIN;
+  // Every decision below is about the page the router will open, not about how the address happens to be spelled.
+  const adminArea = isAdminPath(pathname);
+  const adminPage = adminArea && routedPath(pathname) !== ADMIN_LOGIN;
 
   if (!isSupabaseConfigured()) {
     if (adminPage) return redirectTo(request, ADMIN_LOGIN);
@@ -98,6 +100,9 @@ export async function updateSession(request: NextRequest): Promise<NextResponse>
     const { data: role, error } = await supabase.rpc("admin_my_role");
     if (error) return redirectTo(request, ADMIN_LOGIN, response);
     if (!isAdminRole(role)) return redirectTo(request, adminLoginUrl(`${pathname}${request.nextUrl.search}`), response);
+    response.headers.set("Cache-Control", "private, no-store");
+  } else if (adminArea) {
+    // The Control Room's own sign-in page can name the signed-in person: never for a shared cache to keep.
     response.headers.set("Cache-Control", "private, no-store");
   }
 

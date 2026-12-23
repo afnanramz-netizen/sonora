@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
 import { ADMIN_HOME, safeAdminNext } from "@/features/admin/access";
+import { AdminFreshStart } from "@/features/admin/components/admin-fresh-start";
 import { AdminLoginForm } from "@/features/admin/components/admin-login-form";
 import { AdminLoadingState } from "@/features/admin/components/primitives";
 import { getAdminVisitor } from "@/features/admin/guard";
@@ -36,6 +37,8 @@ async function Door({ searchParams }: { searchParams: Promise<Record<string, str
 export default function AdminLoginPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   return (
     <main id="main" className="grid min-h-dvh place-items-center px-4 py-10">
+      {/* Drops any page of a previous administrator that this tab still holds (see the component). */}
+      <AdminFreshStart />
       <div className="w-full max-w-sm">
         <div className="mb-6 text-center leading-tight">
           <p className="text-lg font-bold tracking-[0.3em]">SONORA</p>

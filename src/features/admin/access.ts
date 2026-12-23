@@ -3,6 +3,7 @@
  * established. Pure, so every case is tested; guard.ts gathers the facts.
  */
 import { safeNextPath } from "@/lib/auth/redirect";
+import { routedPath } from "@/lib/auth/routes";
 
 import { can, type AdminRole, type Permission } from "./roles";
 
@@ -18,15 +19,18 @@ export type AdminVisitor =
 
 export type AdminDecision = { readonly allow: true } | { readonly allow: false; readonly to: string };
 
+/** Is this address the Control Room, however it is spelled ("/%61dmin/users" is)? */
 export function isAdminPath(pathname: string): boolean {
-  return pathname === "/admin" || pathname.startsWith("/admin/");
+  const routed = routedPath(pathname);
+  return routed === "/admin" || routed.startsWith("/admin/");
 }
 
-/** A "take me back to" value that stays inside the Control Room. */
+/** A "take me back to" value that stays inside the Control Room (and is returned in its plain spelling). */
 export function safeAdminNext(raw: unknown): string {
   const path = safeNextPath(raw, ADMIN_HOME);
   const pathname = path.split(/[?#]/)[0]!;
-  return isAdminPath(pathname) && pathname !== ADMIN_LOGIN && pathname !== "/admin" ? path : ADMIN_HOME;
+  const routed = routedPath(pathname);
+  return isAdminPath(routed) && routed !== ADMIN_LOGIN && routed !== "/admin" ? `${routed}${path.slice(pathname.length)}` : ADMIN_HOME;
 }
 
 export function adminLoginUrl(destination: string): string {

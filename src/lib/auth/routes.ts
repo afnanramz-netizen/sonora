@@ -31,8 +31,34 @@ export const PROTECTED_PREFIXES = [
  */
 export const GUEST_ONLY_PATHS = ["/login", "/signup", "/forgot-password"] as const;
 
+/**
+ * The path as the router will read it. One page can be asked for in many spellings ("/%61dmin/users", "/admin%2Fusers",
+ * "//admin/./users"): the router undoes the percent-encoding and tidies the rest, but the proxy is handed the spelling that
+ * was SENT, so a check on that raw text could be walked around while the page still opened (found on the live site: the page's
+ * own check then turned the visitor away, but the first gatekeeper never saw them). Every check on a path asks about THIS
+ * version. It undoes percent-encoding up to three times (a layer in front may already have undone one), reads a backslash as a
+ * slash, and drops empty, "." and ".." parts. It never throws: a broken %-sequence is left as it is. Used only to DECIDE;
+ * a path that is passed on (such as a "go back to" address) keeps the spelling it came with.
+ */
+export function routedPath(pathname: string): string {
+  let current = pathname;
+  for (let pass = 0; pass < 3; pass += 1) {
+    const next = current.replace(/%([0-9a-fA-F]{2})/g, (_match, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)));
+    if (next === current) break;
+    current = next;
+  }
+  const kept: string[] = [];
+  for (const part of current.replace(/\\/g, "/").split("/")) {
+    if (part === "" || part === ".") continue;
+    if (part === "..") kept.pop();
+    else kept.push(part);
+  }
+  return `/${kept.join("/")}`;
+}
+
 function matches(pathname: string, base: string): boolean {
-  return pathname === base || pathname.startsWith(`${base}/`);
+  const routed = routedPath(pathname);
+  return routed === base || routed.startsWith(`${base}/`);
 }
 
 export function isProtectedPath(pathname: string): boolean {
