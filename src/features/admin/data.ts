@@ -23,9 +23,9 @@ export async function ask<T>(name: string, args: Record<string, unknown> | undef
         error.code === "42501"
           ? "Your role does not include this."
           : error.code === "PGRST202"
-            ? "The database is missing a part this needs: the latest migration (25) has not been run yet."
+            ? "The database is missing a part this needs: the latest database migration has not been run yet."
             : "The database did not answer this. Try again in a moment.";
-      return { ok: false, reason };
+      return { ok: false, reason, code: error.code };
     }
     const value = shape(data);
     return value === null ? { ok: false, reason: "The database sent something unexpected." } : { ok: true, data: value };

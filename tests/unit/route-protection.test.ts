@@ -58,7 +58,7 @@ describe("API routes: every route checks who is asking", () => {
     "src/app/api/v1/csp-report/route.ts",
     "src/app/api/v1/client-error/route.ts",
   ]);
-  const GUARDED = /guardLibraryRequest|guardMusicRequest|guardSpotifyRequest|guardChatRequest|getAuthUser|handleCatalog(List|Status|Resolve)|handleArtist|handleArtistAlbums|handleAlbum/;
+  const GUARDED = /guardLibraryRequest|guardMusicRequest|guardSpotifyRequest|guardChatRequest|getAuthUser|getAdminVisitor|handleCatalog(List|Status|Resolve)|handleArtist|handleArtistAlbums|handleAlbum/;
   const routes = filesUnder("src/app/api", /^route\.ts$/);
 
   it("finds the routes", () => {
@@ -137,8 +137,8 @@ describe("Server Actions: every action checks who is acting", () => {
   // Any source file that starts with "use server", whatever it is called.
   const files = filesUnder("src", /\.tsx?$/).filter((file) => read(file).trimStart().startsWith('"use server"'));
 
-  it("finds the action files (auth, library, catalog, rooms, room admin, invitations, friends, playlists, profiles, social, insights, achievements, feed, discovery, account, reports, admin, admin overview)", () => {
-    expect(files.length).toBe(18);
+  it("finds the action files (auth, library, catalog, rooms, room admin, invitations, friends, playlists, profiles, social, insights, achievements, feed, discovery, account, reports, admin, admin overview, user management)", () => {
+    expect(files.length).toBe(19);
   });
 
   for (const file of files) {

@@ -27,6 +27,7 @@ export function KpiCard({
   trendLabel,
   unavailable,
   loading = false,
+  compact = false,
 }: {
   label: string;
   icon: ReactNode;
@@ -43,6 +44,8 @@ export function KpiCard({
   trendLabel?: string;
   unavailable?: string;
   loading?: boolean;
+  /** For cards with no history to compare or draw (a plain count): no comparison line, no space kept for a trend. */
+  compact?: boolean;
 }) {
   const comparison = change && changePhrase ? describeChange(change, changePhrase) : null;
   const said = comparison && changeLead ? `${changeLead}: ${comparison.charAt(0).toLowerCase()}${comparison.slice(1)}` : comparison;
@@ -61,7 +64,7 @@ export function KpiCard({
       ) : (
         <p className="cr-num mt-2 text-[2rem] leading-none font-semibold tracking-tight">{value}</p>
       )}
-      <div className="mt-2 min-h-5 text-xs leading-5">
+      <div className={cn("text-xs leading-5", compact ? (value === undefined || said ? "mt-2" : "hidden") : "mt-2 min-h-5")}>
         {value === undefined ? (
           <p className="text-[var(--cr-faint)]">{unavailable ?? "This number cannot be read yet."}</p>
         ) : said ? (
@@ -76,13 +79,13 @@ export function KpiCard({
           </p>
         )}
       </div>
-      <div className="mt-auto pt-3">
+      <div className={cn("mt-auto", compact ? "pt-2" : "pt-3")}>
         {trend && trend.length > 1 ? (
           <Sparkline values={trend} label={trendLabel ?? `${label} trend`} />
-        ) : (
+        ) : compact ? null : (
           <div className="h-9" aria-hidden="true" />
         )}
-        {caption ? <p className="mt-2 text-xs leading-5 text-[var(--cr-faint)]">{caption}</p> : null}
+        {caption ? <p className={cn("text-xs leading-5 text-[var(--cr-faint)]", !compact || (trend && trend.length > 1) ? "mt-2" : "")}>{caption}</p> : null}
       </div>
     </section>
   );

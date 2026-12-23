@@ -20,6 +20,24 @@ test("every Control Room page sends a visitor to its own sign-in, with a real re
   expect(root.headers()["location"]).toContain("/admin/login");
 });
 
+test("a member's profile, the export and the restricted-account page are closed to a stranger", async ({ request, page }) => {
+  const profile = await request.get("/admin/users/00000000-0000-4000-8000-000000000000", { maxRedirects: 0 });
+  expect(profile.status()).toBe(307);
+  expect(profile.headers()["location"]).toContain("/admin/login");
+
+  // The export is a POST from SONORA's own pages only, and only for a signed-in administrator whose role allows it.
+  const anonymous = await request.post("/api/v1/admin/users/export", { form: { role: "member" } });
+  expect([401, 403]).toContain(anonymous.status());
+  expect((await anonymous.json()).ok).toBe(false);
+  const foreign = await request.post("/api/v1/admin/users/export", { form: { role: "member" }, headers: { origin: "https://evil.example" } });
+  expect(foreign.status()).toBe(403);
+  expect((await request.get("/api/v1/admin/users/export")).status()).toBe(405);
+
+  // Someone who is not restricted has no business on the restricted page: a visitor ends up at the sign-in page.
+  await page.goto("/account-restricted");
+  await expect(page).toHaveURL(/\/login/);
+});
+
 test("the sign-in page is labelled, hidden from search engines and usable from the keyboard", async ({ page }) => {
   await page.goto("/admin/login");
   await expect(page.getByRole("heading", { level: 1, name: "Sign in to the SONORA Control Room" })).toBeAttached();

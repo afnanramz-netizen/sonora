@@ -9,11 +9,15 @@ create role service_role nologin bypassrls;
 create schema auth;
 create table auth.users (
   id uuid primary key default gen_random_uuid(),
-  email text,
+  email varchar(255),
   raw_user_meta_data jsonb not null default '{}'::jsonb,
   -- Real Supabase has both; the account export and the account deletion safeguard read them.
   created_at timestamptz not null default now(),
-  last_sign_in_at timestamptz
+  last_sign_in_at timestamptz,
+  -- Real Supabase has this too; a normal account has confirmed its email.
+  email_confirmed_at timestamptz default now(),
+  -- Supabase Auth's own account ban: null, or the moment the ban ends (docs/ACCOUNT_BAN_INTEGRATION_PLAN.md).
+  banned_until timestamptz
 );
 -- Supabase's auth.uid() reads the signed-in user's id from the request's login token.
 create function auth.uid() returns uuid

@@ -119,4 +119,4 @@ export interface HealthReport {
   readonly services: readonly ServiceHealth[];
 }
 
-export type Loaded<T> = { readonly ok: true; readonly data: T } | { readonly ok: false; readonly reason: string };
+export type Loaded<T> = { readonly ok: true; readonly data: T } | { readonly ok: false; readonly reason: string; /** The database's error code, when it gave one (P0002: not found). */ readonly code?: string };

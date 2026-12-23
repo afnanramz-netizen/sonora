@@ -55,7 +55,10 @@ describe("where a visitor belongs", () => {
   });
   it("lets a role in only where it may go", () => {
     expect(decide({ kind: "admin", role: "support" })).toEqual({ allow: true });
-    expect(decide({ kind: "admin", role: "moderator" })).toEqual({ allow: false, to: ADMIN_HOME });
+    // Moderators need the member directory to do their work (without e-mail addresses); content managers do not.
+    expect(decide({ kind: "admin", role: "moderator" })).toEqual({ allow: true });
+    expect(decide({ kind: "admin", role: "content_manager" })).toEqual({ allow: false, to: ADMIN_HOME });
+    expect(decideAdminAccess({ kind: "admin", role: "moderator" }, "users.export", "/admin/users")).toEqual({ allow: false, to: ADMIN_HOME });
   });
 
   it("only ever returns to a page inside the Control Room", () => {
